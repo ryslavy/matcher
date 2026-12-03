@@ -57,6 +57,7 @@ final class FeaturePrefs {
     static final String KEY_AERIAL_4K = "aerial_4k_enabled";
     static final String KEY_AERIAL_FAVORITES = "aerial_favorite_urls";
     static final String KEY_AERIAL_FAVORITES_ONLY = "aerial_favorites_only";
+    static final String KEY_LIVE_MOTION_REFRACTION = "live_motion_refraction";
     static final String KEY_CRASH_WATCHDOG = "crash_watchdog_enabled";
     static final String KEY_WATCH_NEXT = "watch_next_enabled";
     static final String KEY_WATCH_NEXT_OFF_PKGS = "watch_next_off_pkgs";
@@ -344,6 +345,20 @@ final class FeaturePrefs {
 
     static void setAerialFavoritesOnly(Context ctx, boolean on) {
         prefs(ctx).edit().putBoolean(KEY_AERIAL_FAVORITES_ONLY, on).apply();
+        bumpRevision(ctx);
+    }
+
+    /**
+     * Enables real-time per-frame Liquid Glass refraction as menus, dropdowns, and modals glide open/closed
+     * (default ON on the experimental live-glass branch; compact panels always run live, large panels run live
+     * whenever full-screen Home blur is off or live Aerial video is playing).
+     */
+    static boolean isLiveMotionRefractionEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_LIVE_MOTION_REFRACTION, true);
+    }
+
+    static void setLiveMotionRefractionEnabled(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(KEY_LIVE_MOTION_REFRACTION, on).apply();
         bumpRevision(ctx);
     }
 

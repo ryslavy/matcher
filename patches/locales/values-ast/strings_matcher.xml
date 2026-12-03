@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Activar Accesibilidá del botón Aniciu</string>
     <string name="fs_home_redirect_dialog_msg">Pa TV boxes que torguen camudar el llanzador predetermináu: activa Accesibilidá → Botón Aniciu nos Axustes de la TV pa que calcar Aniciu abra Matcher automáticamente.</string>
     <string name="fs_restore_done">Llanzador de fábrica restauráu ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (videu en direutu)</string>
+    <string name="wallpaper_aerial_next">Siguiente videu Aerial</string>
+    <string name="fs_live_motion_refraction">Refracción viva nes animaciones</string>
 </resources>

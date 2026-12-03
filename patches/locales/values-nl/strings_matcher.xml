@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Toegankelijkheid voor Home-knop inschakelen</string>
     <string name="fs_home_redirect_dialog_msg">Voor TV-boxen die geen andere standaard launcher toestaan: schakel Toegankelijkheid → Home-knop in bij TV-instellingen zodat Home automatisch Matcher opent.</string>
     <string name="fs_restore_done">Standaard launcher hersteld ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (livevideo)</string>
+    <string name="wallpaper_aerial_next">Volgende Aerial-video</string>
+    <string name="fs_live_motion_refraction">Live breking tijdens animaties</string>
 </resources>

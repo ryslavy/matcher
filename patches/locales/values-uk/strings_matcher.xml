@@ -272,4 +272,7 @@
     <string name="fs_home_redirect_dialog_title">Увімкніть Спец. можливості для кнопки Home</string>
     <string name="fs_home_redirect_dialog_msg">Для ТВ-приставок, які блокують зміну лаунчера за замовчуванням: увімкніть Спеціальні можливості → Кнопка Home у налаштуваннях ТБ, щоб натискання Home автоматично відкривало Matcher.</string>
     <string name="fs_restore_done">Стандартний лаунчер відновлено ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (живе відео)</string>
+    <string name="wallpaper_aerial_next">Наступне відео Aerial</string>
+    <string name="fs_live_motion_refraction">Живе заломлення під час анімацій</string>
 </resources>

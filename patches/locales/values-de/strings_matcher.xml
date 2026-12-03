@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Bedienungshilfe für Home-Taste aktivieren</string>
     <string name="fs_home_redirect_dialog_msg">Für TV-Boxen, die keinen anderen Standard-Launcher zulassen: Aktiviere Bedienungshilfen → Home-Taste in den TV-Einstellungen, damit die Home-Taste automatisch Matcher öffnet.</string>
     <string name="fs_restore_done">Standard-Launcher wiederhergestellt ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (Live-Video)</string>
+    <string name="wallpaper_aerial_next">Nächstes Aerial-Video</string>
+    <string name="fs_live_motion_refraction">Live-Refraktion bei Animationen</string>
 </resources>

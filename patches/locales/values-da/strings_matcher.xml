@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Aktivér Tilgængelighed for Home-knap</string>
     <string name="fs_home_redirect_dialog_msg">Til TV-bokse der blokerer skift af standardlauncher: aktivér Tilgængelighed → Home-knap i TV-indstillinger, så tryk på Home automatisk åbner Matcher.</string>
     <string name="fs_restore_done">Standardlauncher gendannet ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (livevideo)</string>
+    <string name="wallpaper_aerial_next">Næste Aerial-video</string>
+    <string name="fs_live_motion_refraction">Live-refraktion under animationer</string>
 </resources>

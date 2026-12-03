@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Ota Koti-painikkeen esteettömyys käyttöön</string>
     <string name="fs_home_redirect_dialog_msg">TV-bokseille, jotka estävät oletuskäynnistimen vaihdon: ota käyttöön Esteettömyys → Koti-painike TV:n asetuksissa, jotta Koti avaa Matcherin automaattisesti.</string>
     <string name="fs_restore_done">Vakiokäynnistin palautettu ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (livevideo)</string>
+    <string name="wallpaper_aerial_next">Seuraava Aerial-video</string>
+    <string name="fs_live_motion_refraction">Elävä taittuminen animaatioissa</string>
 </resources>

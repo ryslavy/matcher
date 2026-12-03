@@ -106,7 +106,8 @@ final class Motion {
                            Interpolator motionCurve,
                            Runnable onEnd) {
         glidePanel(panel, fromTx, toTx, fromTy, toTy, fromScaleX, toScaleX, fromScaleY, toScaleY,
-                entering, durationMs, motionCurve, onEnd, true);
+                entering, durationMs, motionCurve, onEnd,
+                !ExpressiveGlass.shouldUseLiveMotionRefraction(false));
     }
 
     static void glidePanel(View panel,
@@ -131,6 +132,9 @@ final class Motion {
             if (prevLayer != View.LAYER_TYPE_HARDWARE) {
                 panel.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             }
+        } else if (!liquidTargets.isEmpty()) {
+            ExpressiveGlass.setLiquidRestingCoords(liquidTargets, false);
+            ExpressiveGlass.setLiquidLiveAnimating(liquidTargets, true);
         }
         panel.setTranslationX(fromTx);
         panel.setTranslationY(fromTy);
@@ -154,9 +158,9 @@ final class Motion {
             panel.setScaleX(fromScaleX + (toScaleX - fromScaleX) * k);
             panel.setScaleY(fromScaleY + (toScaleY - fromScaleY) * k);
             if (entering) {
-                // Ramp glass opacity smoothly in lockstep with Home's backdrop blur veil so translucent panels
-                // never hit full brightness over a still-bright unblurred background and darken afterward.
-                float ramp = useHwLayer ? 0.42f : 0.50f;
+                // Ramp glass opacity smoothly; when live-refracting without a HW layer, finish the alpha ramp
+                // in the first ~30% so HWUI skips offscreen saveLayerAlpha across the visible slow settle!
+                float ramp = useHwLayer ? 0.42f : 0.30f;
                 float alphaK = Math.min(1f, raw / ramp);
                 panel.setAlpha(alphaK * (2f - alphaK));
             } else {
@@ -182,6 +186,8 @@ final class Motion {
                     if (panel.getLayerType() != prevLayer) {
                         panel.setLayerType(prevLayer, null);
                     }
+                } else if (!liquidTargets.isEmpty()) {
+                    ExpressiveGlass.setLiquidLiveAnimating(liquidTargets, false);
                 }
             }
 
@@ -265,7 +271,8 @@ final class Motion {
                 (fromBottom ? 44f : -44f) * density, 0f,
                 0.94f, 1f,
                 0.90f, 1f,
-                true, 260L, easeOutExpo(), null);
+                true, 260L, easeOutExpo(), null,
+                !ExpressiveGlass.shouldUseLiveMotionRefraction(true));
     }
 
     /** Smooth frosted dropdown exit collapsing back toward its anchor with live 60 fps edge refraction. */
@@ -284,7 +291,8 @@ final class Motion {
                 panel.getTranslationY(), (fromBottom ? 34f : -34f) * density,
                 panel.getScaleX(), 0.94f,
                 panel.getScaleY(), 0.90f,
-                false, 175L, easeInExit(), onEnd);
+                false, 175L, easeInExit(), onEnd,
+                !ExpressiveGlass.shouldUseLiveMotionRefraction(true));
     }
 
     /** Top-corner card bloom (Media Mini-Player) expanding smoothly from the top-right/left pill edge. */
@@ -301,14 +309,14 @@ final class Motion {
         }
         panel.setPivotX(rtl ? widthPx * 0.15f : widthPx * 0.85f);
         panel.setPivotY(0f);
-        // Direct GPU draw (no LAYER_TYPE_HARDWARE FBO swap on end) keeps the small 8-view mini-player
-        // at rock-steady edge brightness with live 60fps refraction and zero end-of-glide blink.
+        // Direct GPU draw keeps the compact mini-player at rock-steady edge brightness with live refraction.
         glidePanel(panel,
                 0f, 0f,
                 -44f * density, 0f,
                 0.90f, 1f,
                 0.90f, 1f,
-                true, 260L, easeOutExpo(), null, false);
+                true, 260L, easeOutExpo(), null,
+                !ExpressiveGlass.shouldUseLiveMotionRefraction(true));
     }
 
     /** Smooth top-corner card exit collapsing back up toward the Vinyl pill with live 60 fps refraction. */
@@ -328,7 +336,8 @@ final class Motion {
                 panel.getTranslationY(), -34f * density,
                 panel.getScaleX(), 0.90f,
                 panel.getScaleY(), 0.90f,
-                false, 180L, easeInExit(), onEnd, false);
+                false, 180L, easeInExit(), onEnd,
+                !ExpressiveGlass.shouldUseLiveMotionRefraction(true));
     }
 
     /** Gently cascades visible children upward into place (translation-only inside fading parents avoids nested alpha layers). */

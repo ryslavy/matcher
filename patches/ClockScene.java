@@ -623,6 +623,8 @@ final class ClockScene {
 
     void start() {
         started = true;
+        // Release Home's Aerial MediaPlayer BEFORE Screensaver starts its own decoder (avoids HW decoder clash).
+        MainActivity.suspendHomeAerialForScreensaver(true);
         content.setAlpha(0f);
         mediaCard.setAlpha(0f);
 
@@ -711,6 +713,7 @@ final class ClockScene {
         if (videoView != null) videoView.animate().cancel();
         if (videoScrim != null) videoScrim.animate().cancel();
         stopAerialPlayerAsync(true);
+        MainActivity.suspendHomeAerialForScreensaver(false);
         if (mediaTracker != null) mediaTracker.stop();
         wallpaperGeneration++;
         aerialVideoActive = false;

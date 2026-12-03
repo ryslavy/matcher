@@ -562,6 +562,11 @@ final class MediaMiniPlayerDialog {
         Motion.dismissTopCornerCard(cardHost, density, rtl, popupWidth + 2 * ringPad, reducedMotion, this::close);
     }
 
+    void refreshLiveBackdrop() {
+        if (closed) return;
+        ExpressiveGlass.invalidateLiquidPanels(panel);
+    }
+
     void close() {
         main.removeCallbacks(progressTicker);
         main.removeCallbacks(commitSeekRunnable);

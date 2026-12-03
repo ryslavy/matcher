@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Activar Accesibilidad del botón Inicio</string>
     <string name="fs_home_redirect_dialog_msg">Para TV boxes que bloquean cambiar el launcher predeterminado: activa Accesibilidad → Botón Inicio en Configuración del TV para que al presionar Inicio se abra Matcher automáticamente.</string>
     <string name="fs_restore_done">Launcher de fábrica restaurado ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (video en vivo)</string>
+    <string name="wallpaper_aerial_next">Siguiente video Aerial</string>
+    <string name="fs_live_motion_refraction">Refracción en vivo en animaciones</string>
 </resources>

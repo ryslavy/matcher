@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Activer l\'Accessibilité du bouton Accueil</string>
     <string name="fs_home_redirect_dialog_msg">Pour les box TV empêchant de changer de lanceur par défaut : activez Accessibilité → Bouton Accueil dans les paramètres TV pour qu\'un appui sur Accueil ouvre Matcher automatiquement.</string>
     <string name="fs_restore_done">Lanceur d\'origine restauré ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (vidéo en direct)</string>
+    <string name="wallpaper_aerial_next">Vidéo Aerial suivante</string>
+    <string name="fs_live_motion_refraction">Réfraction en direct pendant les animations</string>
 </resources>

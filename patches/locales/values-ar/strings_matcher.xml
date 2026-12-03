@@ -274,4 +274,7 @@
     <string name="fs_home_redirect_dialog_title">تفعيل إمكانية الوصول لزر الرئيسية</string>
     <string name="fs_home_redirect_dialog_msg">لأجهزة التلفاز التي تمنع تغيير المشغّل الافتراضي: فعّل إمكانية الوصول ← زر الرئيسية في إعدادات التلفاز ليفتح زر الرئيسية Matcher تلقائياً.</string>
     <string name="fs_restore_done">تمت استعادة المشغّل الأصلي ✓</string>
+    <string name="wallpaper_aerial">فيديو Apple TV Aerial (مباشر)</string>
+    <string name="wallpaper_aerial_next">فيديو Aerial التالي</string>
+    <string name="fs_live_motion_refraction">انكسار حي أثناء الحركات</string>
 </resources>

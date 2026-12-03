@@ -272,4 +272,7 @@
     <string name="fs_home_redirect_dialog_title">הפעל נגישות לכפתור הבית</string>
     <string name="fs_home_redirect_dialog_msg">לסטרימרים שחוסמים שינוי משגר ברירת מחדל: הפעל נגישות ← כפתור הבית בהגדרות הטלוויזיה כדי שלחיצה על הבית תפתח את Matcher אוטומטית.</string>
     <string name="fs_restore_done">משגר המערכת שוחזר ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (וידאו חי)</string>
+    <string name="wallpaper_aerial_next">סרטון Aerial הבא</string>
+    <string name="fs_live_motion_refraction">שבירת אור חיה בזמן אנימציות</string>
 </resources>

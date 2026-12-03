@@ -272,4 +272,7 @@
     <string name="fs_home_redirect_dialog_title">Włącz Ułatwienia dostępu dla przycisku Home</string>
     <string name="fs_home_redirect_dialog_msg">Dla przystawek TV blokujących zmianę domyślnego launchera: włącz w Ustawieniach TV Ułatwienia dostępu → Przycisk Home, aby naciśnięcie Home automatycznie otwierało Matcher.</string>
     <string name="fs_restore_done">Przywrócono domyślny launcher ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (wideo na żywo)</string>
+    <string name="wallpaper_aerial_next">Następne wideo Aerial</string>
+    <string name="fs_live_motion_refraction">Żywa refrakcja podczas animacji</string>
 </resources>

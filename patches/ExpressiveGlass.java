@@ -437,6 +437,11 @@ final class ExpressiveGlass {
     private static volatile RefractionBackdrop homeLiveRefraction;
     @Nullable
     private static volatile RefractionBackdrop homeWallpaperRefraction;
+    /** Live double-buffered Apple TV Aerial video backdrop when Aerial live wallpaper is running on Home. */
+    @Nullable
+    private static volatile RefractionBackdrop homeAerialRefraction;
+    /** Enables live per-frame Liquid Glass refraction as menus/modals glide open & closed. */
+    private static volatile boolean liveMotionRefractionEnabled = true;
     /** Dynamic composite backdrop (Layer 0 + active Layer 1 modal) so nested Layer 2 context menus refract the modal underneath them. */
     @Nullable
     private static volatile RefractionBackdrop nestedRefraction;
@@ -621,6 +626,66 @@ final class ExpressiveGlass {
             return;
         }
         homeWallpaperRefraction = new RefractionBackdrop(sharp, blur, screenW, screenH, ++backdropVersionCounter, false);
+    }
+
+    /**
+     * Publishes a freshly sampled live Home Aerial video frame for BOTH Layer-1 Home chrome
+     * (Dock, Top Pills, Liquid Clock) and Layer-2 floating modals/menus over Home.
+     */
+    static void setHomeAerialLiveBackdrop(@Nullable Bitmap sharp, @Nullable Bitmap blur, int screenW, int screenH) {
+        if (sharp == null || blur == null || sharp.isRecycled() || blur.isRecycled()) {
+            homeAerialRefraction = null;
+            return;
+        }
+        RefractionBackdrop next = new RefractionBackdrop(sharp, blur, screenW, screenH, ++backdropVersionCounter, false);
+        homeWallpaperRefraction = next;
+        homeAerialRefraction = next;
+    }
+
+    static void clearHomeAerialLiveBackdrop() {
+        homeAerialRefraction = null;
+    }
+
+    static boolean hasHomeAerialLiveBackdrop() {
+        RefractionBackdrop a = homeAerialRefraction;
+        return a != null && !a.sharp.isRecycled() && !a.blur.isRecycled();
+    }
+
+    @Nullable
+    static RefractionBackdrop homeAerialRefraction() {
+        RefractionBackdrop a = homeAerialRefraction;
+        return (a != null && !a.sharp.isRecycled() && !a.blur.isRecycled()) ? a : null;
+    }
+
+    static boolean isLiveMotionRefractionEnabled() {
+        return liveMotionRefractionEnabled;
+    }
+
+    static void setLiveMotionRefractionEnabled(boolean enabled) {
+        liveMotionRefractionEnabled = enabled;
+    }
+
+    /**
+     * Decides whether a gliding/scaling glass panel should render live per-frame AGSL refraction
+     * instead of freezing into a static hardware layer during enter/exit animations:
+     * - Compact menus (tile context menus, dropdowns, mini-player): always live when enabled & optics active.
+     * - Large modals (Settings, All Apps, Folder, Control Center, Recents): live when Home backdrop blur is OFF
+     *   (sharp Home with zero competing 1080p blur veil) OR when live Home Aerial video is playing!
+     */
+    static boolean shouldUseLiveMotionRefraction(boolean featureEnabled, boolean liquidOpticsEnabled,
+                                                 boolean homeBlurEnabled, boolean isCompactPanel,
+                                                 boolean aerialActive) {
+        if (!featureEnabled || !liquidOpticsEnabled) return false;
+        return isCompactPanel || !homeBlurEnabled || aerialActive;
+    }
+
+    static boolean shouldUseLiveMotionRefraction(boolean isCompactPanel) {
+        return shouldUseLiveMotionRefraction(
+                liveMotionRefractionEnabled,
+                homeLiquidOpticsEnabled,
+                homeBackdropBlurEnabled,
+                isCompactPanel,
+                hasHomeAerialLiveBackdrop());
     }
 
     static boolean isHomeLiquidOpticsEnabled() {
@@ -856,7 +921,8 @@ final class ExpressiveGlass {
     static byte[] encodeActiveBackdropJpeg(boolean overHome) {
         RefractionBackdrop bg;
         if (overHome) {
-            bg = homeLiveRefraction();
+            bg = homeAerialRefraction();
+            if (bg == null) bg = homeLiveRefraction();
             if (bg == null) bg = homeWallpaperRefraction();
         } else {
             RefractionBackdrop ov = overlayRefraction;
@@ -1084,6 +1150,24 @@ final class ExpressiveGlass {
             Drawable bg = targets.get(i).getBackground();
             if (bg instanceof PanelDrawable) {
                 ((PanelDrawable) bg).useRestingCoords = resting;
+            }
+        }
+    }
+
+    /**
+     * Marks collected {@link PanelDrawable} hosts as actively gliding/scaling with live per-frame
+     * refraction so {@link PanelDrawable#draw} bypasses {@code panelCacheNode} offscreen FBO thrashing
+     * while in motion, then snaps back into its 0.15ms VRAM cache the instant the panel settles.
+     */
+    static void setLiquidLiveAnimating(java.util.List<View> targets, boolean animating) {
+        for (int i = 0, n = targets.size(); i < n; i++) {
+            Drawable bg = targets.get(i).getBackground();
+            if (bg instanceof PanelDrawable) {
+                PanelDrawable pd = (PanelDrawable) bg;
+                if (pd.animatingLive != animating) {
+                    pd.animatingLive = animating;
+                    if (!animating) pd.cacheW = -1;
+                }
             }
         }
     }
@@ -3302,6 +3386,7 @@ final class ExpressiveGlass {
         private float cacheRad = -1f, cacheOriginX = Float.NaN, cacheOriginY = Float.NaN, cacheScaleX = -1f, cacheScaleY = -1f;
         private boolean cacheNeedInterior, cacheOptical, cacheSmoked;
         boolean useRestingCoords;
+        boolean animatingLive;
         boolean suppressDraw;
 
         PanelDrawable(@Nullable View host, float density, float cornerRadiusPx, boolean smoked, boolean overSharpBackdrop) {
@@ -3460,6 +3545,7 @@ final class ExpressiveGlass {
             RefractionBackdrop bg;
             RefractionBackdrop nested = nestedRefraction;
             ViewGroup nestedSrc = nestedSourcePanel != null ? nestedSourcePanel.get() : null;
+            RefractionBackdrop aerial = homeAerialRefraction();
             if (customBackdrop != null) {
                 bg = customBackdrop;
             } else if (nested != null && !nested.sharp.isRecycled() && !nested.blur.isRecycled()
@@ -3469,11 +3555,15 @@ final class ExpressiveGlass {
                 RefractionBackdrop ov = overlayRefraction;
                 if (ov != null && !ov.sharp.isRecycled() && !ov.blur.isRecycled()) {
                     bg = ov;
+                } else if (aerial != null && MainActivity.isHomeVisible()) {
+                    bg = aerial;
                 } else if (MainActivity.isHomeVisible()) {
                     bg = activeRefractionBackdrop();
                 } else {
                     bg = null;
                 }
+            } else if (aerial != null && MainActivity.isHomeVisible() && !hasOverlayRefraction()) {
+                bg = aerial;
             } else {
                 bg = activeRefractionBackdrop();
             }
@@ -3679,8 +3769,11 @@ final class ExpressiveGlass {
             boolean richInteriorFill = sharpHomePanel || isNestedOverSharp;
 
             // Hardware RenderNode compositing cache (API 29+): rasterizes all 3 AGSL glass passes ONCE into GPU VRAM
-            // when the panel is stationary, turning D-pad focus glides, scrolling & toggles into a 0.15ms GPU quad blit!
-            boolean canCache = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            // when the panel is stationary over a static backdrop, turning D-pad focus glides & scrolling into a 0.15ms
+            // GPU quad blit. Bypassed during live motion glides and live Aerial video frames to avoid FBO thrashing!
+            boolean isLiveVideoBackdrop = bg != null && (bg == homeAerialRefraction || customBackdrop != null);
+            boolean canCache = !animatingLive && !isLiveVideoBackdrop
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                     && host != null && canvas.isHardwareAccelerated()
                     && fillPaint.getColorFilter() == null
                     && w > 0 && h > 0 && w <= 4096 && h <= 4096;

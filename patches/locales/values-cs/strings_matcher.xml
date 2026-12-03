@@ -272,4 +272,7 @@
     <string name="fs_home_redirect_dialog_title">Zapni Přístupnost pro tlačítko Domů</string>
     <string name="fs_home_redirect_dialog_msg">Pro TV boxy, které blokují změnu výchozího launcheru: zapni v Nastavení TV Přístupnost → Tlačítko Domů a stisk Domů automaticky otevře Matcher.</string>
     <string name="fs_restore_done">Původní launcher obnoven ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (živé video)</string>
+    <string name="wallpaper_aerial_next">Další Aerial video</string>
+    <string name="fs_live_motion_refraction">Živá refrakce při animacích oken</string>
 </resources>

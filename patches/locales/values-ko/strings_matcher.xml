@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">홈 버튼 접근성 활성화</string>
     <string name="fs_home_redirect_dialog_msg">기본 런처 변경을 막는 TV 박스용: TV 설정에서 접근성 → 홈 버튼을 켜면 홈 버튼을 누를 때 자동으로 Matcher가 열립니다.</string>
     <string name="fs_restore_done">기본 런처가 복원되었습니다 ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (실시간 비디오)</string>
+    <string name="wallpaper_aerial_next">다음 Aerial 비디오</string>
+    <string name="fs_live_motion_refraction">애니메이션 중 실시간 굴절</string>
 </resources>

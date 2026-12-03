@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">เปิดการเข้าถึงสำหรับปุ่มโฮม</string>
     <string name="fs_home_redirect_dialog_msg">สำหรับกล่องทีวีที่ไม่อนุญาตให้เปลี่ยนหน้าจอหลักเริ่มต้น: เปิด การเข้าถึง → ปุ่มโฮม ในการตั้งค่าทีวี เพื่อให้กดปุ่มโฮมแล้วเปิด Matcher อัตโนมัติ</string>
     <string name="fs_restore_done">คืนค่าหน้าจอหลักเดิมแล้ว ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (วิดีโอสด)</string>
+    <string name="wallpaper_aerial_next">วิดีโอ Aerial ถัดไป</string>
+    <string name="fs_live_motion_refraction">การหักเหแบบสดระหว่างแอนิเมชัน</string>
 </resources>

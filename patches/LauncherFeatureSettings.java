@@ -114,6 +114,12 @@ final class LauncherFeatureSettings {
                     FeaturePrefs.setNestedMenuBlurEnabled(activity, v);
                     ExpressiveGlass.setNestedMenuBlurEnabled(v);
                 });
+        addToggleRow(R.string.fs_live_motion_refraction,
+                () -> FeaturePrefs.isLiveMotionRefractionEnabled(activity),
+                v -> {
+                    FeaturePrefs.setLiveMotionRefractionEnabled(activity, v);
+                    ExpressiveGlass.setLiveMotionRefractionEnabled(v);
+                });
         final boolean themeAmbientGlowDefault = Config.load(activity).ambientGlow;
         addActionRow(R.string.fs_dock_ambient_glow,
                 () -> dockGlowLabel(FeaturePrefs.dockAmbientGlowMode(activity, themeAmbientGlowDefault)),
@@ -156,6 +162,7 @@ final class LauncherFeatureSettings {
                         ? R.string.fs_aerial_4k : R.string.fs_aerial_1080p),
                 () -> {
                     FeaturePrefs.setAerial4kEnabled(activity, !FeaturePrefs.isAerial4kEnabled(activity));
+                    MainActivity.refreshHomeAerialQuality();
                     refresh();
                 });
         addActionRow(R.string.fs_aerial_favorites_only, () -> {
@@ -165,6 +172,7 @@ final class LauncherFeatureSettings {
             return count > 0 ? state + " (\u2605 " + count + ")" : state;
         }, () -> {
             FeaturePrefs.setAerialFavoritesOnly(activity, !FeaturePrefs.isAerialFavoritesOnly(activity));
+            MainActivity.refreshHomeAerialQuality();
             refresh();
         });
 

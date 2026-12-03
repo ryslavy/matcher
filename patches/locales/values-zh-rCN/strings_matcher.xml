@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">启用主页键无障碍服务</string>
     <string name="fs_home_redirect_dialog_msg">适用于禁止更换默认桌面的电视盒子：在电视设置中开启 无障碍 → 主页键，按主页键即可自动打开 Matcher。</string>
     <string name="fs_restore_done">已恢复原厂启动器 ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial（动态视频）</string>
+    <string name="wallpaper_aerial_next">下一个 Aerial 视频</string>
+    <string name="fs_live_motion_refraction">动画期间实时折射</string>
 </resources>

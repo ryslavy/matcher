@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Ana Ekran Tuşu Erişilebilirliğini Aç</string>
     <string name="fs_home_redirect_dialog_msg">Varsayılan başlatıcı değişikliğine izin vermeyen TV kutuları için: TV Ayarlarından Erişilebilirlik → Ana Ekran tuşu hizmetini açın; Home tuşu otomatik olarak Matcher\'ı açacaktır.</string>
     <string name="fs_restore_done">Stok başlatıcı geri yüklendi ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (canlı video)</string>
+    <string name="wallpaper_aerial_next">Sonraki Aerial videosu</string>
+    <string name="fs_live_motion_refraction">Animasyonlarda canlı kırılma</string>
 </resources>

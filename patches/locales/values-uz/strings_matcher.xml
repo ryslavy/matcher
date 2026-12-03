@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Home tugmasi Qulaylik xizmatini yoqish</string>
     <string name="fs_home_redirect_dialog_msg">Standart launcherni almashtirishni bloklaydigan TV-boxlar uchun: TV sozlamalarida Qulaylik → Home tugmasi xizmatini yoqing, shunda Home bosilganda Matcher avtomatik ochiladi.</string>
     <string name="fs_restore_done">Zavod launcheri tiklandi ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (jonli video)</string>
+    <string name="wallpaper_aerial_next">Keyingi Aerial video</string>
+    <string name="fs_live_motion_refraction">Animatsiyalar paytida jonli sinish</string>
 </resources>

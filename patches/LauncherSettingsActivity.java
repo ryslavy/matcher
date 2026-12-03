@@ -834,15 +834,23 @@ public final class LauncherSettingsActivity extends Activity {
         File single = dir == null ? null : new File(dir, Config.WALLPAPER_NAME);
         if (single != null && single.isFile()) images.add(0, single);
         String current = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
-        boolean isPicsum = PicsumWallpapers.isChoicePicsum(current);
-        int extraTop = isPicsum ? 2 : 1; // 0 = Picsum, [1 = Load new photo now when active]
+        boolean isAerial = AerialCatalog.isChoiceAerial(current);
+        boolean isPicsum = !isAerial && PicsumWallpapers.isChoicePicsum(current);
+        int aerialIdx = 0;
+        int aerialNextIdx = isAerial ? 1 : -1;
+        int picsumIdx = isAerial ? 2 : 1;
+        int picsumNextIdx = isPicsum ? picsumIdx + 1 : -1;
+        int extraTop = isPicsum ? picsumIdx + 2 : picsumIdx + 1;
         int noneIdx = extraTop + images.size();
         String[] labels = new String[noneIdx + 1];
-        labels[0] = getString(R.string.wallpaper_picsum);
-        if (isPicsum) labels[1] = getString(R.string.wallpaper_picsum_next);
+        labels[aerialIdx] = getString(R.string.wallpaper_aerial);
+        if (aerialNextIdx >= 0) labels[aerialNextIdx] = getString(R.string.wallpaper_aerial_next);
+        labels[picsumIdx] = getString(R.string.wallpaper_picsum);
+        if (picsumNextIdx >= 0) labels[picsumNextIdx] = getString(R.string.wallpaper_picsum_next);
         for (int i = 0; i < images.size(); i++) labels[extraTop + i] = images.get(i).getName();
         labels[noneIdx] = getString(R.string.wallpaper_none);
-        int checked = isPicsum ? 0
+        int checked = isAerial ? aerialIdx
+                : isPicsum ? picsumIdx
                 : "none".equals(current) ? noneIdx
                 : (indexOf(images, current) >= 0 ? extraTop + indexOf(images, current) : -1);
         showFrostedPicker(R.string.wallpaper_label, labels, checked,
@@ -850,13 +858,25 @@ public final class LauncherSettingsActivity extends Activity {
                     choices.edit().remove(Config.WALLPAPER_CHOICE_KEY).apply();
                     Config.invalidateCache();
                     changed();
+                    MainActivity.applyLiveWallpaperChoice();
                     refresh();
                 }, which -> {
-                    if (which == 0 || (isPicsum && which == 1)) {
-                        boolean forceNew = (isPicsum && which == 1) || !PicsumWallpapers.hasCached(this);
+                    if (which == aerialIdx) {
+                        choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, AerialCatalog.CHOICE_AERIAL).apply();
+                        Config.invalidateCache();
+                        changed();
+                        MainActivity.applyLiveWallpaperChoice();
+                        Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                        refresh();
+                    } else if (which == aerialNextIdx) {
+                        MainActivity.skipHomeAerial();
+                        refresh();
+                    } else if (which == picsumIdx || which == picsumNextIdx) {
+                        boolean forceNew = (which == picsumNextIdx) || !PicsumWallpapers.hasCached(this);
                         choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, PicsumWallpapers.CHOICE_PICSUM).apply();
                         Config.invalidateCache();
                         changed();
+                        MainActivity.applyLiveWallpaperChoice();
                         refresh();
                         if (forceNew) {
                             Toast.makeText(this, R.string.wallpaper_picsum_loading, Toast.LENGTH_SHORT).show();
@@ -877,6 +897,7 @@ public final class LauncherSettingsActivity extends Activity {
                         choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, "none").apply();
                         Config.invalidateCache();
                         changed();
+                        MainActivity.applyLiveWallpaperChoice();
                         Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
                         refresh();
                     } else {
@@ -884,6 +905,7 @@ public final class LauncherSettingsActivity extends Activity {
                                 images.get(which - extraTop).getName()).apply();
                         Config.invalidateCache();
                         changed();
+                        MainActivity.applyLiveWallpaperChoice();
                         Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
                         refresh();
                     }
@@ -987,7 +1009,8 @@ public final class LauncherSettingsActivity extends Activity {
         advancedChoice.setAlpha(animations ? 1f : 0.5f);
         String wallpaperCurrent = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
         wallpaperChoice.setText(getString(R.string.wallpaper_state,
-                PicsumWallpapers.isChoicePicsum(wallpaperCurrent) ? getString(R.string.wallpaper_picsum)
+                AerialCatalog.isChoiceAerial(wallpaperCurrent) ? getString(R.string.wallpaper_aerial)
+                        : PicsumWallpapers.isChoicePicsum(wallpaperCurrent) ? getString(R.string.wallpaper_picsum)
                         : "none".equals(wallpaperCurrent) ? getString(R.string.wallpaper_none)
                         : wallpaperCurrent != null ? wallpaperCurrent
                         : getString(R.string.wallpaper_theme_default)));

@@ -328,4 +328,26 @@ public class ExpressiveGlassTest {
         assertTrue("Body safe insets positive for zero-padded TextView", bodyAdd[0] > 0 && bodyAdd[1] > 0 && bodyAdd[3] > 0);
         assertTrue("Body horizontal inset stays compact", bodyAdd[0] < (12 + titleAdd[0]));
     }
+
+    @Test
+    public void aerialChoiceAndLiveMotionRefractionGatingRules() {
+        assertTrue(AerialCatalog.isChoiceAerial("aerial"));
+        assertTrue(!AerialCatalog.isChoiceAerial("picsum"));
+        assertTrue(!AerialCatalog.isChoiceAerial("none"));
+        assertTrue(!AerialCatalog.isChoiceAerial(null));
+
+        // Disabled feature or disabled Liquid Optics -> always false
+        assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(false, true, false, true, true));
+        assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(true, false, false, true, true));
+
+        // Compact panels (context menus, dropdowns, mini-player) -> live regardless of Home blur
+        assertTrue(ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, true, true, false));
+        assertTrue(ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, false, true, false));
+
+        // Large modals -> live when Home blur is OFF OR when live Aerial video is active
+        assertTrue(ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, false, false, false));
+        assertTrue(ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, true, false, true));
+        // Large modals over static blurred Home -> keep fast hardware layer cache
+        assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, true, false, false));
+    }
 }

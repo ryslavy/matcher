@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Aktivera Tillgänglighet för Home-knapp</string>
     <string name="fs_home_redirect_dialog_msg">För TV-boxar som blockerar byte av standardlauncher: aktivera Tillgänglighet → Home-knapp i TV-inställningarna så öppnar Home automatiskt Matcher.</string>
     <string name="fs_restore_done">Standardlauncher återställd ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (livevideo)</string>
+    <string name="wallpaper_aerial_next">Nästa Aerial-video</string>
+    <string name="fs_live_motion_refraction">Live-refraktion under animationer</string>
 </resources>

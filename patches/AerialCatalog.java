@@ -35,6 +35,8 @@ final class AerialCatalog {
 
     private static final String PREFS = "tvos_prefs";
     private static final String KEY_ENABLED = "aerial_video_enabled";
+    /** On-TV wallpaper choice value selecting Apple TV Aerial slow-motion live video on Home. */
+    static final String CHOICE_AERIAL = "aerial";
     private static final String KEY_CATALOG = "aerial_catalog_lines_v2";
     private static final String KEY_FETCHED_AT = "aerial_catalog_ts_v2";
     private static final long CATALOG_TTL_MS = 7L * 24L * 60L * 60L * 1000L;
@@ -100,6 +102,10 @@ final class AerialCatalog {
     };
 
     private AerialCatalog() {}
+
+    static boolean isChoiceAerial(@Nullable String choice) {
+        return CHOICE_AERIAL.equals(choice);
+    }
 
     static boolean isEnabled(Context ctx) {
         return ctx.getApplicationContext()

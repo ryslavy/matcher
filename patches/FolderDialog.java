@@ -258,6 +258,14 @@ final class FolderDialog {
         focusInitialCard();
     }
 
+    void refreshLiveBackdrop() {
+        if (closed) return;
+        ExpressiveGlass.invalidateLiquidPanels(panel);
+        if (actionPopup != null && actionPopup.isShowing() && actionPopup.getContentView() != null) {
+            ExpressiveGlass.invalidateLiquidPanels(actionPopup.getContentView());
+        }
+    }
+
     /** Plays the exact same smooth modal dismiss animation as App Library & Recents on Back / outside tap. */
     void animateClose() {
         animateClose(false);

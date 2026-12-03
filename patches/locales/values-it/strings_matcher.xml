@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">Attiva Accessibilità tasto Home</string>
     <string name="fs_home_redirect_dialog_msg">Per TV box che impediscono di cambiare launcher predefinito: attiva Accessibilità → Tasto Home nelle Impostazioni TV così premendo Home si aprirà Matcher automaticamente.</string>
     <string name="fs_restore_done">Launcher di sistema ripristinato ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (video live)</string>
+    <string name="wallpaper_aerial_next">Video Aerial successivo</string>
+    <string name="fs_live_motion_refraction">Rifrazione live durante le animazioni</string>
 </resources>

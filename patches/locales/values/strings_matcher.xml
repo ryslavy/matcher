@@ -275,4 +275,7 @@
     <string name="fs_home_redirect_dialog_title">Enable Home Button Accessibility</string>
     <string name="fs_home_redirect_dialog_msg">For TV boxes that block changing the default launcher: enable Accessibility → Home button in TV Settings so pressing Home opens Matcher automatically.</string>
     <string name="fs_restore_done">Stock launcher restored ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (live video)</string>
+    <string name="wallpaper_aerial_next">Next Aerial video</string>
+    <string name="fs_live_motion_refraction">Live refraction during animations</string>
 </resources>

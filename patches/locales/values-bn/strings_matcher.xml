@@ -270,4 +270,7 @@
     <string name="fs_home_redirect_dialog_title">হোম বোতাম অ্যাক্সেসিবিলিটি চালু করুন</string>
     <string name="fs_home_redirect_dialog_msg">যে টিভি বক্সগুলো ডিফল্ট লঞ্চার বদলাতে দেয় না: টিভি সেটিংসে অ্যাক্সেসিবিলিটি → হোম বোতাম চালু করুন, যাতে হোম চাপলে স্বয়ংক্রিয়ভাবে Matcher খোলে।</string>
     <string name="fs_restore_done">স্টক লঞ্চার পুনরুদ্ধার হয়েছে ✓</string>
+    <string name="wallpaper_aerial">Apple TV Aerial (লাইভ ভিডিও)</string>
+    <string name="wallpaper_aerial_next">পরবর্তী Aerial ভিডিও</string>
+    <string name="fs_live_motion_refraction">অ্যানিমেশনে লাইভ প্রতিসরণ</string>
 </resources>

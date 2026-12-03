@@ -213,6 +213,8 @@ final class Config {
     final boolean wallpaperEnabled;
     /** True when the user picked Picsum.photos random web wallpaper in Launcher settings. */
     final boolean picsumWallpaper;
+    /** True when the user picked Apple TV Aerial live slow-motion video wallpaper on Home. */
+    final boolean aerialWallpaper;
     /** Full-screen picture behind the launcher, or null for the plain colour. */
     final File wallpaper;
     /** Rotating theme images, or the single wallpaper when no collection is configured. */
@@ -299,7 +301,7 @@ final class Config {
                    String inputUriScheme, int columns, int rowsBelowDock, boolean animations, boolean advancedEffects,
                    boolean shamsiDate, String greetingName, boolean moduleCards, boolean reducedMotion, boolean bootToLiveTv, boolean openOnStartChoice, boolean dockTitle, boolean dockRow, boolean topMenu, boolean launcherSettingsButton, boolean reorderButton, boolean showNetworkPill, boolean showInputsPill, boolean iconOnlyButtons, boolean iconOnlyInputs, boolean libraryButton, boolean showLibraryPill, int wifiLabelWidth, boolean alwaysShowNames, boolean wallpaperTrueColor, boolean focusOvershoot, String vpnApp,
                    boolean showHomeSettingsShortcut, boolean showStats, String gameDay, boolean appLibrary, boolean appLibrarySelection, boolean libraryOkOpens, boolean uniformTiles, int backgroundColor, int skyIntensity,
-                   int[] settingsKeycodes, boolean settingsKeyPanel, boolean restoreKeyServices, boolean wallpaperEnabled, boolean picsumWallpaper, File wallpaper, List<File> wallpapers,
+                   int[] settingsKeycodes, boolean settingsKeyPanel, boolean restoreKeyServices, boolean wallpaperEnabled, boolean picsumWallpaper, boolean aerialWallpaper, File wallpaper, List<File> wallpapers,
                    int wallpaperRotationMinutes, int wallpaperDim, int dockOpacity, String wallpaperOrder, boolean overlayApplied,
                    Festival festival, int[] inputKeycodes, List<String> appKeys, String stockHomeRedirect,
                    List<RaceWeekend.Race> raceCalendar, boolean cinematicHome, boolean ambientGlow, boolean appGlow, boolean fadeRows, int homeIdleClockMinutes,
@@ -382,6 +384,7 @@ final class Config {
         this.restoreKeyServices = restoreKeyServices;
         this.wallpaperEnabled = wallpaperEnabled;
         this.picsumWallpaper = picsumWallpaper;
+        this.aerialWallpaper = aerialWallpaper;
         this.wallpaper = wallpaper;
         this.wallpapers = Collections.unmodifiableList(wallpapers);
         this.wallpaperRotationMinutes = wallpaperRotationMinutes;
@@ -757,11 +760,16 @@ final class Config {
             wallpapers.addAll(scannedCollection);
         }
         if (wallpapers.isEmpty() && wallpaper != null) wallpapers.add(wallpaper);
-        // An on-TV wallpaper pick overrides the theme: "picsum" (web photo), a filename from wallpapers/,
-        // or "none". Unset means the theme decides.
+        // An on-TV wallpaper pick overrides the theme: "aerial" (Apple TV live video), "picsum" (web photo),
+        // a filename from wallpapers/, or "none". Unset means the theme decides.
         String wallpaperChoice = choices.getString(WALLPAPER_CHOICE_KEY, null);
-        boolean picsumWallpaper = PicsumWallpapers.isChoicePicsum(wallpaperChoice);
-        if (picsumWallpaper) {
+        boolean aerialWallpaper = AerialCatalog.isChoiceAerial(wallpaperChoice);
+        boolean picsumWallpaper = !aerialWallpaper && PicsumWallpapers.isChoicePicsum(wallpaperChoice);
+        if (aerialWallpaper) {
+            wallpapers.clear();
+            wallpaper = null;
+            wallpaperEnabled = true;
+        } else if (picsumWallpaper) {
             wallpapers.clear();
             if (picsumFile.isFile() && picsumFile.length() > 0) {
                 wallpapers.add(picsumFile);
@@ -797,7 +805,7 @@ final class Config {
                 openOnStartChoice, dockTitle, dockRow, topMenu, launcherSettingsButton, reorderButton, showNetworkPill, showInputsPill,
                 iconOnlyButtons, iconOnlyInputs, libraryButton, showLibraryPill, wifiLabelWidth, alwaysShowNames, wallpaperTrueColor, focusOvershoot,
                 vpn, homeSettings, showStats, gameDay, library, librarySelection, libraryOkOpens, uniformTiles, background,
-                Math.max(0, Math.min(100, skyIntensity)), settingsKeycodes, settingsKeyPanel, restoreKeyServices, wallpaperEnabled, picsumWallpaper, wallpaper,
+                Math.max(0, Math.min(100, skyIntensity)), settingsKeycodes, settingsKeyPanel, restoreKeyServices, wallpaperEnabled, picsumWallpaper, aerialWallpaper, wallpaper,
                 wallpapers, rotationMinutes, wallpaperDim, dockOpacity, wallpaperOrder, applied, festival, inputKeycodes, appKeys, stockHomeRedirect,
                 json == null ? Collections.emptyList() : raceCalendar(json), cinematic, ambientGlow, appGlow, fadeRows,
                 Math.max(0, idleClockMinutes), keyFilter, dockGlass, glowStyle, wallpaperCaptions, handleViewInputs, tileMenu, dockEvenPadding,

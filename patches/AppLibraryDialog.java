@@ -59,8 +59,8 @@ final class AppLibraryDialog {
     private static final int COLUMNS = 6;
     private static final int CARD_HEIGHT_DP = 116;
     private static final int DIALOG_HEIGHT_DP = 470;
-    private static final String ORDER_PREFS = "library_order";
-    private static final String ORDER_KEY = "packages";
+    static final String ORDER_PREFS = "library_order";
+    static final String ORDER_KEY = "packages";
     private static final int REORDER_ACCENT = 0xFF38BDF8;
     /**
      * The catalogue and labels load here, off the UI thread: each label opens the app's resources,

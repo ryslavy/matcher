@@ -6963,7 +6963,7 @@ index 7ab30bf..ebc72e7 100644
              });
          }
 diff --git a/launcher/app/src/main/java/com/gathin/tvhome/AppLibraryDialog.java b/launcher/app/src/main/java/com/gathin/tvhome/AppLibraryDialog.java
-index 3733b51..e89dd47 100644
+index 3733b51..c98090f 100644
 --- a/launcher/app/src/main/java/com/gathin/tvhome/AppLibraryDialog.java
 +++ b/launcher/app/src/main/java/com/gathin/tvhome/AppLibraryDialog.java
 @@ -3,15 +3,21 @@ package com.gathin.tvhome;
@@ -7018,8 +7018,8 @@ index 3733b51..e89dd47 100644
 +    private static final int COLUMNS = 6;
 +    private static final int CARD_HEIGHT_DP = 116;
 +    private static final int DIALOG_HEIGHT_DP = 470;
-+    private static final String ORDER_PREFS = "library_order";
-+    private static final String ORDER_KEY = "packages";
++    static final String ORDER_PREFS = "library_order";
++    static final String ORDER_KEY = "packages";
 +    private static final int REORDER_ACCENT = 0xFF38BDF8;
      /**
 -     * The catalogue, the labels and the icons load here, off the UI thread: each label and icon opens the app's
@@ -13599,10 +13599,10 @@ index 4d0b9b5..739efbb 100644
          if (!isInputKey(event.getKeyCode())) return false;
          if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
 diff --git a/launcher/app/src/main/java/com/gathin/tvhome/LauncherSettingsActivity.java b/launcher/app/src/main/java/com/gathin/tvhome/LauncherSettingsActivity.java
-index 60ea401..fde3836 100644
+index 60ea401..c595577 100644
 --- a/launcher/app/src/main/java/com/gathin/tvhome/LauncherSettingsActivity.java
 +++ b/launcher/app/src/main/java/com/gathin/tvhome/LauncherSettingsActivity.java
-@@ -1,26 +1,99 @@
+@@ -1,26 +1,115 @@
  package com.gathin.tvhome;
  
  import android.app.Activity;
@@ -13650,6 +13650,14 @@ index 60ea401..fde3836 100644
  public final class LauncherSettingsActivity extends Activity {
 +
 +    private static final int SELECTED_ACCENT = 0xFF4ADE80;
++    private static final int TAB_ACCENT = 0xFF38BDF8;
++    static final int TAB_APPEARANCE = 0;
++    static final int TAB_WALLPAPER = 1;
++    static final int TAB_CONTENT = 2;
++    static final int TAB_CONTROLS = 3;
++    static final int TAB_SYSTEM = 4;
++    static final String EXTRA_INITIAL_TAB = "com.gathin.tvhome.extra.INITIAL_TAB";
++    static final String EXTRA_OPEN_DIAGNOSTICS = "com.gathin.tvhome.extra.OPEN_DIAGNOSTICS";
 +    @Nullable
 +    private static WeakReference<LauncherSettingsActivity> activeRef;
 +
@@ -13684,12 +13692,20 @@ index 60ea401..fde3836 100644
 +
 +    @SuppressWarnings("deprecation")
 +    static void launch(android.content.Context ctx, boolean overHome, boolean seamlessHandoff) {
++        launchWithTab(ctx, overHome, seamlessHandoff, TAB_APPEARANCE, false);
++    }
++
++    @SuppressWarnings("deprecation")
++    static void launchWithTab(android.content.Context ctx, boolean overHome, boolean seamlessHandoff,
++                              int initialTab, boolean openDiagnostics) {
 +        MainActivity.markSettingsLaunchPending();
 +        if (overHome) MainActivity.prepareSettingsBackdropBlur();
 +        else MainActivity.setSettingsOpen(true);
 +        Intent intent = new Intent(ctx, LauncherSettingsActivity.class)
 +                .putExtra(ExpressiveGlass.EXTRA_OVER_HOME, overHome)
 +                .putExtra(ExpressiveGlass.EXTRA_SEAMLESS_HANDOFF, seamlessHandoff)
++                .putExtra(EXTRA_INITIAL_TAB, initialTab)
++                .putExtra(EXTRA_OPEN_DIAGNOSTICS, openDiagnostics)
 +                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 +        try {
 +            ctx.startActivity(intent);
@@ -13705,10 +13721,15 @@ index 60ea401..fde3836 100644
      @Override
      protected void attachBaseContext(android.content.Context base) {
          super.attachBaseContext(LauncherLocale.wrap(base));   // locale
-@@ -39,25 +112,69 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -39,25 +128,74 @@ public final class LauncherSettingsActivity extends Activity {
      private TextView advancedChoice;
      private TextView followThemeChoice;
      private TextView openOnStartChoice;
++    private ScrollView settingsScroll;
++    private final TextView[] tabPills = new TextView[5];
++    private final LinearLayout[] tabContainers = new LinearLayout[5];
++    private int activeTab = TAB_APPEARANCE;
++    private boolean openDiagnosticsOnReveal;
 +    private FrameLayout backdrop;
 +    @Nullable
 +    private FrameLayout backdropView;
@@ -13781,13 +13802,22 @@ index 60ea401..fde3836 100644
          columns = config.columns;
          rowsBelowDock = config.rowsBelowDock;
          dockOpacity = config.dockOpacity;
-@@ -65,11 +182,50 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -65,11 +203,59 @@ public final class LauncherSettingsActivity extends Activity {
          animations = config.animations;
          advancedEffects = config.animations && config.advancedEffects;
  
 +        backdrop = findViewById(R.id.settingsBackdrop);
 +        panelStage = findViewById(R.id.settingsPanelStage);
 +        panel = findViewById(R.id.settingsPanel);
++        settingsScroll = findViewById(R.id.settingsScroll);
++        openDiagnosticsOnReveal = startIntent != null
++                && startIntent.getBooleanExtra(EXTRA_OPEN_DIAGNOSTICS, false);
++        int requestedTab = startIntent != null
++                ? startIntent.getIntExtra(EXTRA_INITIAL_TAB, TAB_APPEARANCE)
++                : TAB_APPEARANCE;
++        if (requestedTab < TAB_APPEARANCE || requestedTab > TAB_SYSTEM) requestedTab = TAB_APPEARANCE;
++        if (openDiagnosticsOnReveal) requestedTab = TAB_SYSTEM;
++        activeTab = requestedTab;
 +        PointerSupport.install(panel);
 +        UiClickSound.attachFocusSound(panel);
 +        if (hasLiveBackdrop) {
@@ -13832,7 +13862,7 @@ index 60ea401..fde3836 100644
                  if (columns == value) return;
                  columns = value;
                  choices.edit().putInt("columns", value).apply();
-@@ -82,6 +238,7 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -82,6 +268,7 @@ public final class LauncherSettingsActivity extends Activity {
              final int value = i;
              rowChoices[i] = findViewById(rowIds[i]);
              rowChoices[i].setOnClickListener(v -> {
@@ -13840,7 +13870,7 @@ index 60ea401..fde3836 100644
                  if (rowsBelowDock == value) return;
                  rowsBelowDock = value;
                  choices.edit().putInt(Config.ROWS_BELOW_DOCK_KEY, value).apply();
-@@ -94,9 +251,11 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -94,9 +281,11 @@ public final class LauncherSettingsActivity extends Activity {
              final int value = DOCK_OPACITIES[i];
              dockChoices[i] = findViewById(dockIds[i]);
              dockChoices[i].setOnClickListener(v -> {
@@ -13852,7 +13882,7 @@ index 60ea401..fde3836 100644
                  changed();
                  refresh();
              });
-@@ -106,6 +265,7 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -106,6 +295,7 @@ public final class LauncherSettingsActivity extends Activity {
              final String value = CLOCK_FORMATS[i];
              clockChoices[i] = findViewById(clockIds[i]);
              clockChoices[i].setOnClickListener(v -> {
@@ -13860,7 +13890,7 @@ index 60ea401..fde3836 100644
                  if (value.equals(clockFormat)) return;
                  clockFormat = value;
                  choices.edit().putString(Config.CLOCK_FORMAT_KEY, value).apply();
-@@ -115,8 +275,9 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -115,8 +305,9 @@ public final class LauncherSettingsActivity extends Activity {
          }
          // Mirror text alignment without globally opting the launcher into RTL. Numeric rows
          // still need explicit ordering in Android's no-supportsRtl compatibility mode.
@@ -13872,7 +13902,7 @@ index 60ea401..fde3836 100644
          if (getResources().getBoolean(R.bool.rtl_app_grid)) {
              reverseRow(columnChoices);
              reverseRow(rowChoices);
-@@ -127,6 +288,7 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -127,6 +318,7 @@ public final class LauncherSettingsActivity extends Activity {
          wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
          animationsChoice = findViewById(R.id.animationsChoice);
          animationsChoice.setOnClickListener(v -> {
@@ -13880,7 +13910,7 @@ index 60ea401..fde3836 100644
              animations = !animations;
              if (!animations) advancedEffects = false;
              choices.edit().putBoolean("animations", animations)
-@@ -137,14 +299,10 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -137,14 +329,10 @@ public final class LauncherSettingsActivity extends Activity {
          advancedChoice = findViewById(R.id.advancedChoice);
          advancedChoice.setOnClickListener(v -> {
              if (advancedEffects) {
@@ -13897,7 +13927,7 @@ index 60ea401..fde3836 100644
              }
          });
          openOnStartChoice = findViewById(R.id.openOnStartChoice);
-@@ -154,6 +312,7 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -154,6 +342,7 @@ public final class LauncherSettingsActivity extends Activity {
          }
          followThemeChoice = findViewById(R.id.followThemeChoice);
          followThemeChoice.setOnClickListener(v -> {
@@ -13905,7 +13935,7 @@ index 60ea401..fde3836 100644
              if (!hasOnTvChoices()) return;
              choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
                      .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
-@@ -165,6 +324,7 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -165,6 +354,7 @@ public final class LauncherSettingsActivity extends Activity {
              clockFormat = current.clockFormat;
              animations = current.animations;
              advancedEffects = current.animations && current.advancedEffects;
@@ -13913,27 +13943,61 @@ index 60ea401..fde3836 100644
              changed();
              refresh();
          });
-@@ -172,9 +332,192 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -172,9 +362,353 @@ public final class LauncherSettingsActivity extends Activity {
                  open(new Intent(this, HomeSettingsActivity.class)));
          findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                  open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
 +
-+        LinearLayout settingsContent = findViewById(R.id.settingsContent);
-+        if (settingsContent != null) {
-+            featureSettings = new LauncherFeatureSettings(
-+                    this, settingsContent, density, animations, reducedMotion,
-+                    this::changed, this::setPanelContentBlur);
++        int[] tabIds = {R.id.tabAppearance, R.id.tabWallpaper, R.id.tabContent, R.id.tabControls, R.id.tabSystem};
++        int[] containerIds = {
++                R.id.tabAppearanceContainer, R.id.tabWallpaperContainer,
++                R.id.tabContentContainer, R.id.tabControlsContainer, R.id.tabSystemContainer
++        };
++        for (int i = 0; i < tabIds.length; i++) {
++            final int tabIndex = i;
++            tabPills[i] = findViewById(tabIds[i]);
++            tabContainers[i] = findViewById(containerIds[i]);
++            tabPills[i].setOnFocusChangeListener((v, hasFocus) -> {
++                if (hasFocus && activeTab != tabIndex) {
++                    selectTab(tabIndex, false);
++                }
++            });
++            tabPills[i].setOnClickListener(v -> {
++                Motion.pulseClick(v, animations ? 1.045f : 1f, reducedMotion || !animations);
++                selectTab(tabIndex, true);
++            });
++            tabPills[i].setOnKeyListener((v, keyCode, event) -> {
++                if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
++                    focusFirstInTab(tabIndex);
++                    return true;
++                }
++                return false;
++            });
++        }
++        if (getResources().getBoolean(R.bool.rtl_app_grid)) {
++            reverseRow(tabPills);
 +        }
 +
++        LauncherFeatureSettings.TabHosts tabHosts = new LauncherFeatureSettings.TabHosts(
++                findViewById(R.id.tabAppearanceDynamic),
++                findViewById(R.id.tabWallpaperDynamic),
++                findViewById(R.id.tabContentContainer),
++                findViewById(R.id.tabControlsDynamic),
++                findViewById(R.id.tabSystemTopDynamic),
++                findViewById(R.id.tabSystemBottomDynamic)
++        );
++        featureSettings = new LauncherFeatureSettings(
++                this, tabHosts, density, animations, reducedMotion,
++                this::changed, this::setPanelContentBlur, this::refreshSystemTabBadge);
++
 +        attachTactileMotion(reorderChoice);
++        selectTab(activeTab, false);
          refresh();
 -        if (config.launcherSettingsButton) reorderChoice.requestFocus();
 -        else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
 +        applyGlassThemeLive();
 +
-+        final View initialFocus = config.launcherSettingsButton
-+                ? reorderChoice
-+                : columnChoices[Math.max(0, Math.min(columns - 4, 3))];
++        final View initialFocus = firstFocusableInTab(activeTab);
 +        boolean reduce = reducedMotion || !animations;
 +        panelStage.setAlpha(0f);
 +        if (!reduce) {
@@ -13941,7 +14005,8 @@ index 60ea401..fde3836 100644
 +            panelStage.setScaleY(0.94f);
 +            panelStage.setTranslationY(84f * density);
 +        }
-+        initialFocus.requestFocus();
++        if (initialFocus != null) initialFocus.requestFocus();
++        else if (tabPills[activeTab] != null) tabPills[activeTab].requestFocus();
 +        panelStage.post(() -> panelStage.postOnAnimation(() -> {
 +            if (closing || isFinishing() || isDestroyed()) return;
 +            initialRevealDone = true;
@@ -13953,11 +14018,130 @@ index 60ea401..fde3836 100644
 +                ExpressiveGlass.startOverlayBackdropFadeIn(backdropView, reducedMotion);
 +            }
 +            Motion.revealModal(panelStage, density, reduce);
++            if (openDiagnosticsOnReveal && featureSettings != null) {
++                openDiagnosticsOnReveal = false;
++                panelStage.postDelayed(() -> {
++                    if (!closing && !isFinishing() && !isDestroyed() && featureSettings != null) {
++                        featureSettings.showDiagnosticsDialog();
++                    }
++                }, reduce ? 30L : 260L);
++            }
 +        }));
++    }
++
++    private void selectTab(int tabIndex, boolean moveFocusToContent) {
++        if (tabIndex < 0 || tabIndex >= tabContainers.length) return;
++        activeTab = tabIndex;
++        for (int i = 0; i < tabContainers.length; i++) {
++            if (tabContainers[i] != null) {
++                tabContainers[i].setVisibility(i == tabIndex ? View.VISIBLE : View.GONE);
++            }
++            if (tabPills[i] != null) {
++                boolean sel = (i == tabIndex);
++                tabPills[i].setSelected(sel);
++                FocusRingController.configure(tabPills[i], 1.045f, 1.5f, 14f, sel ? TAB_ACCENT : 0);
++            }
++        }
++        wireTopRowUpFocus(tabIndex);
++        if (settingsScroll != null) settingsScroll.scrollTo(0, 0);
++        if (moveFocusToContent) {
++            focusFirstInTab(tabIndex);
++        }
++        if (focusRing != null) focusRing.refresh();
++    }
++
++    private void wireTopRowUpFocus(int tabIndex) {
++        LinearLayout container = tabContainers[tabIndex];
++        TextView pill = tabPills[tabIndex];
++        if (container == null || pill == null) return;
++        int pillId = pill.getId();
++        View topRow = findTopFocusableRow(container);
++        if (topRow instanceof ViewGroup) {
++            ViewGroup vg = (ViewGroup) topRow;
++            for (int i = 0; i < vg.getChildCount(); i++) {
++                View c = vg.getChildAt(i);
++                if (c.getVisibility() == View.VISIBLE && c.isFocusable()) {
++                    c.setNextFocusUpId(pillId);
++                }
++            }
++        } else if (topRow != null) {
++            topRow.setNextFocusUpId(pillId);
++        }
++    }
++
++    @Nullable
++    private View findTopFocusableRow(ViewGroup group) {
++        for (int i = 0; i < group.getChildCount(); i++) {
++            View child = group.getChildAt(i);
++            if (child.getVisibility() != View.VISIBLE) continue;
++            if (child.isFocusable()) return child;
++            if (child instanceof ViewGroup) {
++                ViewGroup sub = (ViewGroup) child;
++                if (sub instanceof LinearLayout && ((LinearLayout) sub).getOrientation() == LinearLayout.HORIZONTAL) {
++                    for (int j = 0; j < sub.getChildCount(); j++) {
++                        View hc = sub.getChildAt(j);
++                        if (hc.getVisibility() == View.VISIBLE && hc.isFocusable()) return sub;
++                    }
++                } else {
++                    View nested = findTopFocusableRow(sub);
++                    if (nested != null) return nested;
++                }
++            }
++        }
++        return null;
++    }
++
++    @Nullable
++    private View firstFocusableInTab(int tabIndex) {
++        if (tabIndex < 0 || tabIndex >= tabContainers.length || tabContainers[tabIndex] == null) return null;
++        return findFirstFocusable(tabContainers[tabIndex]);
++    }
++
++    @Nullable
++    private View findFirstFocusable(ViewGroup group) {
++        for (int i = 0; i < group.getChildCount(); i++) {
++            View child = group.getChildAt(i);
++            if (child.getVisibility() != View.VISIBLE) continue;
++            if (child.isFocusable()) return child;
++            if (child instanceof ViewGroup) {
++                View nested = findFirstFocusable((ViewGroup) child);
++                if (nested != null) return nested;
++            }
++        }
++        return null;
++    }
++
++    private void focusFirstInTab(int tabIndex) {
++        View target = firstFocusableInTab(tabIndex);
++        if (target != null) {
++            target.requestFocus();
++        }
++    }
++
++    private void refreshSystemTabBadge() {
++        TextView sysPill = tabPills[TAB_SYSTEM];
++        if (sysPill == null) return;
++        String base = getString(R.string.settings_tab_system);
++        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
++        boolean attention = SystemDiagnostics.hasAttentionNeeded(this);
++        boolean pendingUpdate = FeaturePrefs.hasPendingUpdate(this);
++        if (!safeMode && !attention && !pendingUpdate) {
++            sysPill.setText(base);
++            return;
++        }
++        String text = base + " \u2022";
++        android.text.SpannableString sp = new android.text.SpannableString(text);
++        int dotColor = safeMode ? 0xFFF87171 : (attention ? 0xFFFBBF24 : 0xFF38BDF8);
++        sp.setSpan(new android.text.style.ForegroundColorSpan(dotColor),
++                text.length() - 1, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++        sysPill.setText(sp);
 +    }
 +
 +    private void applyGlassThemeLive() {
 +        if (panel == null) return;
++        for (TextView tv : tabPills) {
++            if (tv != null) tv.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, TAB_ACCENT));
++        }
 +        for (TextView[] group : new TextView[][]{columnChoices, rowChoices, dockChoices, clockChoices}) {
 +            for (TextView tv : group) {
 +                if (tv != null) tv.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, SELECTED_ACCENT));
@@ -14000,6 +14184,12 @@ index 60ea401..fde3836 100644
 +
 +    private void attachTactileMotion(View reorderChoice) {
 +        if (!animations) return;
++        for (TextView tv : tabPills) {
++            if (tv != null) {
++                Motion.attachPillFocus(tv, 1.045f, 1.5f, density, reducedMotion);
++                FocusRingController.configure(tv, 1.045f, 1.5f, 14f, 0);
++            }
++        }
 +        for (TextView[] group : new TextView[][]{columnChoices, rowChoices, dockChoices, clockChoices}) {
 +            for (TextView tv : group) {
 +                Motion.attachPillFocus(tv, 1.045f, 1.5f, density, reducedMotion);
@@ -14065,6 +14255,7 @@ index 60ea401..fde3836 100644
 +            MainActivity.setSettingsOpen(true);
 +        }
 +        if (featureSettings != null) featureSettings.refresh();
++        refreshSystemTabBadge();
 +    }
 +
 +    @Override
@@ -14108,7 +14299,7 @@ index 60ea401..fde3836 100644
      }
  
      private void reverseRow(TextView[] views) {
-@@ -183,40 +526,390 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -183,40 +717,390 @@ public final class LauncherSettingsActivity extends Activity {
          for (int i = views.length - 1; i >= 0; i--) row.addView(views[i]);
      }
  
@@ -14522,7 +14713,7 @@ index 60ea401..fde3836 100644
      }
  
      /** Off, then every app with a TV entry point by name. Saved at once; it is read on the next boot. */
-@@ -240,19 +933,14 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -240,19 +1124,14 @@ public final class LauncherSettingsActivity extends Activity {
              labels[i + 1] = apps.get(i)[0];
              if (apps.get(i)[1].equals(current)) checked = i + 1;
          }
@@ -14550,7 +14741,7 @@ index 60ea401..fde3836 100644
      }
  
      /** The picked app's name, its package when it is gone, or Off. */
-@@ -294,16 +982,24 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -294,16 +1173,24 @@ public final class LauncherSettingsActivity extends Activity {
  
      private void refresh() {
          for (int i = 0; i < columnChoices.length; i++) {
@@ -14579,7 +14770,7 @@ index 60ea401..fde3836 100644
          }
          animationsChoice.setText(getString(R.string.animations_state,
                  getString(animations ? R.string.on : R.string.off)));
-@@ -313,11 +1009,18 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -313,11 +1200,19 @@ public final class LauncherSettingsActivity extends Activity {
          advancedChoice.setAlpha(animations ? 1f : 0.5f);
          String wallpaperCurrent = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
          wallpaperChoice.setText(getString(R.string.wallpaper_state,
@@ -14597,11 +14788,12 @@ index 60ea401..fde3836 100644
 +        boolean following = !hasOnTvChoices();
 +        followThemeChoice.setSelected(following);
 +        FocusRingController.configure(followThemeChoice, 1.018f, 1f, 14f, following ? SELECTED_ACCENT : 0);
++        refreshSystemTabBadge();
 +        if (focusRing != null) focusRing.refresh();
      }
  
      private boolean hasOnTvChoices() {
-@@ -334,4 +1037,8 @@ public final class LauncherSettingsActivity extends Activity {
+@@ -334,4 +1229,8 @@ public final class LauncherSettingsActivity extends Activity {
              Toast.makeText(this, R.string.not_available, Toast.LENGTH_LONG).show();
          }
      }
@@ -14623,7 +14815,7 @@ index f2bdc2e..6913bc7 100644
      }
  
 diff --git a/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java b/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
-index 4ecee61..2b56661 100644
+index 4ecee61..85660e5 100644
 --- a/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
 +++ b/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
 @@ -24,6 +24,8 @@ import android.graphics.LinearGradient;
@@ -14746,7 +14938,7 @@ index 4ecee61..2b56661 100644
      /** config.xml app_glow: the highlight takes the focused app's colour on every tile. */
      private boolean appGlow;
      /** config.xml glow_style: the shape setAmbient paints the glow mask in. */
-@@ -168,14 +214,31 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -168,14 +214,34 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private boolean heroDotsShown = true;
      /** The artwork's opacity behind the cinematic shelf (config.xml cinematic_art); 0 leaves it out. */
      private float heroArtAlpha = 0.5f;
@@ -14774,12 +14966,15 @@ index 4ecee61..2b56661 100644
 +    private ImageView backdropBlurVeil;
 +    private boolean backdropBlurred;
 +    private boolean homeBackdropBlurEnabled = true;
++    @androidx.annotation.Nullable
++    private LinearLayout safeModeBanner;
++    private View btnSettingsView;
 +    private boolean mediaMiniPlayerPending;
 +    private int lastHeroPosition = -1;
      /** config.xml glow_snap: the glow takes a new colour in one frame instead of the dip-and-fade. */
      private boolean glowSnap;
      private boolean heroShown;
-@@ -186,6 +249,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -186,6 +252,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private View btnInputs;
      /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
      private boolean showInputsPill = true;
@@ -14792,7 +14987,7 @@ index 4ecee61..2b56661 100644
      private TextView btnWifi;
      /** The network pill's icon as last set, so a refresh that changes nothing does not lay the top bar out again. */
      private int wifiIcon;
-@@ -261,6 +330,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -261,6 +333,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private boolean reducedMotion;
      /** config.xml dock_row: the first row is a separate dock (band, parked low, top shelf) rather than plain grid. */
      private boolean dockRow;
@@ -14801,7 +14996,7 @@ index 4ecee61..2b56661 100644
      /** config single_row: every app in the dock's row, scrolling sideways, no grid below. */
      private boolean singleRow;
      /** The highlight springs past its target (config.xml, focus_overshoot); false goes straight there. */
-@@ -308,8 +379,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -308,8 +382,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      };
      /** hidden_apps as the adapter sees them (config.xml or a theme's config.json): a hidden app gets no card either. */
      private Set<String> hiddenApps = Collections.emptySet();
@@ -14810,7 +15005,7 @@ index 4ecee61..2b56661 100644
      private List<Cards.Card> cards = Collections.emptyList();
      /** The grid has been laid out and focused since the last resume; the card prompt waits for this. */
      private boolean tilesReady;
-@@ -358,9 +427,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -358,9 +430,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private int dockEditSlot = -1;
      /** Tile menu's "Add to dock": the app waiting for a dock place in edit-dock mode, or null. */
      private String dockEditAppKey;
@@ -14822,7 +15017,7 @@ index 4ecee61..2b56661 100644
      private boolean libraryFocusPending;
      private RecyclerView.OnScrollListener pendingFocusScroll;
  
-@@ -414,6 +482,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -414,6 +485,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              handler.post(MainActivity.this::updateWifiLabel);
          }
      };
@@ -14839,7 +15034,7 @@ index 4ecee61..2b56661 100644
      private final IntentFilter packageFilter = new IntentFilter();
      private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
          @Override
-@@ -424,7 +502,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -424,7 +505,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              // In the background this only marks the tiles stale; onResume rebuilds them once.
              if (!tileRefresh.onPackagesChanged()) return;
              reloadApps(false);
@@ -14847,7 +15042,7 @@ index 4ecee61..2b56661 100644
          }
      };
      // Right after boot the clock is often wrong until network time arrives; don't wait a minute to catch up.
-@@ -446,6 +523,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -446,6 +526,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              // The pill follows the network callbacks and each return to Home; only the festive light follows the
              // signal level, so only it needs this minute's binder calls (about 7 ms on the UI thread).
              if (festive) updateWifiLabel();
@@ -14855,7 +15050,7 @@ index 4ecee61..2b56661 100644
              sky.update();
              wallpaperPlayer.update();
              handler.postDelayed(this, MINUTE_MS);
-@@ -455,25 +533,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -455,25 +536,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private java.util.Map<Integer, String> homeAppKeys = java.util.Collections.emptyMap();
      /** clock_format, for the race panel's session times (the TextClocks take it in onCreate). */
      private String clockFormat = "system";
@@ -14896,7 +15091,7 @@ index 4ecee61..2b56661 100644
          applyViewInputsHandler(cfg.handleViewInputs);
          settingsKeycodes = cfg.settingsKeycodes;
          settingsKeyPanel = cfg.settingsKeyPanel;
-@@ -509,22 +600,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -509,22 +603,39 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          coocaaSources = cfg.coocaaSources;
  
          root = findViewById(R.id.root);
@@ -14909,12 +15104,13 @@ index 4ecee61..2b56661 100644
          getWindow().setBackgroundDrawable(null);
 -        wallpaperPlayer = new WallpaperPlayer(this, root, cfg);
 +        // Sync glass optics, material style & sharp-Home preference BEFORE WallpaperPlayer decodes the first wallpaper!
++        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
 +        ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(this));
-+        ExpressiveGlass.setHomeLiquidOpticsEnabled(FeaturePrefs.isHomeLiquidOpticsEnabled(this));
-+        homeBackdropBlurEnabled = FeaturePrefs.isHomeBackdropBlurEnabled(this);
++        ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
++        homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
 +        ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
-+        ExpressiveGlass.setNestedMenuBlurEnabled(FeaturePrefs.isNestedMenuBlurEnabled(this));
-+        ExpressiveGlass.setLiveMotionRefractionEnabled(FeaturePrefs.isLiveMotionRefractionEnabled(this));
++        ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(this));
++        ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
 +        // Group Wallpaper + Sky + HeroArt + Ambient + HeroScrim into one hardware-cached layer when settled,
 +        // collapsing 3 full-screen 1920x1080 alpha-blended passes (6.2M px) into 1 opaque texture blit!
 +        homeBackdropLayer = wrapHomeBackdropLayer(root);
@@ -14937,7 +15133,7 @@ index 4ecee61..2b56661 100644
          glowSnap = cfg.glowSnap;
          appGlow = cfg.appGlow;
          if (!ambientGlow) ambient.setVisibility(View.GONE);
-@@ -533,15 +640,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -533,15 +644,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          // The hero is now a group (name, and the cinematic lines): without this every fade of the default
          // shelf would render it through an offscreen buffer first, as the glow above notes.
          hero.forceHasOverlappingRendering(false);
@@ -14957,7 +15153,7 @@ index 4ecee61..2b56661 100644
          // dock_title false: the name above the dock (and the cinematic lines under it) never shows; the glow
          // still follows the dock.
          if (!cfg.dockTitle) hero.setVisibility(View.GONE);
-@@ -615,7 +726,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -615,7 +730,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          btnVpn = findViewById(R.id.btnVpn);
          moduleCards = cfg.moduleCards;
          hiddenApps = new HashSet<>(cfg.hiddenApps);
@@ -14965,7 +15161,7 @@ index 4ecee61..2b56661 100644
  
          grid = findViewById(R.id.grid);
          rtlAppGrid = getResources().getBoolean(R.bool.rtl_app_grid);
-@@ -669,7 +779,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -669,7 +783,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  else dy = Math.min(top, bottom - limitBottom);
                  if (dy == 0) return false;
                  if (immediate || reducedMotion || !animations) parent.scrollBy(0, dy);
@@ -14974,7 +15170,7 @@ index 4ecee61..2b56661 100644
                  return true;
              }
          });
-@@ -690,14 +800,84 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -690,14 +804,84 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              public void onChildViewDetachedFromWindow(@NonNull View v) {
              }
          });
@@ -15063,7 +15259,7 @@ index 4ecee61..2b56661 100644
          adapter = new AppAdapter(this, this, COLUMNS, cfg);
          dockApps = cfg.dockApps;
          fillDockLeavesSlots = !cfg.fillDock;
-@@ -707,22 +887,33 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -707,22 +891,33 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
          // tvOS layout: push the dock row towards the bottom of the screen, leaving room for
          // rows_below_dock grid rows under it; the rest of the grid stays below until you press Down.
@@ -15110,7 +15306,7 @@ index 4ecee61..2b56661 100644
              // No dock to push down: the grid starts at the top, with room for the first row's zoom and glass.
              if (!MainActivity.this.dockRow) want = (int) (AppAdapter.TOP_ROOM_DP * density);
              // A single row never shows the names under its tiles (the title above the row names the app), so the
-@@ -730,19 +921,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -730,19 +925,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              if (singleRow && !cfg.alwaysShowNames) want += (int) (29 * density);
              if (grid.getPaddingTop() != want) {
                  grid.setPadding(grid.getPaddingLeft(), want, grid.getPaddingRight(), grid.getPaddingBottom());
@@ -15135,7 +15331,7 @@ index 4ecee61..2b56661 100644
                          }
                      });
                      grid.requestLayout();
-@@ -751,7 +938,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -751,7 +942,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              // Cold start or column count > 4: the first focus can run before the grid has its final width or
              // padding, leaving the glass at the XML design size until a key is pressed.
              grid.post(this::refitGlass);
@@ -15150,7 +15346,7 @@ index 4ecee61..2b56661 100644
  
          // The wallpaper caption sits on the screen, not in the grid: fade it while the grid is scrolled away from
          // the dock, so its text never lies over the tiles.
-@@ -765,11 +958,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -765,11 +962,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              }
          });
  
@@ -15164,7 +15360,7 @@ index 4ecee61..2b56661 100644
                  glassTargetY -= dy;
                  glassScrollShift -= dy;
                  glass.setTranslationY(glass.getTranslationY() - dy);
-@@ -828,12 +1021,32 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -828,13 +1025,34 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  // Critically damped: glides straight onto the tile without swinging past it.
                  s.setSpring(new SpringForce().setStiffness(advancedEffects ? 520f : 440f).setDampingRatio(1f));
              } else {
@@ -15197,9 +15393,11 @@ index 4ecee61..2b56661 100644
 +            mediaTracker = new MediaSessionTracker(this, this::onMediaSessionsUpdated);
 +        }
          View btnSettings = findViewById(R.id.btnSettings);
++        btnSettingsView = btnSettings;
          btnInputs.setOnClickListener(v -> showInputs());
          btnWifi.setOnClickListener(v -> openNetworkPill());
-@@ -847,13 +1060,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+         btnVpn.setOnClickListener(v -> openVpnPill());
+@@ -847,13 +1065,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              ((TextView) btnSettings).setText(R.string.launcher_settings);
              ((TextView) btnSettings).setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_home_settings_pill, 0, 0, 0);
          }
@@ -15215,7 +15413,7 @@ index 4ecee61..2b56661 100644
          });
          btnReorder = findViewById(R.id.btnReorder);
          btnReorder.setOnClickListener(v -> toggleReorder());
-@@ -862,11 +1071,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -862,11 +1076,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          showInputsPill = cfg.showInputsPill;
          showInputsMenuRow = cfg.showInputsPill;
          btnLibraryTop = findViewById(R.id.btnLibraryTop);
@@ -15232,7 +15430,7 @@ index 4ecee61..2b56661 100644
          addTopBarApps(cfg.topBarApps, cfg.launchActions);
          iconOnlyButtons = cfg.iconOnlyButtons;
          topMenu = cfg.topMenu;
-@@ -879,6 +1089,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -879,6 +1094,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  wifiOfflineTint = getColorStateList(R.color.pill_icon_offline);
              }
          }
@@ -15240,7 +15438,7 @@ index 4ecee61..2b56661 100644
          if (cfg.topMenu) {
              // One gear: Inputs and Wi-Fi move into its dropdown. The Wi-Fi pill stays hidden but keeps its
              // label up to date, which the menu's Wi-Fi row shows.
-@@ -890,12 +1101,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -890,12 +1106,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              if (!iconOnlyButtons) makeIconOnly((TextView) btnSettings);
              btnSettings.setOnClickListener(v -> showTopMenu());
              // The lone gear sits at the header's middle, not on its bottom line like the row of pills.
@@ -15256,7 +15454,7 @@ index 4ecee61..2b56661 100644
          }
          if (iconOnlyButtons) {
              if (cfg.wifiLabelWidth > 0) btnWifi.setMaxWidth(Math.round(cfg.wifiLabelWidth * density));
-@@ -903,12 +1113,31 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -903,12 +1118,31 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              makeIconOnly((TextView) btnSettings);
          }
          if (cfg.iconOnlyInputs) makeIconOnly((TextView) btnInputs);
@@ -15289,7 +15487,7 @@ index 4ecee61..2b56661 100644
          btnSettings.setOnLongClickListener(v -> {
              showSettingsMenu();
              return true;
-@@ -932,22 +1161,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -932,22 +1166,40 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v.getId() == rightButton;
          };
          btnInputs.setOnKeyListener(pillKeys);
@@ -15327,11 +15525,13 @@ index 4ecee61..2b56661 100644
              }
          }
          if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
++        updateSafeModeBanner();
++        updateSettingsUpdateBadge();
 +        root.post(() -> ExpressiveGlass.warmUpResources(density));
  
          // Hide the glass when focus leaves the tiles.
          // Taken off in onDestroy: recreate() keeps the window, and a listener left on it held every earlier Home.
-@@ -962,9 +1207,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -962,9 +1214,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          // another app is in front must still mark the tiles stale, or Home would have to rebuild on every return.
          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
              registerReceiver(packageReceiver, packageFilter, Context.RECEIVER_NOT_EXPORTED);
@@ -15345,7 +15545,7 @@ index 4ecee61..2b56661 100644
          if (openOnStartOnWake) {
              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                  registerReceiver(wakeReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON), Context.RECEIVER_NOT_EXPORTED);
-@@ -987,7 +1236,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -987,7 +1243,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                      .build(), vpnCallback);
          }
          // Not after recreate(): the launch intent survives it and would open the settings again.
@@ -15356,7 +15556,7 @@ index 4ecee61..2b56661 100644
              openInputsIfAsked(getIntent());
          }
      }
-@@ -1057,13 +1308,65 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1057,13 +1315,65 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          return true;
      }
  
@@ -15423,7 +15623,7 @@ index 4ecee61..2b56661 100644
      /**
       * Home pressed while Home is already in front: singleTask delivers it here, then onResume runs.
       * Back to the top with the first dock tile focused, like the stock launcher. Back from an app
-@@ -1072,10 +1375,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1072,10 +1382,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      @Override
      protected void onNewIntent(Intent intent) {
          super.onNewIntent(intent);
@@ -15450,7 +15650,7 @@ index 4ecee61..2b56661 100644
          if (gameDay != null && !stopped) gameDay.read();
          grid.scrollToPosition(0);
          lastFocused = 0;
-@@ -1109,18 +1428,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1109,18 +1435,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          super.onResume();
          resumed = true;
          inFront = true;
@@ -15478,7 +15678,7 @@ index 4ecee61..2b56661 100644
          restartIdleClock();
          promptsPaused = false;
          if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
-@@ -1140,9 +1461,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1140,9 +1468,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (openLiveTvAfterBoot()) return;
          updateGreeting();
          updatePanel();
@@ -15494,7 +15694,7 @@ index 4ecee61..2b56661 100644
          // The network and Inputs pills keep their state while Home is in the background, and callbacks update them
          // when the network or the inputs change, so this refresh only catches anything missed. Its binder calls
          // (about 7 ms on a TCL C755, most of it WifiManager.getConnectionInfo) would hold up the first frame back
-@@ -1158,13 +1482,51 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1158,13 +1489,54 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (gameDay != null) gameDay.start();
          sky.update();
          wallpaperPlayer.start();
@@ -15509,11 +15709,14 @@ index 4ecee61..2b56661 100644
 +        }
 +        if (vinylDisc != null) vinylDisc.setLifecycleActive(!backdropBlurred);
 +        if (mediaTracker != null) mediaTracker.start();
-+        ExpressiveGlass.setHomeLiquidOpticsEnabled(FeaturePrefs.isHomeLiquidOpticsEnabled(this));
-+        homeBackdropBlurEnabled = FeaturePrefs.isHomeBackdropBlurEnabled(this);
++        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
++        ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
++        homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
 +        ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
-+        ExpressiveGlass.setNestedMenuBlurEnabled(FeaturePrefs.isNestedMenuBlurEnabled(this));
-+        ExpressiveGlass.setLiveMotionRefractionEnabled(FeaturePrefs.isLiveMotionRefractionEnabled(this));
++        ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(this));
++        ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
++        updateSafeModeBanner();
++        updateSettingsUpdateBadge();
 +        String wantGlowMode = FeaturePrefs.dockAmbientGlowMode(this, themeAmbientGlowDefault);
 +        if (FeaturePrefs.isAmbientGlowEnabled(wantGlowMode) != ambientGlow
 +                || FeaturePrefs.isHeroArtGlowEnabled(wantGlowMode) != heroArtGlow) {
@@ -15547,7 +15750,125 @@ index 4ecee61..2b56661 100644
              }
          }
      }
-@@ -1181,13 +1543,163 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1174,6 +1546,117 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+         return getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getLong(Config.SETTINGS_REVISION_KEY, 0);
+     }
+ 
++    private void updateSettingsUpdateBadge() {
++        if (btnSettingsView == null) return;
++        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
++        boolean pendingUpdate = FeaturePrefs.hasPendingUpdate(this);
++        if (!safeMode && !pendingUpdate) {
++            btnSettingsView.setForeground(null);
++            return;
++        }
++        final int dotColor = safeMode ? 0xFFF87171 : 0xFF38BDF8;
++        final float d = density;
++        btnSettingsView.setForeground(new Drawable() {
++            private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
++            private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
++
++            @Override
++            public void draw(@NonNull Canvas canvas) {
++                Rect b = getBounds();
++                if (b.isEmpty()) return;
++                float r = 3.8f * d;
++                float cx = b.right - 8.5f * d;
++                float cy = b.top + 8.5f * d;
++                ring.setColor(0xC80A0E16);
++                canvas.drawCircle(cx, cy, r + 1.5f * d, ring);
++                fill.setColor(dotColor);
++                canvas.drawCircle(cx, cy, r, fill);
++            }
++
++            @Override public void setAlpha(int alpha) { }
++            @Override public void setColorFilter(android.graphics.ColorFilter colorFilter) { }
++            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
++        });
++    }
++
++    private void updateSafeModeBanner() {
++        boolean active = CrashWatchdog.isSafeModeActive(this);
++        if (!active) {
++            if (safeModeBanner != null) {
++                ViewGroup parent = (ViewGroup) safeModeBanner.getParent();
++                if (parent != null) parent.removeView(safeModeBanner);
++                safeModeBanner = null;
++            }
++            return;
++        }
++        if (safeModeBanner != null) return;
++        View gridParent = grid != null ? (View) grid.getParent() : null;
++        if (gridParent == null || !(gridParent.getParent() instanceof LinearLayout)) return;
++        LinearLayout mainCol = (LinearLayout) gridParent.getParent();
++        int insertIdx = mainCol.indexOfChild(gridParent);
++        if (insertIdx < 0) return;
++
++        LinearLayout bar = new LinearLayout(this);
++        bar.setOrientation(LinearLayout.HORIZONTAL);
++        bar.setGravity(Gravity.CENTER_VERTICAL);
++        bar.setPadding(Math.round(16 * density), Math.round(10 * density),
++                Math.round(14 * density), Math.round(10 * density));
++        GradientDrawable bg = new GradientDrawable();
++        bg.setCornerRadius(16f * density);
++        bg.setColor(0xD82A1418);
++        bg.setStroke(Math.max(1, Math.round(1.2f * density)), 0xCCF87171);
++        bar.setBackground(bg);
++
++        TextView msg = new TextView(this);
++        msg.setText(R.string.safe_mode_banner_title);
++        msg.setTextColor(0xFFFEE2E2);
++        msg.setTextSize(14f);
++        msg.setTypeface(UiFont.get(this, R.string.font_medium));
++        bar.addView(msg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
++
++        TextView btnDiag = makeSafeModeBtn(R.string.safe_mode_diag_btn, 0xFF38BDF8);
++        btnDiag.setOnClickListener(v -> LauncherSettingsActivity.launchWithTab(
++                this, true, false, LauncherSettingsActivity.TAB_SYSTEM, true));
++        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        dLp.leftMargin = Math.round(10 * density);
++        bar.addView(btnDiag, dLp);
++
++        TextView btnExit = makeSafeModeBtn(R.string.safe_mode_exit_btn, 0xFF4ADE80);
++        btnExit.setOnClickListener(v -> {
++            CrashWatchdog.exitSafeMode(this);
++            Toast.makeText(this, R.string.safe_mode_exited, Toast.LENGTH_SHORT).show();
++            smoothRecreate();
++        });
++        LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        eLp.leftMargin = Math.round(8 * density);
++        bar.addView(btnExit, eLp);
++
++        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        barLp.topMargin = Math.round(8 * density);
++        mainCol.addView(bar, insertIdx, barLp);
++        safeModeBanner = bar;
++    }
++
++    private TextView makeSafeModeBtn(int textRes, int accentColor) {
++        TextView btn = new TextView(this);
++        btn.setText(textRes);
++        btn.setTextColor(Color.WHITE);
++        btn.setTextSize(13f);
++        btn.setTypeface(UiFont.get(this, R.string.font_medium));
++        btn.setFocusable(true);
++        btn.setFocusableInTouchMode(true);
++        btn.setClickable(true);
++        btn.setPadding(Math.round(14 * density), Math.round(7 * density),
++                Math.round(14 * density), Math.round(7 * density));
++        btn.setBackground(ExpressiveGlass.makeAdaptiveTileBg(density, 12f, accentColor));
++        btn.setNextFocusDownId(R.id.grid);
++        btn.setNextFocusUpId(R.id.btnSettings);
++        return btn;
++    }
++
+     /**
+      * Only "Reorder tiles" in Launcher settings still answers with a result: Home rebuilds (the saved choices are
+      * reloaded) and then enters reorder mode. Every other change is picked up in onResume through the change count.
+@@ -1181,13 +1664,163 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      @Override
      protected void onActivityResult(int requestCode, int resultCode, Intent data) {
          super.onActivityResult(requestCode, resultCode, data);
@@ -15712,7 +16033,7 @@ index 4ecee61..2b56661 100644
          }
      }
  
-@@ -1221,7 +1733,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1221,7 +1854,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          // Capture the app before rebinding can move focus and overwrite its key.
          final String returnKey = lastFocusedKey;
          final int returnSlot = lastFocused;
@@ -15723,7 +16044,7 @@ index 4ecee61..2b56661 100644
          if (restoreFocus) {
              glassShown = false;
              glass.setAlpha(0f);
-@@ -1278,14 +1792,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1278,14 +1913,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          final int returnSlot = lastFocused;
          final List<Cards.Card> none = Collections.emptyList();
          // An updated app may bring new artwork; the backdrop is cheap to make again.
@@ -15745,7 +16066,7 @@ index 4ecee61..2b56661 100644
          lastFocusedKey = returnKey;
          lastFocused = returnSlot;
          packageSequence = currentPackageSequence(packageSequence);
-@@ -1333,22 +1853,66 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1333,22 +1974,66 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          root.removeCallbacks(showIdleClock);
          endReorder();   // Home or another app while reordering keeps the order so far
          wallpaperPlayer.stop();
@@ -15816,7 +16137,7 @@ index 4ecee61..2b56661 100644
      }
  
      @Override
-@@ -1358,6 +1922,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1358,6 +2043,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          unregisterReceiver(timeReceiver);
          clockRefresh.stop();
          handler.removeCallbacks(clockCheck);
@@ -15838,7 +16159,7 @@ index 4ecee61..2b56661 100644
          stopped = true;
          tileRefresh.onStop();
          // With a key helper on, the process stays in the foreground: Android sends RUNNING_LOW once, often while
-@@ -1384,8 +1963,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1384,8 +2084,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          // they hold) would stay attached until Home comes back. setAdapter(null) recycles them now.
          grid.setAdapter(null);
          grid.getRecycledViewPool().clear();
@@ -15857,7 +16178,7 @@ index 4ecee61..2b56661 100644
          wallpaperPlayer.releaseForMemoryPressure();
          tileRefresh.invalidate();
      }
-@@ -1395,28 +1984,129 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1395,28 +2105,129 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          super.onWindowFocusChanged(hasFocus);
          if (hasFocus) {
              startPendingSettingsReorder();
@@ -15991,7 +16312,7 @@ index 4ecee61..2b56661 100644
          if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
          wallpaperPlayer.close();
          ConnectivityManager cm = getApplicationContext().getSystemService(ConnectivityManager.class);   // as registered
-@@ -1438,11 +2128,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1438,11 +2249,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          for (int code : settingsKeycodes) {
              if (event.getKeyCode() != code) continue;
              if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
@@ -16011,7 +16332,7 @@ index 4ecee61..2b56661 100644
              }
              return true;
          }
-@@ -1463,21 +2156,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1463,21 +2277,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
       */
      @Override
      public boolean dispatchKeyEvent(KeyEvent event) {
@@ -16042,7 +16363,7 @@ index 4ecee61..2b56661 100644
                  if (RemoteKeys.menuReleased(event.getAction(), event.getFlags())) {
                      onTileLongPress(position, getCurrentFocus());
                  }
-@@ -1559,6 +2258,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1559,6 +2379,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (adapter.hasEmptySlots()) reloadTiles();   // every position must hold a tile that can move
          reordering = true;
          orderAtStart = adapter.movableKeys();
@@ -16051,7 +16372,7 @@ index 4ecee61..2b56661 100644
          glass.setAccent(REORDER_ACCENT);
          btnReorder.setActivated(true);
          return true;
-@@ -1705,7 +2406,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1705,7 +2527,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          reordering = false;
          dimOthers();   // drop() ran while reordering was still on; restore full brightness now the mode is off
          adapter.setReordering(false);
@@ -16062,7 +16383,7 @@ index 4ecee61..2b56661 100644
          btnReorder.setActivated(false);
          List<String> keys = adapter.movableKeys();
          List<String> before = orderAtStart;
-@@ -1803,101 +2506,1242 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1803,90 +2627,1229 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      @SuppressWarnings("deprecation")
      public void onBackPressed() {
          // Home screen: Back goes nowhere, unless back_opens_clock is on.
@@ -16097,6 +16418,10 @@ index 4ecee61..2b56661 100644
 -            libraryFocusPending = true;
 -            grid.post(() -> {
 -                if (libraryFocusPending && appLibrary == null && hasWindowFocus() && !isFinishing()) focusLibrary();
+-            });
+-        }, libraryExcludedApps);
+-        openPopup = appLibrary.popup;
+-        appLibrary.show();
 +    private static volatile MainActivity currentInstance;
 +    private static volatile boolean controlCenterOpen;
 +    private static volatile boolean overlayOpen;
@@ -16108,8 +16433,17 @@ index 4ecee61..2b56661 100644
 +
 +    static void markSettingsLaunchPending() {
 +        settingsLaunchPendingUntilMs = SystemClock.uptimeMillis() + 1200L;
-+    }
-+
+     }
+ 
+-    @Override
+-    public void onTileFocused(int position, View card) {
+-        lastFocused = position;
+-        lastFocusedKey = adapter.keyAt(position);
+-        // Focus restored before the first layout (cold start): the tile has no size yet, and the glass
+-        // would be sized to 2*pad. Run again once the tile is laid out.
+-        if (card.getWidth() == 0) {
+-            card.post(() -> {
+-                if (card.isFocused() && card.getWidth() > 0) onTileFocused(position, card);
 +    static void clearSettingsLaunchPending() {
 +        settingsLaunchPendingUntilMs = 0L;
 +    }
@@ -16149,56 +16483,6 @@ index 4ecee61..2b56661 100644
 +            inst.runOnUiThread(() -> {
 +                if (!inst.hasBackdropModal()) inst.setBackdropBlur(false);
              });
--        }, libraryExcludedApps);
--        openPopup = appLibrary.popup;
--        appLibrary.show();
-+        }
-     }
- 
--    @Override
--    public void onTileFocused(int position, View card) {
--        lastFocused = position;
--        lastFocusedKey = adapter.keyAt(position);
--        // Focus restored before the first layout (cold start): the tile has no size yet, and the glass
--        // would be sized to 2*pad. Run again once the tile is laid out.
--        if (card.getWidth() == 0) {
--            card.post(() -> {
--                if (card.isFocused() && card.getWidth() > 0) onTileFocused(position, card);
-+    /** Modular CleanYourTV add-on packages styled as translucent frosted-glass modals over live blurred Home. */
-+    static boolean isGlassAddon(String pkg) {
-+        if (pkg == null) return false;
-+        switch (pkg) {
-+            case "io.github.maxhayim.brightness":
-+            case "io.github.luyzfernando08.sleeptimer":
-+            case "com.gathin.btconnect":
-+            case "io.github.maxhayim.headphones":
-+            case "io.github.maxhayim.quiethours":
-+            case "io.github.sumyabazar1.weather":
-+            case "io.github.savioronezero.worldclock":
-+            case "com.lionlev.tv.capacity":
-+                return true;
-+            default:
-+                return false;
-+        }
-+    }
-+
-+    static void setAddonModalOpen(boolean open) {
-+        addonModalOpen = open;
-+        addonLaunchPendingUntilMs = open ? (SystemClock.uptimeMillis() + 1500L) : 0L;
-+        MainActivity inst = currentInstance;
-+        if (inst != null && !inst.isDestroyed()) {
-+            inst.runOnUiThread(inst::updateBackdropBlur);
-+        }
-+    }
-+
-+    static void fadeOutAddonBlurNow() {
-+        addonModalOpen = false;
-+        addonLaunchPendingUntilMs = 0L;
-+        MainActivity inst = currentInstance;
-+        if (inst != null && !inst.isDestroyed()) {
-+            inst.runOnUiThread(() -> {
-+                if (!inst.hasBackdropModal()) inst.setBackdropBlur(false);
-             });
 -            return;
          }
 -        // Tile rect in root coordinates, using layout positions (ignores the scale animation).
@@ -16222,12 +16506,21 @@ index 4ecee61..2b56661 100644
 -            glass.setLayoutParams(lp);
 -            // GlassView draws its slab inset by pad, i.e. exactly over the zoomed tile: same corners as the tile.
 -            glass.setRadius(AppAdapter.cornerRadius(card.getWidth(), density) * scale);
-+    /** Captures the unblurred Home window (wallpaper + dock icons) for glass add-on refraction before launch. */
-+    static void captureLiveHomeBackdropThen(Runnable onReady) {
-+        MainActivity inst = currentInstance;
-+        if (inst == null || inst.isDestroyed() || inst.getWindow() == null) {
-+            onReady.run();
-+            return;
++    /** Modular CleanYourTV add-on packages styled as translucent frosted-glass modals over live blurred Home. */
++    static boolean isGlassAddon(String pkg) {
++        if (pkg == null) return false;
++        switch (pkg) {
++            case "io.github.maxhayim.brightness":
++            case "io.github.luyzfernando08.sleeptimer":
++            case "com.gathin.btconnect":
++            case "io.github.maxhayim.headphones":
++            case "io.github.maxhayim.quiethours":
++            case "io.github.sumyabazar1.weather":
++            case "io.github.savioronezero.worldclock":
++            case "com.lionlev.tv.capacity":
++                return true;
++            default:
++                return false;
          }
 -        glassCardW = card.getWidth();
 -        glassCardRect.set(r);
@@ -16240,20 +16533,40 @@ index 4ecee61..2b56661 100644
 -        if ((cinematic || appGlow) && !festive && accent != glassAccent) {
 -            glassAccent = accent;
 -            glass.setAccent(accent);
++    }
++
++    static void setAddonModalOpen(boolean open) {
++        addonModalOpen = open;
++        addonLaunchPendingUntilMs = open ? (SystemClock.uptimeMillis() + 1500L) : 0L;
++        MainActivity inst = currentInstance;
++        if (inst != null && !inst.isDestroyed()) {
++            inst.runOnUiThread(inst::updateBackdropBlur);
++        }
++    }
++
++    static void fadeOutAddonBlurNow() {
++        addonModalOpen = false;
++        addonLaunchPendingUntilMs = 0L;
++        MainActivity inst = currentInstance;
++        if (inst != null && !inst.isDestroyed()) {
++            inst.runOnUiThread(() -> {
++                if (!inst.hasBackdropModal()) inst.setBackdropBlur(false);
++            });
++        }
++    }
++
++    /** Captures the unblurred Home window (wallpaper + dock icons) for glass add-on refraction before launch. */
++    static void captureLiveHomeBackdropThen(Runnable onReady) {
++        MainActivity inst = currentInstance;
++        if (inst == null || inst.isDestroyed() || inst.getWindow() == null) {
++            onReady.run();
++            return;
++        }
 +        if (inst.wallpaperPlayer != null && inst.wallpaperPlayer.isAerialActive()) {
 +            inst.ensureAerialUiOverlayCaptured();
 +            onReady.run();
 +            return;
-         }
--        if (!glassShown) {
--            springX.cancel();
--            springY.cancel();
--            glass.setTranslationX(x);
--            glass.setTranslationY(y);
--            if (animations && !reducedMotion) glass.animate().alpha(1f).setDuration(180).start();
--            else glass.setAlpha(1f);
--            glassShown = true;
--        } else if (!animations) {
++        }
 +        if (inst.backdropBlurred
 +                || (inst.backdropBlurVeilHost != null && inst.backdropBlurVeilHost.getVisibility() == View.VISIBLE
 +                && ExpressiveGlass.hasFreshHomeLiveBackdrop())) {
@@ -17362,19 +17675,18 @@ index 4ecee61..2b56661 100644
 +            glassAccent = accent;
 +            glassSecondaryAccent = secondaryAccent;
 +            glass.setDualAccent(accent, secondaryAccent);
-+        }
-+        if (!glassShown) {
+         }
+         if (!glassShown) {
              springX.cancel();
              springY.cancel();
 +            glass.resetMotion();
-+            glass.setTranslationX(x);
-+            glass.setTranslationY(y);
-+            if (animations && !reducedMotion) glass.animate().alpha(1f).setDuration(180).start();
-+            else glass.setAlpha(1f);
-+            glassShown = true;
-+        } else if (!animations) {
-+            springX.cancel();
-+            springY.cancel();
+             glass.setTranslationX(x);
+             glass.setTranslationY(y);
+             if (animations && !reducedMotion) glass.animate().alpha(1f).setDuration(180).start();
+@@ -1895,9 +3858,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+         } else if (!animations) {
+             springX.cancel();
+             springY.cancel();
 +            glass.resetMotion();
              glass.setTranslationX(x);
              glass.setTranslationY(y);
@@ -17383,7 +17695,7 @@ index 4ecee61..2b56661 100644
              springX.animateToFinalPosition(x - glassScrollShiftX);
              springY.animateToFinalPosition(y - glassScrollShift);
          }
-@@ -1912,7 +3756,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1912,7 +3877,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              boolean scroll = !singleRow && Math.abs(dy) > (int) (8 * density);
              if (scroll) {
                  if (!animations || reducedMotion) grid.scrollBy(0, dy);
@@ -17392,7 +17704,7 @@ index 4ecee61..2b56661 100644
              }
              showHero(position, scroll ? r.top - dy : r.top);
          } else {
-@@ -1920,7 +3764,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1920,7 +3885,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              // fade out left the grid on plain black.
              showGlowOnly(position);
              // Scroll just enough so the whole glass (not only the tile) is visible.
@@ -17402,7 +17714,7 @@ index 4ecee61..2b56661 100644
              grid.requestChildRectangleOnScreen(item, revealRect, reducedMotion);
          }
      }
-@@ -1932,10 +3777,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1932,10 +3898,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
          View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
          if (card == null || card.getWidth() <= 0 || !card.isFocused()) return;
@@ -17416,7 +17728,7 @@ index 4ecee61..2b56661 100644
          // The tile's rect, not only its width: the grid's top padding lands after the tile has its width, so a
          // cold start can leave the glass at the right size and the wrong place. Comparing the rect catches that.
          Rect r = tileRect;
-@@ -1949,17 +3794,67 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1949,17 +3915,67 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
      // ---- top shelf -------------------------------------------------------------------------------
  
@@ -17487,7 +17799,7 @@ index 4ecee61..2b56661 100644
              ambient.animate().cancel();
              fillHero(position, label);
              hero.setY(y);
-@@ -1976,24 +3871,40 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1976,24 +3992,40 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (!heroShown) {
              stopAmbientAnimation();
              hero.animate().cancel();
@@ -17538,7 +17850,7 @@ index 4ecee61..2b56661 100644
              if (ambientGlow && advancedEffects) {
                  transitionAmbient(color);
              } else if (ambientGlow && color != ambientColor && glowSnap) {
-@@ -2007,17 +3918,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2007,17 +4039,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  }).start();
              }
          } else {
@@ -17565,7 +17877,7 @@ index 4ecee61..2b56661 100644
      private void fillHero(int position, String label) {
          heroName.setText(label);
          if (!cinematic) return;
-@@ -2028,18 +3945,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2028,18 +4066,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      // ---- cinematic shelf -------------------------------------------------------------------------
  
      /**
@@ -17591,7 +17903,7 @@ index 4ecee61..2b56661 100644
          View scrim = findViewById(R.id.heroScrim);
          Drawable shade = scrimDrawable();
          // On the bitmap's paint, not the view: a view's alpha would draw the full screen through an offscreen buffer.
-@@ -2048,6 +3969,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2048,6 +4090,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          scrim.setVisibility(View.VISIBLE);
      }
  
@@ -17618,7 +17930,7 @@ index 4ecee61..2b56661 100644
      /**
       * Darkens the side the shelf's text is on and the lower part of the screen, so the name, the dock and
       * the grid stay readable over the artwork. One small bitmap stretched over the screen, like the glow.
-@@ -2057,7 +3998,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2057,7 +4119,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
          Canvas canvas = new Canvas(bmp);
          boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
@@ -17627,7 +17939,7 @@ index 4ecee61..2b56661 100644
          paint.setShader(new LinearGradient(rtl ? w : 0, 0, rtl ? 0 : w, 0,
                  new int[]{0xD1060406, 0x59060406, 0x00060406}, new float[]{0f, 0.42f, 0.7f}, Shader.TileMode.CLAMP));
          canvas.drawRect(0, 0, w, h, paint);
-@@ -2065,48 +4006,149 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2065,48 +4127,149 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  new int[]{0x00060406, 0x00060406, 0xDB060406, 0xFF060406}, new float[]{0f, 0.28f, 0.58f, 0.76f},
                  Shader.TileMode.CLAMP));
          canvas.drawRect(0, 0, w, h, paint);
@@ -17792,7 +18104,7 @@ index 4ecee61..2b56661 100644
              return;
          }
          String rel = LastOpened.describe(this, when);
-@@ -2122,28 +4164,111 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2122,28 +4285,111 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private void updateHeroDots(int position) {
          if (!heroDotsShown) return;
          int count = Math.min(adapter.dockFilled(), COLUMNS);
@@ -17922,7 +18234,7 @@ index 4ecee61..2b56661 100644
              }
          }
      }
-@@ -2156,6 +4281,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2156,6 +4402,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
       * so changing apps neither repaints it on the CPU (about 11 ms) nor uploads it again.
       */
      private void setAmbient(int color) {
@@ -17933,7 +18245,7 @@ index 4ecee61..2b56661 100644
          if (color == ambientColor && ambient.getBackground() != null) return;
          ambientColor = color;
          BitmapDrawable glow = (BitmapDrawable) ambient.getBackground();
-@@ -2164,7 +4293,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2164,7 +4414,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              int h = 270;
              Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
              Canvas canvas = new Canvas(bmp);
@@ -17942,7 +18254,7 @@ index 4ecee61..2b56661 100644
              if (cinematic) {
                  // Higher and stronger, from the corner away from the shelf's text: the app's colour floods
                  // the top of the screen over its artwork, and the scrim keeps the text side dark.
-@@ -2195,26 +4324,65 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2195,26 +4445,65 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                          Shader.TileMode.CLAMP));
              }
              canvas.drawRect(0, 0, w, h, paint);
@@ -18014,7 +18326,7 @@ index 4ecee61..2b56661 100644
          ambientAnimator.start();
      }
  
-@@ -2225,6 +4393,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2225,6 +4514,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          }
      }
  
@@ -18025,7 +18337,7 @@ index 4ecee61..2b56661 100644
      /**
       * Grid tiles (every tile with dock_row false): the glow behind the grid takes the focused tile's colour; the big
       * name above the dock does not show (every grid tile has its name underneath).
-@@ -2233,17 +4405,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2233,17 +4526,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          int color = adapter.ambientColorAt(position);
          stopAmbientAnimation();
          hero.animate().cancel();
@@ -18066,7 +18378,7 @@ index 4ecee61..2b56661 100644
          if (color == ambientColor && ambient.getBackground() != null) {
              ambient.animate().alpha(1f).setDuration(300).start();
              return;
-@@ -2264,23 +4457,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2264,23 +4578,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (!heroShown) return;
          stopAmbientAnimation();
          hero.animate().cancel();
@@ -18098,7 +18410,7 @@ index 4ecee61..2b56661 100644
          glass.animate().cancel();
          if (animations && !reducedMotion) glass.animate().alpha(0f).setDuration(160).start();
          else glass.setAlpha(0f);
-@@ -2296,22 +4496,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2296,22 +4617,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private void startStats() {
          if (statsThread != null) return;
          stats.setVisibility(View.VISIBLE);
@@ -18127,7 +18439,7 @@ index 4ecee61..2b56661 100644
                  });
                  if (statsBg == bg) bg.postDelayed(this, STATS_MS);
              }
-@@ -2335,8 +4534,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2335,8 +4655,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          line.append(part);
      }
  
@@ -18138,7 +18450,7 @@ index 4ecee61..2b56661 100644
          // cpu < 0 on the first call after a resume (needs two samples to compute a delta).
          // The 200 ms wait that used to force a second sample here landed in the system draw-burst,
          // producing a falsely high figure (77–99 %) on an idle device (#4545). The line already
-@@ -2354,37 +4553,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2354,37 +4674,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          return StatsText.forLocale(line.toString(), getResources().getConfiguration().getLocales().get(0));
      }
  
@@ -18179,7 +18491,7 @@ index 4ecee61..2b56661 100644
       */
      static long[] parseProcStatLine(String s, long totalPrev, long idlePrev) {
          String[] t = s.trim().split("\\s+");
-@@ -2407,40 +4579,69 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2407,40 +4700,69 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          }
      }
  
@@ -18278,7 +18590,7 @@ index 4ecee61..2b56661 100644
      }
  
      /** RAM usage as {used, total} in MB (MemInfo.usedOfTotalMb); null when /proc/meminfo cannot be read. */
-@@ -2521,7 +4722,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2521,7 +4843,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
      @Override public void onLibraryFocused() {
          libraryFocusPending = false;
@@ -18286,7 +18598,7 @@ index 4ecee61..2b56661 100644
          hideHero();
      }
  
-@@ -2606,7 +4806,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2606,7 +4927,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          int n = bar.getChildCount();
          for (int k = 0; k < n; k++) {
              View button = bar.getChildAt(rtl ? n - 1 - k : k);
@@ -18295,7 +18607,7 @@ index 4ecee61..2b56661 100644
          }
          return findViewById(R.id.btnSettings);
      }
-@@ -2680,7 +4880,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2680,7 +5001,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (!animations) {
              grid.scrollToPosition(position);
              grid.post(() -> {
@@ -18304,7 +18616,7 @@ index 4ecee61..2b56661 100644
                  RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(adapter.appCount());
                  if (footer != null && adapter.isLibraryAt(adapter.appCount())
                          && footer.itemView.findViewById(R.id.btnLibrary).requestFocus()) libraryFocusPending = false;
-@@ -2744,7 +4944,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2744,7 +5065,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  if (pendingFocusScroll != this) return;
                  pendingFocusScroll = null;
                  RecyclerView.ViewHolder h = rv.findViewHolderForAdapterPosition(pos);
@@ -18315,7 +18627,7 @@ index 4ecee61..2b56661 100644
                  if (target != null) target.requestFocus();
              }
          };
-@@ -3017,10 +5219,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3017,10 +5340,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              }
          } catch (Exception ignored) {
          }
@@ -18337,7 +18649,7 @@ index 4ecee61..2b56661 100644
              // Network name, then the green lock-and-VPN (or red "VPN off") capsule drawn in place of the word.
              String badge = getString(vpn ? R.string.vpn : R.string.vpn_off);
              VpnBadge span = new VpnBadge(vpn ? getDrawable(R.drawable.ic_lock) : null, density);
-@@ -3048,10 +5259,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3048,10 +5380,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          } else if (!TextUtils.equals(btnWifi.getText(), text)) {
              btnWifi.setText(text);
          }
@@ -18348,7 +18660,7 @@ index 4ecee61..2b56661 100644
          if (festive && lamp != null) {
              if (online && flame == 0) flame = 3;   // online some other way (cellular, USB tethering)
              lamp.setSteady(steady);
-@@ -3061,10 +5268,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3061,10 +5389,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  wifiIcon = icon;
                  btnWifi.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
              }
@@ -18377,7 +18689,7 @@ index 4ecee61..2b56661 100644
                  btnWifi.setCompoundDrawableTintList(tint);
              }
          }
-@@ -3085,10 +5306,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3085,10 +5427,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private ColorStateList wifiNoInternetTint, wifiOfflineTint;
      /** The app library button in the top bar (library_button). */
      private View btnLibraryTop;
@@ -18388,7 +18700,7 @@ index 4ecee61..2b56661 100644
  
      /** Turns a labelled top pill into the round TopButtonIcon shape: no text, the icon centred by even padding. */
      private void makeIconOnly(TextView pill) {
-@@ -3204,7 +5421,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3204,7 +5542,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              return;
          }
          onLibraryRequested();
@@ -18396,7 +18708,7 @@ index 4ecee61..2b56661 100644
      }
  
      /** vpn_pill: the pill outlined in green with a lock while a VPN is up, outlined in red "VPN off" while it is not;
-@@ -3221,23 +5437,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3221,23 +5558,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (state != vpnPillState) {
              vpnPillState = state;
              boolean up = state == VpnBadge.PILL_UP;
@@ -18431,7 +18743,7 @@ index 4ecee61..2b56661 100644
              btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(up ? R.drawable.ic_lock : 0, 0, 0, 0);
              btnVpn.setCompoundDrawableTintList(ink);
          }
-@@ -3252,6 +5472,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3252,6 +5593,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
      /** Hides the Inputs pill when it would have nothing to list: streaming boxes have no HDMI-in, AV or tuner. */
      private void updateInputsButton() {
@@ -18439,7 +18751,7 @@ index 4ecee61..2b56661 100644
          if (!showInputsPill) {
              btnInputs.setVisibility(View.GONE);
              return;
-@@ -3350,7 +5571,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3350,7 +5692,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          }
      }
  
@@ -18467,7 +18779,7 @@ index 4ecee61..2b56661 100644
          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
          try {
              startActivity(i);
-@@ -3583,10 +5824,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3583,10 +5945,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              more.setOnClickListener(v -> {
                  for (View f : folded) f.setVisibility(View.VISIBLE);
                  rows.removeView(more);
@@ -18492,7 +18804,7 @@ index 4ecee61..2b56661 100644
              rows.addView(more);
          }
          // Coocaa OS registers nothing with TvInputManager; com.skyworth.tv lists its sources instead.
-@@ -3636,20 +5891,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3636,20 +6012,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              addInputRow(rows, popup, R.drawable.ic_livetv, getString(R.string.live_tv), -1, () -> open(liveTvIntent));
          }
          if (rows.getChildCount() == 0) {
@@ -18517,7 +18829,7 @@ index 4ecee61..2b56661 100644
      }
  
      private static void fold(View view, List<View> folded) {
-@@ -3657,33 +5911,106 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3657,33 +6032,106 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          folded.add(view);
      }
  
@@ -18635,7 +18947,7 @@ index 4ecee61..2b56661 100644
          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) density);
          int m = (int) (6 * density), h = (int) (12 * density);
          lp.setMargins(h, m, h, m);
-@@ -3693,6 +6020,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3693,6 +6141,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
      private View addInputRow(LinearLayout rows, PopupWindow popup, int iconRes, String title, int state, Runnable action) {
          View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
@@ -18643,7 +18955,7 @@ index 4ecee61..2b56661 100644
          ((ImageView) row.findViewById(R.id.icon)).setImageResource(iconRes);
          ((TextView) row.findViewById(R.id.title)).setText(title);
          TextView status = row.findViewById(R.id.status);
-@@ -3713,6 +6041,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3713,6 +6162,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              popup.dismiss();
              action.run();
          });
@@ -18652,7 +18964,7 @@ index 4ecee61..2b56661 100644
          rows.addView(row);
          return row;
      }
-@@ -3726,7 +6056,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3726,7 +6177,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          LinearLayout rows = panel.findViewById(R.id.rows);
          PopupWindow popup = glassPopup(panel, (int) (220 * density));
          // Inputs opens its own list once this one has closed.
@@ -18664,7 +18976,7 @@ index 4ecee61..2b56661 100644
          addInputRow(rows, popup, R.drawable.ic_wifi, getString(R.string.quick_network), -1, this::openNetworkPill);
          CharSequence network = wifiIconOnly ? btnWifi.getContentDescription() : btnWifi.getText();
          if (!TextUtils.isEmpty(network)) {
-@@ -3736,16 +6069,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3736,16 +6190,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          }
          addInputRow(rows, popup, R.drawable.ic_swap_vert, getString(R.string.reorder), -1, this::toggleReorder);
          if (launcherSettingsButton) {
@@ -18687,7 +18999,7 @@ index 4ecee61..2b56661 100644
      }
  
      /** The header opens launcher settings directly; hold OK keeps the extra home actions available. */
-@@ -3754,8 +6089,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3754,8 +6210,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
          LinearLayout rows = panel.findViewById(R.id.rows);
          PopupWindow popup = glassPopup(panel, (int) (200 * density));
@@ -18700,7 +19012,7 @@ index 4ecee61..2b56661 100644
          // Firmware that ships its own settings app next to the AOSP one (Xiaomi China is one): the
          // vendor app holds pages the AOSP settings has no row for, such as Account & Security with
          // the ADB switch. Offered here only while one of them is installed.
-@@ -3765,17 +6102,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3765,17 +6223,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  if (vendor != null) open(vendor);
              });
          }
@@ -18724,7 +19036,7 @@ index 4ecee61..2b56661 100644
      }
  
      /** A tile configured with launch_actions "input:<id>" (config.xml): switch to that TV input directly,
-@@ -3815,7 +6155,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3815,7 +6276,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              if (event.getRepeatCount() == 0) {
                  holdOkFired = false;
                  handler.removeCallbacks(holdOkTimer);
@@ -18734,7 +19046,7 @@ index 4ecee61..2b56661 100644
                  holdOkKey = holdOkPosition < 0 || holdOkPosition >= adapter.appCount() ? null : adapter.keyAt(holdOkPosition);
                  if (holdOkKey == null) {
                      holdOkDown = -1;
-@@ -3872,58 +6213,737 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3872,58 +6334,737 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          onTileLongPress(position, card);
      }
  
@@ -19508,7 +19820,7 @@ index 4ecee61..2b56661 100644
          row.findViewById(R.id.icon).setVisibility(View.GONE);
          row.findViewById(R.id.dot).setVisibility(View.GONE);
          row.findViewById(R.id.status).setVisibility(View.GONE);
-@@ -3932,6 +6952,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3932,6 +7073,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              popup.dismiss();
              action.run();
          });
@@ -19517,7 +19829,7 @@ index 4ecee61..2b56661 100644
          // The OK-up after opening the menu must not activate its first row.
          final boolean[] pressed = {false};
          row.setOnKeyListener((v, code, event) -> {
-@@ -3971,6 +6993,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3971,6 +7114,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (card == null) return;
  
          View panel = getLayoutInflater().inflate(R.layout.dialog_card_prompt, root, false);
@@ -19525,7 +19837,7 @@ index 4ecee61..2b56661 100644
          boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
          if (rtl) panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
          ((TextView) panel.findViewById(R.id.title)).setText(getString(R.string.card_prompt_title, card.appLabel));
-@@ -3986,6 +7009,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3986,6 +7130,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  getString(R.string.card_prompt_identity, card.pkg, Cards.shortDigest(card.digest)));
          TextView keep = panel.findViewById(R.id.btnKeep);
          TextView show = panel.findViewById(R.id.btnShow);
@@ -19535,7 +19847,7 @@ index 4ecee61..2b56661 100644
          if (rtl) {
              LinearLayout buttons = (LinearLayout) keep.getParent();
              buttons.removeAllViews();
-@@ -3999,29 +7025,68 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3999,29 +7146,68 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
          final Dialog dialog = new Dialog(this);
          dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -19612,7 +19924,7 @@ index 4ecee61..2b56661 100644
          });
          // Left and Right move between the two buttons; Up and Down stay put; the ends don't wrap.
          View.OnKeyListener keys = (v, keyCode, event) -> {
-@@ -4035,8 +7100,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -4035,8 +7221,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          keep.setOnKeyListener(keys);
          show.setOnKeyListener(keys);
          cardPrompt = dialog;
@@ -19640,7 +19952,7 @@ index 4ecee61..2b56661 100644
      }
  
      /** Writes the owner's decision and rebuilds the tiles; focus is left where it is. */
-@@ -4068,6 +7150,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -4068,6 +7271,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
          LinearLayout rows = panel.findViewById(R.id.rows);
          final PopupWindow popup = glassPopup(panel, (int) (400 * density));
@@ -19648,7 +19960,7 @@ index 4ecee61..2b56661 100644
          List<Cards.Card> listed = new ArrayList<>(cards);
          Collections.sort(listed, Cards::byLabel);
          for (Cards.Card card : listed) {
-@@ -4095,6 +7178,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -4095,6 +7299,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  updateCardStates(rows);
                  return null;
              }, null));
@@ -19656,7 +19968,7 @@ index 4ecee61..2b56661 100644
              rows.addView(row);
          }
          updateCardStates(rows);
-@@ -4103,11 +7187,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -4103,11 +7308,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          int[] at = new int[2];
          anchor.getLocationInWindow(at);
          int room = root.getHeight() - (at[1] + anchor.getHeight()) - (int) (34 * density);
@@ -20139,10 +20451,10 @@ index 8986798..06f6421 100644
 +    }
  }
 diff --git a/launcher/app/src/main/java/com/gathin/tvhome/QuickSettingsActivity.java b/launcher/app/src/main/java/com/gathin/tvhome/QuickSettingsActivity.java
-index 4d65ff2..ae38d20 100644
+index 4d65ff2..0f07c97 100644
 --- a/launcher/app/src/main/java/com/gathin/tvhome/QuickSettingsActivity.java
 +++ b/launcher/app/src/main/java/com/gathin/tvhome/QuickSettingsActivity.java
-@@ -2,87 +2,1818 @@ package com.gathin.tvhome;
+@@ -2,87 +2,1839 @@ package com.gathin.tvhome;
  
  import android.app.Activity;
  import android.content.ActivityNotFoundException;
@@ -20211,8 +20523,8 @@ index 4d65ff2..ae38d20 100644
 +    private static final ComponentName BRIGHTNESS_QUICK =
 +            new ComponentName("io.github.maxhayim.brightness", "io.github.maxhayim.brightness.QuickActivity");
 +    private static final String BT_CONNECT_PKG = "com.gathin.btconnect";
-+    private static final String PREFS_NAME = "cc_prefs";
-+    private static final String KEY_TILE_ORDER = "tile_order";
++    static final String PREFS_NAME = "cc_prefs";
++    static final String KEY_TILE_ORDER = "tile_order";
 +    private static final int REORDER_ACCENT = 0xFF38BDF8;
 +    private static final String[] DEFAULT_TILE_ORDER = {
 +            "bedtime", "night_audio", "audio", "sleep_timer", "brightness", "aerial"
@@ -21128,6 +21440,16 @@ index 4d65ff2..ae38d20 100644
 +
 +        LinearLayout btnSaver = makeBottomPill(R.drawable.ic_cc_screensaver, getString(R.string.cc_screensaver));
 +        LinearLayout btnSettings = makeBottomPill(R.drawable.ic_settings, getString(R.string.cc_settings));
++        if (CrashWatchdog.isSafeModeActive(this) || FeaturePrefs.hasPendingUpdate(this)) {
++            View dot = new View(this);
++            GradientDrawable gd = new GradientDrawable();
++            gd.setShape(GradientDrawable.OVAL);
++            gd.setColor(CrashWatchdog.isSafeModeActive(this) ? 0xFFF87171 : 0xFF38BDF8);
++            dot.setBackground(gd);
++            LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(6), dp(6));
++            dLp.leftMargin = dp(5);
++            btnSettings.addView(dot, dLp);
++        }
 +        btnSettingsPill = btnSettings;
 +        LinearLayout btnPower = makeBottomPill(R.drawable.ic_cc_power, getString(R.string.cc_sleep_tv));
 +
@@ -21195,10 +21517,20 @@ index 4d65ff2..ae38d20 100644
 -        addRow(rows, R.drawable.ic_home_settings, R.string.launcher_settings, 0,
 -                new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_LAUNCHER_SETTINGS));
 -        rows.getChildAt(0).requestFocus();
-+        addSettingsActionRow(settingsDrawer, R.drawable.ic_home_settings, R.string.launcher_settings, () -> {
++        View launcherSettingsRow = addSettingsActionRow(settingsDrawer, R.drawable.ic_home_settings, R.string.launcher_settings, () -> {
 +            handingOff = true;
 +            LauncherSettingsActivity.launch(this, overHome, true);
 +        });
++        if (FeaturePrefs.hasPendingUpdate(this) || CrashWatchdog.isSafeModeActive(this)) {
++            View dot = launcherSettingsRow.findViewById(R.id.dot);
++            TextView st = launcherSettingsRow.findViewById(R.id.status);
++            if (dot != null) dot.setVisibility(View.VISIBLE);
++            if (st != null) {
++                st.setText(CrashWatchdog.isSafeModeActive(this)
++                        ? R.string.diag_badge_safe_mode : R.string.fs_update_badge_new);
++                st.setVisibility(View.VISIBLE);
++            }
++        }
 +        addSettingsActionRow(settingsDrawer, R.drawable.ic_swap_vert, R.string.cc_reorder_tiles,
 +                () -> startTileReorder(tileOrder.isEmpty() ? "bedtime" : tileOrder.get(0), false));
      }
@@ -21615,9 +21947,8 @@ index 4d65ff2..ae38d20 100644
 +        TileViews tv = new TileViews(box, icon, title, sub, activeStroke, activeFill);
 +        tv.setActive(false);
 +        return tv;
-     }
- 
--    private void addRow(LinearLayout rows, int icon, int title, int status, Intent target) {
++    }
++
 +    private LinearLayout makeBottomPill(int iconRes, String label) {
 +        LinearLayout pill = new LinearLayout(this);
 +        pill.setOrientation(LinearLayout.HORIZONTAL);
@@ -21671,8 +22002,9 @@ index 4d65ff2..ae38d20 100644
 +
 +    private ColorStateList makeSubTextColors() {
 +        return ExpressiveGlass.adaptiveSubTextColors();
-+    }
-+
+     }
+ 
+-    private void addRow(LinearLayout rows, int icon, int title, int status, Intent target) {
 +    private void addSettingsRow(LinearLayout rows, int icon, int title, int status, Intent target) {
          View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
 +        row.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 16f, false));
@@ -21693,7 +22025,7 @@ index 4d65ff2..ae38d20 100644
 +        rows.addView(row);
 +    }
 +
-+    private void addSettingsActionRow(LinearLayout rows, int icon, int title, Runnable action) {
++    private View addSettingsActionRow(LinearLayout rows, int icon, int title, Runnable action) {
 +        View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
 +        row.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 16f, false));
 +        ((ImageView) row.findViewById(R.id.icon)).setImageResource(icon);
@@ -21704,6 +22036,7 @@ index 4d65ff2..ae38d20 100644
 +        Motion.attachRowFocus(row, density, reducedMotion);
 +        ExpressiveGlass.applyAdaptiveContentTheme(row);
 +        rows.addView(row);
++        return row;
 +    }
 +
 +    @SuppressWarnings("deprecation")
@@ -23185,7 +23518,7 @@ index a6f6979..573118a 100644
      }
  }
 diff --git a/launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java b/launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java
-index 1d52a51..a3f323c 100644
+index 1d52a51..5d78daa 100644
 --- a/launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java
 +++ b/launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java
 @@ -5,11 +5,33 @@ import android.content.SharedPreferences;
@@ -23231,7 +23564,7 @@ index 1d52a51..a3f323c 100644
  import java.time.LocalDate;
  import java.time.LocalDateTime;
  import java.time.ZoneId;
-@@ -28,55 +52,180 @@ import java.util.Random;
+@@ -28,55 +52,181 @@ import java.util.Random;
  import java.util.Set;
  import java.util.concurrent.ExecutorService;
  import java.util.concurrent.Executors;
@@ -23398,9 +23731,10 @@ index 1d52a51..a3f323c 100644
          this.root = root;
 +        this.imageHost = imageHost != null ? imageHost : root;
          backgroundColor = config.backgroundColor;
-+        wallpaperEnabled = config.wallpaperEnabled;
-+        picsumWallpaper = config.picsumWallpaper;
-+        aerialWallpaper = config.aerialWallpaper;
++        boolean safeMode = CrashWatchdog.isSafeModeActive(appContext);
++        wallpaperEnabled = !safeMode && config.wallpaperEnabled;
++        picsumWallpaper = !safeMode && config.picsumWallpaper;
++        aerialWallpaper = !safeMode && config.aerialWallpaper;
 +        lastAerial4kPref = FeaturePrefs.isAerial4kEnabled(appContext);
 +        lastAerialFavOnlyPref = FeaturePrefs.isAerialFavoritesOnly(appContext);
          files = new ArrayList<>(config.wallpapers);
@@ -23425,7 +23759,7 @@ index 1d52a51..a3f323c 100644
          // Playback state belongs to one collection. Changing the collection starts from its first
          // picture instead of resuming a filename that belonged to the previous one.
          String collection = collectionKey(files);
-@@ -90,16 +239,227 @@ final class WallpaperPlayer {
+@@ -90,16 +240,228 @@ final class WallpaperPlayer {
          image = new ImageView(context);
          image.setScaleType(ImageView.ScaleType.CENTER_CROP);
          image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -23473,9 +23807,10 @@ index 1d52a51..a3f323c 100644
 +    void reloadFromConfig(Config config) {
 +        if (closed) return;
 +        int newBg = config.backgroundColor;
-+        boolean newEnabled = config.wallpaperEnabled;
-+        boolean newPicsum = config.picsumWallpaper;
-+        boolean newAerial = config.aerialWallpaper;
++        boolean safeMode = CrashWatchdog.isSafeModeActive(appContext);
++        boolean newEnabled = !safeMode && config.wallpaperEnabled;
++        boolean newPicsum = !safeMode && config.picsumWallpaper;
++        boolean newAerial = !safeMode && config.aerialWallpaper;
 +        int newDim = config.wallpaperDim > 0 ? (config.wallpaperDim * 255 / 100) << 24 : 0;
 +        int newScrim = config.cinematicHome && config.cinematicScrim > 0
 +                ? Math.min(255, config.cinematicScrim * 255 / 100) : 0;
@@ -23657,7 +23992,7 @@ index 1d52a51..a3f323c 100644
      /**
       * The picture Home opens with is decoded right here, on the main thread, as the single wallpaper always was:
       * Home's first frame already has it instead of drawing the plain colour and the picture popping in later.
-@@ -110,10 +470,14 @@ final class WallpaperPlayer {
+@@ -110,10 +472,14 @@ final class WallpaperPlayer {
          List<File> playable = playable();
          File first = WallpaperRotation.find(playable, previous);
          if (first == null) first = WallpaperRotation.pick(playable, previous, order, random);
@@ -23675,7 +24010,7 @@ index 1d52a51..a3f323c 100644
                  // The picture covers the whole screen: the root's plain colour under it is overdraw.
                  root.setBackground(null);
                  displayed = first.getName();
-@@ -128,29 +492,424 @@ final class WallpaperPlayer {
+@@ -128,29 +494,424 @@ final class WallpaperPlayer {
              playable = playable();
              first = WallpaperRotation.pick(playable, previous, order, random);
          }
@@ -24102,7 +24437,7 @@ index 1d52a51..a3f323c 100644
      private List<File> playable() {
          if (moods.isEmpty()) return files;
          LocalDateTime now = LocalDateTime.now();
-@@ -158,17 +917,493 @@ final class WallpaperPlayer {
+@@ -158,17 +919,493 @@ final class WallpaperPlayer {
              sunDay = now.toLocalDate();
              sun = WallpaperMood.sun(sunDay, latitude, longitude, ZoneId.systemDefault());
          }
@@ -24598,7 +24933,7 @@ index 1d52a51..a3f323c 100644
          String previous = preferences.getString("image", "");
          // A picture outside the time of day's group (the group changed) is replaced at once, not after the interval.
          List<File> playable = playable();
-@@ -179,22 +1414,27 @@ final class WallpaperPlayer {
+@@ -179,22 +1416,27 @@ final class WallpaperPlayer {
          }
          if (selected == null || selected.getName().equals(displayed)) return;
          File next = selected;
@@ -24630,7 +24965,7 @@ index 1d52a51..a3f323c 100644
                  displayed = next.getName();
                  showCaption(true);
                  if (!displayed.equals(previous) || changed == 0) {
-@@ -283,17 +1523,75 @@ final class WallpaperPlayer {
+@@ -283,17 +1525,75 @@ final class WallpaperPlayer {
          return key.toString();
      }
  
@@ -24714,7 +25049,7 @@ index 1d52a51..a3f323c 100644
          try {
              BitmapFactory.Options options = new BitmapFactory.Options();
              options.inJustDecodeBounds = true;
-@@ -312,21 +1610,196 @@ final class WallpaperPlayer {
+@@ -312,21 +1612,196 @@ final class WallpaperPlayer {
              }
              options.inPreferredConfig = bitmapConfig;
              // Into sRGB once, here. A photo with an Adobe RGB or Display P3 profile otherwise keeps that colour space
@@ -26740,10 +27075,10 @@ index fb4cd78..8125104 100644
      </LinearLayout>
  </FrameLayout>
 diff --git a/launcher/app/src/main/res/layout/activity_launcher_settings.xml b/launcher/app/src/main/res/layout/activity_launcher_settings.xml
-index 601a7de..cf77de4 100644
+index 601a7de..9a2bd7e 100644
 --- a/launcher/app/src/main/res/layout/activity_launcher_settings.xml
 +++ b/launcher/app/src/main/res/layout/activity_launcher_settings.xml
-@@ -1,173 +1,240 @@
+@@ -1,173 +1,406 @@
  <?xml version="1.0" encoding="utf-8"?>
 -<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
 +<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -26783,46 +27118,6 @@ index 601a7de..cf77de4 100644
 -            android:text="@string/columns_label"
 -            android:textColor="#FFFFFFFF"
 -            android:textSize="20sp" />
--
--        <LinearLayout
--            android:layout_width="match_parent"
--            android:layout_height="wrap_content"
--            android:layout_marginTop="10dp"
--            android:orientation="horizontal">
--
--            <TextView android:id="@+id/columns4" style="@style/SettingsColumnChoice" android:text="4" />
--            <TextView android:id="@+id/columns5" style="@style/SettingsColumnChoice" android:text="5" />
--            <TextView android:id="@+id/columns6" style="@style/SettingsColumnChoice" android:text="6" />
--            <TextView android:id="@+id/columns7" style="@style/SettingsColumnChoice" android:text="7" />
--        </LinearLayout>
--
--        <TextView
--            android:layout_width="match_parent"
--            android:layout_height="wrap_content"
--            android:layout_marginTop="18dp"
--            android:text="@string/rows_below_dock_label"
--            android:textColor="#FFFFFFFF"
--            android:textSize="20sp" />
--
--        <LinearLayout
--            android:layout_width="match_parent"
--            android:layout_height="wrap_content"
--            android:layout_marginTop="10dp"
--            android:orientation="horizontal">
--
--            <TextView android:id="@+id/rows0" style="@style/SettingsColumnChoice" android:text="0" />
--            <TextView android:id="@+id/rows1" style="@style/SettingsColumnChoice" android:text="1" />
--            <TextView android:id="@+id/rows2" style="@style/SettingsColumnChoice" android:text="2" />
--            <TextView android:id="@+id/rows3" style="@style/SettingsColumnChoice" android:text="3" />
--        </LinearLayout>
--
--        <TextView
--            android:layout_width="match_parent"
--            android:layout_height="wrap_content"
--            android:layout_marginTop="18dp"
--            android:text="@string/dock_opacity_label"
--            android:textColor="#FFFFFFFF"
--            android:textSize="20sp" />
 +    android:clipChildren="false"
 +    android:clipToPadding="false">
 +
@@ -26843,21 +27138,30 @@ index 601a7de..cf77de4 100644
 -            android:layout_marginTop="10dp"
 -            android:orientation="horizontal">
 -
--            <TextView android:id="@+id/dock100" style="@style/SettingsColumnChoice" android:text="100%" />
--            <TextView android:id="@+id/dock70" style="@style/SettingsColumnChoice" android:text="70%" />
--            <TextView android:id="@+id/dock50" style="@style/SettingsColumnChoice" android:text="50%" />
--            <TextView android:id="@+id/dock30" style="@style/SettingsColumnChoice" android:text="30%" />
+-            <TextView android:id="@+id/columns4" style="@style/SettingsColumnChoice" android:text="4" />
+-            <TextView android:id="@+id/columns5" style="@style/SettingsColumnChoice" android:text="5" />
+-            <TextView android:id="@+id/columns6" style="@style/SettingsColumnChoice" android:text="6" />
+-            <TextView android:id="@+id/columns7" style="@style/SettingsColumnChoice" android:text="7" />
+-        </LinearLayout>
 +            android:layout_height="match_parent"
 +            android:layout_margin="24dp"
 +            android:orientation="vertical"
 +            android:paddingStart="24dp"
 +            android:paddingEnd="24dp"
-+            android:paddingTop="18dp"
++            android:paddingTop="16dp"
 +            android:paddingBottom="12dp"
 +            android:clipChildren="false"
 +            android:clipToPadding="false">
-+
+ 
+-        <TextView
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_marginTop="18dp"
+-            android:text="@string/rows_below_dock_label"
+-            android:textColor="#FFFFFFFF"
+-            android:textSize="20sp" />
 +            <TextView
++                android:id="@+id/settingsTitle"
 +                android:layout_width="match_parent"
 +                android:layout_height="wrap_content"
 +                android:paddingStart="6dp"
@@ -26867,14 +27171,135 @@ index 601a7de..cf77de4 100644
 +                android:textSize="23sp"
 +                android:fontFamily="@string/font_medium"
 +                android:letterSpacing="0.01" />
-+
+ 
+-        <LinearLayout
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_marginTop="10dp"
+-            android:orientation="horizontal">
+-
+-            <TextView android:id="@+id/rows0" style="@style/SettingsColumnChoice" android:text="0" />
+-            <TextView android:id="@+id/rows1" style="@style/SettingsColumnChoice" android:text="1" />
+-            <TextView android:id="@+id/rows2" style="@style/SettingsColumnChoice" android:text="2" />
+-            <TextView android:id="@+id/rows3" style="@style/SettingsColumnChoice" android:text="3" />
+-        </LinearLayout>
++            <LinearLayout
++                android:id="@+id/settingsTabsBar"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginTop="10dp"
++                android:layout_marginBottom="8dp"
++                android:paddingStart="4dp"
++                android:paddingEnd="4dp"
++                android:orientation="horizontal"
++                android:clipChildren="false"
++                android:clipToPadding="false">
+ 
+-        <TextView
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_marginTop="18dp"
+-            android:text="@string/dock_opacity_label"
+-            android:textColor="#FFFFFFFF"
+-            android:textSize="20sp" />
++                <TextView
++                    android:id="@+id/tabAppearance"
++                    style="@style/SettingsColumnChoice"
++                    android:layout_height="38dp"
++                    android:textSize="13.5sp"
++                    android:singleLine="true"
++                    android:ellipsize="end"
++                    android:paddingStart="8dp"
++                    android:paddingEnd="8dp"
++                    android:text="@string/settings_tab_appearance" />
+ 
+-        <LinearLayout
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_marginTop="10dp"
+-            android:orientation="horizontal">
+-
+-            <TextView android:id="@+id/dock100" style="@style/SettingsColumnChoice" android:text="100%" />
+-            <TextView android:id="@+id/dock70" style="@style/SettingsColumnChoice" android:text="70%" />
+-            <TextView android:id="@+id/dock50" style="@style/SettingsColumnChoice" android:text="50%" />
+-            <TextView android:id="@+id/dock30" style="@style/SettingsColumnChoice" android:text="30%" />
+-        </LinearLayout>
++                <TextView
++                    android:id="@+id/tabWallpaper"
++                    style="@style/SettingsColumnChoice"
++                    android:layout_height="38dp"
++                    android:textSize="13.5sp"
++                    android:singleLine="true"
++                    android:ellipsize="end"
++                    android:paddingStart="8dp"
++                    android:paddingEnd="8dp"
++                    android:text="@string/settings_tab_wallpaper" />
+ 
+-        <TextView
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_marginTop="18dp"
+-            android:text="@string/dream_name"
+-            android:textColor="#FFFFFFFF"
+-            android:textSize="20sp" />
++                <TextView
++                    android:id="@+id/tabContent"
++                    style="@style/SettingsColumnChoice"
++                    android:layout_height="38dp"
++                    android:textSize="13.5sp"
++                    android:singleLine="true"
++                    android:ellipsize="end"
++                    android:paddingStart="8dp"
++                    android:paddingEnd="8dp"
++                    android:text="@string/settings_tab_content" />
+ 
+-        <LinearLayout
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_marginTop="10dp"
+-            android:orientation="horizontal">
++                <TextView
++                    android:id="@+id/tabControls"
++                    style="@style/SettingsColumnChoice"
++                    android:layout_height="38dp"
++                    android:textSize="13.5sp"
++                    android:singleLine="true"
++                    android:ellipsize="end"
++                    android:paddingStart="8dp"
++                    android:paddingEnd="8dp"
++                    android:text="@string/settings_tab_controls" />
+ 
+-            <TextView android:id="@+id/clockSystem" style="@style/SettingsColumnChoice" android:text="@string/clock_format_system" />
+-            <TextView android:id="@+id/clock12" style="@style/SettingsColumnChoice" android:text="@string/clock_format_12" />
+-            <TextView android:id="@+id/clock24" style="@style/SettingsColumnChoice" android:text="@string/clock_format_24" />
+-        </LinearLayout>
++                <TextView
++                    android:id="@+id/tabSystem"
++                    style="@style/SettingsColumnChoice"
++                    android:layout_height="38dp"
++                    android:layout_marginEnd="0dp"
++                    android:textSize="13.5sp"
++                    android:singleLine="true"
++                    android:ellipsize="end"
++                    android:paddingStart="8dp"
++                    android:paddingEnd="8dp"
++                    android:text="@string/settings_tab_system" />
++            </LinearLayout>
+ 
+-        <TextView
+-            android:id="@+id/wallpaperChoice"
+-            style="@style/SettingsRow"
+-            android:layout_marginTop="28dp" />
 +            <View
 +                android:layout_width="match_parent"
 +                android:layout_height="1dp"
-+                android:layout_marginTop="12dp"
 +                android:layout_marginBottom="4dp"
 +                android:background="#22FFFFFF" />
-+
+ 
+-        <TextView
+-            android:id="@+id/animationsChoice"
+-            style="@style/SettingsRow"
+-            android:layout_marginTop="28dp" />
 +            <ScrollView
 +                android:id="@+id/settingsScroll"
 +                android:layout_width="match_parent"
@@ -26888,7 +27313,11 @@ index 601a7de..cf77de4 100644
 +                android:fadingEdgeLength="22dp"
 +                android:clipChildren="true"
 +                android:clipToPadding="true">
-+
+ 
+-        <TextView
+-            android:id="@+id/advancedChoice"
+-            style="@style/SettingsRow"
+-            android:layout_marginTop="10dp" />
 +                <LinearLayout
 +                    android:id="@+id/settingsContent"
 +                    android:layout_width="match_parent"
@@ -26900,205 +27329,7 @@ index 601a7de..cf77de4 100644
 +                    android:paddingEnd="8dp"
 +                    android:paddingTop="6dp"
 +                    android:paddingBottom="16dp">
-+
-+                    <TextView
-+                        android:id="@+id/reorderChoice"
-+                        style="@style/SettingsRow"
-+                        android:layout_marginTop="4dp"
-+                        android:layout_marginBottom="4dp"
-+                        android:text="@string/reorder"
-+                        android:visibility="gone" />
-+
-+                    <TextView
-+                        style="@style/SettingsSectionLabel"
-+                        android:layout_marginTop="6dp"
-+                        android:text="@string/columns_label" />
-+
-+                    <LinearLayout
-+                        android:layout_width="match_parent"
-+                        android:layout_height="wrap_content"
-+                        android:layout_marginTop="8dp"
-+                        android:clipChildren="false"
-+                        android:clipToPadding="false"
-+                        android:orientation="horizontal">
-+
-+                        <TextView android:id="@+id/columns4" style="@style/SettingsColumnChoice" android:text="4" />
-+                        <TextView android:id="@+id/columns5" style="@style/SettingsColumnChoice" android:text="5" />
-+                        <TextView android:id="@+id/columns6" style="@style/SettingsColumnChoice" android:text="6" />
-+                        <TextView android:id="@+id/columns7" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="7" />
-+                    </LinearLayout>
-+
-+                    <TextView
-+                        style="@style/SettingsSectionLabel"
-+                        android:text="@string/rows_below_dock_label" />
-+
-+                    <LinearLayout
-+                        android:layout_width="match_parent"
-+                        android:layout_height="wrap_content"
-+                        android:layout_marginTop="8dp"
-+                        android:clipChildren="false"
-+                        android:clipToPadding="false"
-+                        android:orientation="horizontal">
-+
-+                        <TextView android:id="@+id/rows0" style="@style/SettingsColumnChoice" android:text="0" />
-+                        <TextView android:id="@+id/rows1" style="@style/SettingsColumnChoice" android:text="1" />
-+                        <TextView android:id="@+id/rows2" style="@style/SettingsColumnChoice" android:text="2" />
-+                        <TextView android:id="@+id/rows3" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="3" />
-+                    </LinearLayout>
-+
-+                    <TextView
-+                        style="@style/SettingsSectionLabel"
-+                        android:text="@string/dock_opacity_label" />
-+
-+                    <LinearLayout
-+                        android:layout_width="match_parent"
-+                        android:layout_height="wrap_content"
-+                        android:layout_marginTop="8dp"
-+                        android:clipChildren="false"
-+                        android:clipToPadding="false"
-+                        android:orientation="horizontal">
-+
-+                        <TextView android:id="@+id/dock100" style="@style/SettingsColumnChoice" android:text="100%" />
-+                        <TextView android:id="@+id/dock70" style="@style/SettingsColumnChoice" android:text="70%" />
-+                        <TextView android:id="@+id/dock50" style="@style/SettingsColumnChoice" android:text="50%" />
-+                        <TextView android:id="@+id/dock30" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="30%" />
-+                    </LinearLayout>
-+
-+                    <TextView
-+                        style="@style/SettingsSectionLabel"
-+                        android:text="@string/dream_name" />
-+
-+                    <LinearLayout
-+                        android:layout_width="match_parent"
-+                        android:layout_height="wrap_content"
-+                        android:layout_marginTop="8dp"
-+                        android:clipChildren="false"
-+                        android:clipToPadding="false"
-+                        android:orientation="horizontal">
-+
-+                        <TextView android:id="@+id/clockSystem" style="@style/SettingsColumnChoice" android:text="@string/clock_format_system" />
-+                        <TextView android:id="@+id/clock12" style="@style/SettingsColumnChoice" android:text="@string/clock_format_12" />
-+                        <TextView android:id="@+id/clock24" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="@string/clock_format_24" />
-+                    </LinearLayout>
-+
-+                    <View
-+                        android:layout_width="match_parent"
-+                        android:layout_height="1dp"
-+                        android:layout_marginTop="18dp"
-+                        android:background="#1FFFFFFF" />
-+
-+                    <TextView
-+                        android:id="@+id/wallpaperChoice"
-+                        style="@style/SettingsRow"
-+                        android:layout_marginTop="14dp" />
-+
-+                    <TextView
-+                        android:id="@+id/animationsChoice"
-+                        style="@style/SettingsRow"
-+                        android:layout_marginTop="10dp" />
-+
-+                    <TextView
-+                        android:id="@+id/advancedChoice"
-+                        style="@style/SettingsRow"
-+                        android:layout_marginTop="10dp" />
-+
-+                    <TextView
-+                        android:layout_width="match_parent"
-+                        android:layout_height="wrap_content"
-+                        android:layout_marginTop="6dp"
-+                        android:paddingStart="4dp"
-+                        android:paddingEnd="4dp"
-+                        android:text="@string/advanced_effects_warning"
-+                        android:textColor="#8CFFFFFF"
-+                        android:textSize="12.5sp" />
-+
-+                    <TextView
-+                        android:id="@+id/openOnStartChoice"
-+                        style="@style/SettingsRow"
-+                        android:layout_marginTop="14dp"
-+                        android:visibility="gone" />
-+
-+                    <TextView
-+                        android:id="@+id/followThemeChoice"
-+                        style="@style/SettingsRow"
-+                        android:layout_marginTop="14dp"
-+                        android:text="@string/follow_theme" />
-+
-+                    <TextView
-+                        android:layout_width="match_parent"
-+                        android:layout_height="wrap_content"
-+                        android:layout_marginTop="6dp"
-+                        android:paddingStart="4dp"
-+                        android:paddingEnd="4dp"
-+                        android:text="@string/follow_theme_hint"
-+                        android:textColor="#8CFFFFFF"
-+                        android:textSize="12.5sp" />
-+
-+                    <View
-+                        android:layout_width="match_parent"
-+                        android:layout_height="1dp"
-+                        android:layout_marginTop="16dp"
-+                        android:background="#1FFFFFFF" />
-+
-+                    <TextView
-+                        android:id="@+id/defaultHomeChoice"
-+                        style="@style/SettingsRow"
-+                        android:layout_marginTop="14dp"
-+                        android:text="@string/home_settings" />
-+
-+                    <TextView
-+                        android:layout_width="match_parent"
-+                        android:layout_height="wrap_content"
-+                        android:layout_marginTop="6dp"
-+                        android:paddingStart="4dp"
-+                        android:paddingEnd="4dp"
-+                        android:text="@string/home_settings_help"
-+                        android:textColor="#8CFFFFFF"
-+                        android:textSize="12.5sp" />
-+
-+                    <TextView
-+                        android:id="@+id/tvSettingsChoice"
-+                        style="@style/SettingsRow"
-+                        android:layout_marginTop="12dp"
-+                        android:text="@string/tv_settings" />
-+                </LinearLayout>
-+            </ScrollView>
-         </LinearLayout>
--
--        <TextView
--            android:layout_width="match_parent"
--            android:layout_height="wrap_content"
--            android:layout_marginTop="18dp"
--            android:text="@string/dream_name"
--            android:textColor="#FFFFFFFF"
--            android:textSize="20sp" />
--
--        <LinearLayout
--            android:layout_width="match_parent"
--            android:layout_height="wrap_content"
--            android:layout_marginTop="10dp"
--            android:orientation="horizontal">
--
--            <TextView android:id="@+id/clockSystem" style="@style/SettingsColumnChoice" android:text="@string/clock_format_system" />
--            <TextView android:id="@+id/clock12" style="@style/SettingsColumnChoice" android:text="@string/clock_format_12" />
--            <TextView android:id="@+id/clock24" style="@style/SettingsColumnChoice" android:text="@string/clock_format_24" />
--        </LinearLayout>
--
--        <TextView
--            android:id="@+id/wallpaperChoice"
--            style="@style/SettingsRow"
--            android:layout_marginTop="28dp" />
--
--        <TextView
--            android:id="@+id/animationsChoice"
--            style="@style/SettingsRow"
--            android:layout_marginTop="28dp" />
--
--        <TextView
--            android:id="@+id/advancedChoice"
--            style="@style/SettingsRow"
--            android:layout_marginTop="10dp" />
--
+ 
 -        <TextView
 -            android:layout_width="match_parent"
 -            android:layout_height="wrap_content"
@@ -27148,6 +27379,266 @@ index 601a7de..cf77de4 100644
 -            android:text="@string/tv_settings" />
 -    </LinearLayout>
 -</ScrollView>
++                    <!-- Tab 0: Appearance & Liquid Glass -->
++                    <LinearLayout
++                        android:id="@+id/tabAppearanceContainer"
++                        android:layout_width="match_parent"
++                        android:layout_height="wrap_content"
++                        android:orientation="vertical"
++                        android:clipChildren="false"
++                        android:clipToPadding="false">
++
++                        <TextView
++                            style="@style/SettingsSectionLabel"
++                            android:layout_marginTop="4dp"
++                            android:text="@string/columns_label" />
++
++                        <LinearLayout
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="8dp"
++                            android:clipChildren="false"
++                            android:clipToPadding="false"
++                            android:orientation="horizontal">
++
++                            <TextView android:id="@+id/columns4" style="@style/SettingsColumnChoice" android:text="4" />
++                            <TextView android:id="@+id/columns5" style="@style/SettingsColumnChoice" android:text="5" />
++                            <TextView android:id="@+id/columns6" style="@style/SettingsColumnChoice" android:text="6" />
++                            <TextView android:id="@+id/columns7" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="7" />
++                        </LinearLayout>
++
++                        <TextView
++                            style="@style/SettingsSectionLabel"
++                            android:text="@string/rows_below_dock_label" />
++
++                        <LinearLayout
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="8dp"
++                            android:clipChildren="false"
++                            android:clipToPadding="false"
++                            android:orientation="horizontal">
++
++                            <TextView android:id="@+id/rows0" style="@style/SettingsColumnChoice" android:text="0" />
++                            <TextView android:id="@+id/rows1" style="@style/SettingsColumnChoice" android:text="1" />
++                            <TextView android:id="@+id/rows2" style="@style/SettingsColumnChoice" android:text="2" />
++                            <TextView android:id="@+id/rows3" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="3" />
++                        </LinearLayout>
++
++                        <TextView
++                            style="@style/SettingsSectionLabel"
++                            android:text="@string/dock_opacity_label" />
++
++                        <LinearLayout
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="8dp"
++                            android:clipChildren="false"
++                            android:clipToPadding="false"
++                            android:orientation="horizontal">
++
++                            <TextView android:id="@+id/dock100" style="@style/SettingsColumnChoice" android:text="100%" />
++                            <TextView android:id="@+id/dock70" style="@style/SettingsColumnChoice" android:text="70%" />
++                            <TextView android:id="@+id/dock50" style="@style/SettingsColumnChoice" android:text="50%" />
++                            <TextView android:id="@+id/dock30" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="30%" />
++                        </LinearLayout>
++
++                        <LinearLayout
++                            android:id="@+id/tabAppearanceDynamic"
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="8dp"
++                            android:orientation="vertical"
++                            android:clipChildren="false"
++                            android:clipToPadding="false" />
++
++                        <View
++                            android:layout_width="match_parent"
++                            android:layout_height="1dp"
++                            android:layout_marginTop="16dp"
++                            android:background="#1FFFFFFF" />
++
++                        <TextView
++                            android:id="@+id/animationsChoice"
++                            style="@style/SettingsRow"
++                            android:layout_marginTop="12dp" />
++
++                        <TextView
++                            android:id="@+id/advancedChoice"
++                            style="@style/SettingsRow"
++                            android:layout_marginTop="10dp" />
++
++                        <TextView
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="6dp"
++                            android:paddingStart="4dp"
++                            android:paddingEnd="4dp"
++                            android:text="@string/advanced_effects_warning"
++                            android:textColor="#8CFFFFFF"
++                            android:textSize="12.5sp" />
++
++                        <TextView
++                            android:id="@+id/followThemeChoice"
++                            style="@style/SettingsRow"
++                            android:layout_marginTop="12dp"
++                            android:text="@string/follow_theme" />
++
++                        <TextView
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="6dp"
++                            android:paddingStart="4dp"
++                            android:paddingEnd="4dp"
++                            android:text="@string/follow_theme_hint"
++                            android:textColor="#8CFFFFFF"
++                            android:textSize="12.5sp" />
++                    </LinearLayout>
++
++                    <!-- Tab 1: Wallpaper, Clock & Screensaver -->
++                    <LinearLayout
++                        android:id="@+id/tabWallpaperContainer"
++                        android:layout_width="match_parent"
++                        android:layout_height="wrap_content"
++                        android:orientation="vertical"
++                        android:visibility="gone"
++                        android:clipChildren="false"
++                        android:clipToPadding="false">
++
++                        <TextView
++                            android:id="@+id/wallpaperChoice"
++                            style="@style/SettingsRow"
++                            android:layout_marginTop="4dp" />
++
++                        <TextView
++                            style="@style/SettingsSectionLabel"
++                            android:text="@string/dream_name" />
++
++                        <LinearLayout
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="8dp"
++                            android:clipChildren="false"
++                            android:clipToPadding="false"
++                            android:orientation="horizontal">
++
++                            <TextView android:id="@+id/clockSystem" style="@style/SettingsColumnChoice" android:text="@string/clock_format_system" />
++                            <TextView android:id="@+id/clock12" style="@style/SettingsColumnChoice" android:text="@string/clock_format_12" />
++                            <TextView android:id="@+id/clock24" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="@string/clock_format_24" />
++                        </LinearLayout>
++
++                        <LinearLayout
++                            android:id="@+id/tabWallpaperDynamic"
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="8dp"
++                            android:orientation="vertical"
++                            android:clipChildren="false"
++                            android:clipToPadding="false" />
++                    </LinearLayout>
++
++                    <!-- Tab 2: Content, Discovery & Smart Home -->
++                    <LinearLayout
++                        android:id="@+id/tabContentContainer"
++                        android:layout_width="match_parent"
++                        android:layout_height="wrap_content"
++                        android:orientation="vertical"
++                        android:visibility="gone"
++                        android:clipChildren="false"
++                        android:clipToPadding="false" />
++
++                    <!-- Tab 3: Remote & Apps -->
++                    <LinearLayout
++                        android:id="@+id/tabControlsContainer"
++                        android:layout_width="match_parent"
++                        android:layout_height="wrap_content"
++                        android:orientation="vertical"
++                        android:visibility="gone"
++                        android:clipChildren="false"
++                        android:clipToPadding="false">
++
++                        <TextView
++                            android:id="@+id/reorderChoice"
++                            style="@style/SettingsRow"
++                            android:layout_marginTop="4dp"
++                            android:layout_marginBottom="4dp"
++                            android:text="@string/reorder"
++                            android:visibility="gone" />
++
++                        <TextView
++                            android:id="@+id/openOnStartChoice"
++                            style="@style/SettingsRow"
++                            android:layout_marginTop="4dp"
++                            android:visibility="gone" />
++
++                        <LinearLayout
++                            android:id="@+id/tabControlsDynamic"
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="4dp"
++                            android:orientation="vertical"
++                            android:clipChildren="false"
++                            android:clipToPadding="false" />
++                    </LinearLayout>
++
++                    <!-- Tab 4: System, Diagnostics & Recovery -->
++                    <LinearLayout
++                        android:id="@+id/tabSystemContainer"
++                        android:layout_width="match_parent"
++                        android:layout_height="wrap_content"
++                        android:orientation="vertical"
++                        android:visibility="gone"
++                        android:clipChildren="false"
++                        android:clipToPadding="false">
++
++                        <LinearLayout
++                            android:id="@+id/tabSystemTopDynamic"
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:orientation="vertical"
++                            android:clipChildren="false"
++                            android:clipToPadding="false" />
++
++                        <View
++                            android:layout_width="match_parent"
++                            android:layout_height="1dp"
++                            android:layout_marginTop="14dp"
++                            android:background="#1FFFFFFF" />
++
++                        <TextView
++                            android:id="@+id/defaultHomeChoice"
++                            style="@style/SettingsRow"
++                            android:layout_marginTop="12dp"
++                            android:text="@string/home_settings" />
++
++                        <TextView
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="6dp"
++                            android:paddingStart="4dp"
++                            android:paddingEnd="4dp"
++                            android:text="@string/home_settings_help"
++                            android:textColor="#8CFFFFFF"
++                            android:textSize="12.5sp" />
++
++                        <TextView
++                            android:id="@+id/tvSettingsChoice"
++                            style="@style/SettingsRow"
++                            android:layout_marginTop="10dp"
++                            android:text="@string/tv_settings" />
++
++                        <LinearLayout
++                            android:id="@+id/tabSystemBottomDynamic"
++                            android:layout_width="match_parent"
++                            android:layout_height="wrap_content"
++                            android:layout_marginTop="4dp"
++                            android:orientation="vertical"
++                            android:clipChildren="false"
++                            android:clipToPadding="false" />
++                    </LinearLayout>
++                </LinearLayout>
++            </ScrollView>
++        </LinearLayout>
 +    </FrameLayout>
 +</FrameLayout>
 diff --git a/launcher/app/src/main/res/layout/activity_main.xml b/launcher/app/src/main/res/layout/activity_main.xml

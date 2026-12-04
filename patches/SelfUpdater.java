@@ -99,6 +99,40 @@ final class SelfUpdater {
         }
     }
 
+    static final class CatalogAddon {
+        final String id;
+        final String packageName;
+        final String displayName;
+        final String version;
+        final long versionCode;
+        final String apkUrl;
+        @Nullable final String expectedSha256;
+        final long apkSize;
+        final boolean installed;
+        final long installedVersionCode;
+        final boolean updateAvailable;
+
+        CatalogAddon(String id, String packageName, String displayName, String version, long versionCode,
+                     String apkUrl, @Nullable String expectedSha256, long apkSize,
+                     boolean installed, long installedVersionCode, boolean updateAvailable) {
+            this.id = id;
+            this.packageName = packageName;
+            this.displayName = displayName;
+            this.version = version;
+            this.versionCode = versionCode;
+            this.apkUrl = apkUrl;
+            this.expectedSha256 = expectedSha256;
+            this.apkSize = apkSize;
+            this.installed = installed;
+            this.installedVersionCode = installedVersionCode;
+            this.updateAvailable = updateAvailable;
+        }
+
+        AddonUpdate toAddonUpdate() {
+            return new AddonUpdate(id, packageName, displayName, version, versionCode, apkUrl, expectedSha256, apkSize);
+        }
+    }
+
     static final class CheckResult {
         final boolean updateAvailable;
         final String latestTag;
@@ -107,17 +141,26 @@ final class SelfUpdater {
         final long apkSize;
         final String releaseNotes;
         final List<AddonUpdate> addonUpdates;
+        final List<CatalogAddon> catalogAddons;
         @Nullable final String error;
 
         CheckResult(boolean updateAvailable, String latestTag, @Nullable String apkUrl,
                     @Nullable String expectedSha256, long apkSize, @Nullable String error) {
             this(updateAvailable, latestTag, apkUrl, expectedSha256, apkSize, "",
-                    Collections.emptyList(), error);
+                    Collections.emptyList(), Collections.emptyList(), error);
         }
 
         CheckResult(boolean updateAvailable, String latestTag, @Nullable String apkUrl,
                     @Nullable String expectedSha256, long apkSize, @Nullable String releaseNotes,
                     @Nullable List<AddonUpdate> addonUpdates, @Nullable String error) {
+            this(updateAvailable, latestTag, apkUrl, expectedSha256, apkSize, releaseNotes,
+                    addonUpdates, Collections.emptyList(), error);
+        }
+
+        CheckResult(boolean updateAvailable, String latestTag, @Nullable String apkUrl,
+                    @Nullable String expectedSha256, long apkSize, @Nullable String releaseNotes,
+                    @Nullable List<AddonUpdate> addonUpdates, @Nullable List<CatalogAddon> catalogAddons,
+                    @Nullable String error) {
             this.updateAvailable = updateAvailable;
             this.latestTag = latestTag == null ? "" : latestTag;
             this.apkUrl = apkUrl;
@@ -125,6 +168,7 @@ final class SelfUpdater {
             this.apkSize = apkSize;
             this.releaseNotes = releaseNotes == null ? "" : releaseNotes;
             this.addonUpdates = addonUpdates == null ? Collections.emptyList() : addonUpdates;
+            this.catalogAddons = catalogAddons == null ? Collections.emptyList() : catalogAddons;
             this.error = error;
         }
     }
@@ -133,8 +177,22 @@ final class SelfUpdater {
         void onChecked(CheckResult result);
     }
 
+    interface ProgressCallback {
+        void onProgress(int percent, long downloadedBytes, long totalBytes);
+    }
+
     interface InstallCallback {
         void onResult(boolean launchedInstaller, @Nullable String error);
+    }
+
+    interface SessionResultListener {
+        void onSessionFinished(boolean success, @Nullable String message);
+    }
+
+    @Nullable private static volatile SessionResultListener sessionResultListener;
+
+    static void setSessionResultListener(@Nullable SessionResultListener listener) {
+        sessionResultListener = listener;
     }
 
     private SelfUpdater() { }
@@ -179,15 +237,29 @@ final class SelfUpdater {
     }
 
     static void downloadAndInstall(Activity activity, CheckResult check, InstallCallback cb) {
-        downloadAndInstallTarget(activity, activity.getPackageName(), check.apkUrl, check.expectedSha256, cb);
+        downloadAndInstall(activity, check, null, cb);
+    }
+
+    static void downloadAndInstall(Activity activity, CheckResult check,
+                                   @Nullable ProgressCallback progressCb, InstallCallback cb) {
+        downloadAndInstallTarget(activity, activity.getPackageName(), check.apkUrl,
+                check.expectedSha256, check.apkSize, progressCb, cb);
     }
 
     static void downloadAndInstallAddon(Activity activity, AddonUpdate addon, InstallCallback cb) {
-        downloadAndInstallTarget(activity, addon.packageName, addon.apkUrl, addon.expectedSha256, cb);
+        downloadAndInstallAddon(activity, addon, null, cb);
+    }
+
+    static void downloadAndInstallAddon(Activity activity, AddonUpdate addon,
+                                        @Nullable ProgressCallback progressCb, InstallCallback cb) {
+        downloadAndInstallTarget(activity, addon.packageName, addon.apkUrl,
+                addon.expectedSha256, addon.apkSize, progressCb, cb);
     }
 
     private static void downloadAndInstallTarget(Activity activity, String targetPackage,
                                                  @Nullable String apkUrl, @Nullable String expectedSha256,
+                                                 long expectedSize,
+                                                 @Nullable ProgressCallback progressCb,
                                                  InstallCallback cb) {
         if (apkUrl == null || apkUrl.isEmpty()) {
             cb.onResult(false, "Missing APK download URL.");
@@ -203,7 +275,7 @@ final class SelfUpdater {
             String safeName = targetPackage.replaceAll("[^A-Za-z0-9._-]", "_") + "-update.apk";
             File apk = new File(app.getCacheDir(), safeName);
             try {
-                String actualSha = downloadAndHash(apkUrl, apk, MAX_APK_BYTES);
+                String actualSha = downloadAndHash(apkUrl, apk, MAX_APK_BYTES, expectedSize, progressCb);
                 if (expectedSha256 != null && !expectedSha256.isEmpty()
                         && !expectedSha256.equalsIgnoreCase(actualSha)) {
                     //noinspection ResultOfMethodCallIgnored
@@ -337,6 +409,7 @@ final class SelfUpdater {
             }
 
             List<AddonUpdate> addonUpdates = new ArrayList<>();
+            List<CatalogAddon> catalogAddons = new ArrayList<>();
             long remoteCode = -1L;
             if (manifestUrl != null) {
                 try {
@@ -374,17 +447,19 @@ final class SelfUpdater {
                                         || !isValidReleaseDownloadUrl(repo, aUrl)) {
                                     continue;
                                 }
+                                String aId = ao.optString("id", pkg);
+                                String aName = ao.optString("name", pkg);
+                                String aVer = ao.optString("version", tag);
+                                String aSha = ao.optString("sha256", null);
                                 long curAddonCode = installedVersionCode(app, pkg);
-                                if (curAddonCode > 0L && aCode > curAddonCode) {
+                                boolean isInstalled = curAddonCode > 0L;
+                                boolean isUpdateAvail = isInstalled && aCode > curAddonCode;
+                                catalogAddons.add(new CatalogAddon(
+                                        aId, pkg, aName, aVer, aCode, aUrl, aSha, aSize,
+                                        isInstalled, curAddonCode, isUpdateAvail));
+                                if (isUpdateAvail) {
                                     addonUpdates.add(new AddonUpdate(
-                                            ao.optString("id", pkg),
-                                            pkg,
-                                            ao.optString("name", pkg),
-                                            ao.optString("version", tag),
-                                            aCode,
-                                            aUrl,
-                                            ao.optString("sha256", null),
-                                            aSize));
+                                            aId, pkg, aName, aVer, aCode, aUrl, aSha, aSize));
                                 }
                             }
                         }
@@ -397,8 +472,11 @@ final class SelfUpdater {
             boolean newer = (!tag.isEmpty() && compareVersions(tag, installed) > 0)
                     || (remoteCode > 0L && installedCode > 0L && remoteCode > installedCode);
             if (size > MAX_APK_BYTES) apkUrl = null;
-            return new CheckResult(newer && apkUrl != null, tag.isEmpty() ? installed : tag,
-                    apkUrl, sha, size, notes, addonUpdates, null);
+            boolean launcherAvail = newer && apkUrl != null;
+            String resolvedTag = tag.isEmpty() ? installed : tag;
+            FeaturePrefs.saveUpdateCheckState(app, resolvedTag, launcherAvail, addonUpdates.size());
+            return new CheckResult(launcherAvail, resolvedTag,
+                    apkUrl, sha, size, notes, addonUpdates, catalogAddons, null);
         } catch (Exception e) {
             return new CheckResult(false, "", null, null, 0, e.getMessage());
         }
@@ -433,7 +511,9 @@ final class SelfUpdater {
         }
     }
 
-    private static String downloadAndHash(String url, File dst, long maxBytes) throws Exception {
+    private static String downloadAndHash(String url, File dst, long maxBytes,
+                                          long expectedSizeHint,
+                                          @Nullable ProgressCallback progressCb) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setConnectTimeout(10_000);
         conn.setReadTimeout(25_000);
@@ -441,8 +521,15 @@ final class SelfUpdater {
         try {
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) throw new IOException("Download HTTP " + code);
+            long contentLen = conn.getContentLengthLong();
+            final long expectedTotal = contentLen > 0L ? contentLen : Math.max(0L, expectedSizeHint);
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             File tmp = new File(dst.getPath() + ".tmp");
+            int lastPct = -1;
+            long lastNotifyMs = 0L;
+            if (progressCb != null) {
+                postMain(() -> progressCb.onProgress(0, 0L, expectedTotal));
+            }
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[16384];
                 long total = 0;
@@ -452,8 +539,25 @@ final class SelfUpdater {
                     if (total > maxBytes) throw new IOException("APK exceeds 50 MB limit");
                     md.update(buf, 0, n);
                     out.write(buf, 0, n);
+                    if (progressCb != null) {
+                        int pct = expectedTotal > 0L
+                                ? (int) Math.min(99L, (total * 100L) / expectedTotal)
+                                : -1;
+                        long nowMs = android.os.SystemClock.uptimeMillis();
+                        if ((pct >= 0 && pct - lastPct >= 2) || nowMs - lastNotifyMs >= 180L) {
+                            lastPct = pct;
+                            lastNotifyMs = nowMs;
+                            final int fPct = pct;
+                            final long fTot = total;
+                            postMain(() -> progressCb.onProgress(fPct, fTot, expectedTotal));
+                        }
+                    }
                 }
                 out.getFD().sync();
+                if (progressCb != null) {
+                    final long fTot = total;
+                    postMain(() -> progressCb.onProgress(100, fTot, expectedTotal > 0L ? expectedTotal : fTot));
+                }
             }
             if (dst.exists()) //noinspection ResultOfMethodCallIgnored
                 dst.delete();
@@ -473,21 +577,37 @@ final class SelfUpdater {
         int flags = Build.VERSION.SDK_INT >= 28
                 ? PackageManager.GET_SIGNING_CERTIFICATES
                 : PackageManager.GET_SIGNATURES;
-        PackageInfo current = pm.getPackageInfo(expectedPackage, flags);
         PackageInfo archive = pm.getPackageArchiveInfo(apk.getPath(), flags);
         if (archive == null) throw new IOException("Invalid APK file");
         if (!expectedPackage.equals(archive.packageName)) {
             throw new IOException("APK package mismatch: " + archive.packageName);
         }
-        long currentCode = Build.VERSION.SDK_INT >= 28 ? current.getLongVersionCode() : current.versionCode;
-        long archiveCode = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
-        if (archiveCode < currentCode) {
-            throw new IOException("Downloaded APK has an older versionCode");
-        }
-        String installedCert = certSha256(current);
         String archiveCert = certSha256(archive);
-        if (installedCert.isEmpty() || !installedCert.equals(archiveCert)) {
-            throw new IOException("Signing certificate mismatch — installed build uses a different signing key");
+        if (archiveCert.isEmpty()) {
+            throw new IOException("Downloaded APK has no readable signing certificate");
+        }
+        PackageInfo current = null;
+        try {
+            current = pm.getPackageInfo(expectedPackage, flags);
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        if (current != null) {
+            long currentCode = Build.VERSION.SDK_INT >= 28 ? current.getLongVersionCode() : current.versionCode;
+            long archiveCode = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
+            if (archiveCode < currentCode) {
+                throw new IOException("Downloaded APK has an older versionCode");
+            }
+            String installedCert = certSha256(current);
+            if (installedCert.isEmpty() || !installedCert.equals(archiveCert)) {
+                throw new IOException("Signing certificate mismatch — installed build uses a different signing key");
+            }
+        } else {
+            // Fresh install of an official Matcher add-on: require exact match with Matcher launcher's own signing key!
+            PackageInfo selfInfo = pm.getPackageInfo(app.getPackageName(), flags);
+            String selfCert = certSha256(selfInfo);
+            if (selfCert.isEmpty() || !selfCert.equals(archiveCert)) {
+                throw new IOException("Add-on signing certificate does not match Matcher launcher");
+            }
         }
     }
 
@@ -578,6 +698,7 @@ final class SelfUpdater {
             Config.invalidateCache();
             ServiceRepair.forceRebindAfterUpdate(app);
             scheduleWeeklyIfEnabled(app);
+            FeaturePrefs.clearLauncherUpdateAvailable(app);
             FeaturePrefs.setJustUpdatedVersion(app, installedVersionName(app));
             MainActivity.launchPostUpdateReload(app);
         }
@@ -598,9 +719,13 @@ final class SelfUpdater {
                 ServiceRepair.forceRebindAfterUpdate(app);
                 MainActivity.requestGracefulReload(app, true);
                 Toast.makeText(context, R.string.updater_installed, Toast.LENGTH_LONG).show();
+                SessionResultListener listener = sessionResultListener;
+                if (listener != null) postMain(() -> listener.onSessionFinished(true, null));
             } else {
                 String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Toast.makeText(context, msg != null ? msg : context.getString(R.string.updater_failed), Toast.LENGTH_LONG).show();
+                SessionResultListener listener = sessionResultListener;
+                if (listener != null) postMain(() -> listener.onSessionFinished(false, msg));
             }
         }
     }

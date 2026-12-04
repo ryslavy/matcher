@@ -206,9 +206,10 @@ final class WallpaperPlayer {
         this.root = root;
         this.imageHost = imageHost != null ? imageHost : root;
         backgroundColor = config.backgroundColor;
-        wallpaperEnabled = config.wallpaperEnabled;
-        picsumWallpaper = config.picsumWallpaper;
-        aerialWallpaper = config.aerialWallpaper;
+        boolean safeMode = CrashWatchdog.isSafeModeActive(appContext);
+        wallpaperEnabled = !safeMode && config.wallpaperEnabled;
+        picsumWallpaper = !safeMode && config.picsumWallpaper;
+        aerialWallpaper = !safeMode && config.aerialWallpaper;
         lastAerial4kPref = FeaturePrefs.isAerial4kEnabled(appContext);
         lastAerialFavOnlyPref = FeaturePrefs.isAerialFavoritesOnly(appContext);
         files = new ArrayList<>(config.wallpapers);
@@ -279,9 +280,10 @@ final class WallpaperPlayer {
     void reloadFromConfig(Config config) {
         if (closed) return;
         int newBg = config.backgroundColor;
-        boolean newEnabled = config.wallpaperEnabled;
-        boolean newPicsum = config.picsumWallpaper;
-        boolean newAerial = config.aerialWallpaper;
+        boolean safeMode = CrashWatchdog.isSafeModeActive(appContext);
+        boolean newEnabled = !safeMode && config.wallpaperEnabled;
+        boolean newPicsum = !safeMode && config.picsumWallpaper;
+        boolean newAerial = !safeMode && config.aerialWallpaper;
         int newDim = config.wallpaperDim > 0 ? (config.wallpaperDim * 255 / 100) << 24 : 0;
         int newScrim = config.cinematicHome && config.cinematicScrim > 0
                 ? Math.min(255, config.cinematicScrim * 255 / 100) : 0;

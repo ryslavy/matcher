@@ -56,14 +56,14 @@ JAVA_FILES = [
     "HomeAssistantClient.java", "HaCameraOverlay.java", "ImmichSyncManager.java",
     "WatchNextRepository.java", "TraktClient.java", "PlexClient.java",
     "TrendingPicksRepository.java", "DiscoverDialog.java", "SelfUpdater.java",
-    "LauncherFeatureSettings.java", "UiFont.java",
+    "LauncherFeatureSettings.java", "UiFont.java", "SystemDiagnostics.java", "BackupManager.java",
 ]
 
 TEST_FILES = [
     "ExpressiveGlassTest.java", "FoldersTest.java", "MediaSessionsTest.java",
     "RecentAppsTest.java", "AmbientScreensaverTest.java", "TvOsFeaturesTest.java",
     "WallpaperMoodTest.java", "NewFeaturesTest.java", "RemoteKeysTest.java",
-    "LocaleIntegrityTest.java", "TileFitTest.java", "UiFontTest.java",
+    "LocaleIntegrityTest.java", "TileFitTest.java", "UiFontTest.java", "ReliabilityAndBackupTest.java",
 ]
 
 ANIM_FILES = [

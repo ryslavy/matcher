@@ -37,13 +37,35 @@ final class LauncherFeatureSettings {
 
     private static final String[] REGIONS = {"CZ", "SK", "DE", "GB", "US"};
 
+    static final class TabHosts {
+        final LinearLayout appearanceDynamic;
+        final LinearLayout wallpaperDynamic;
+        final LinearLayout contentContainer;
+        final LinearLayout controlsDynamic;
+        final LinearLayout systemTopDynamic;
+        final LinearLayout systemBottomDynamic;
+
+        TabHosts(LinearLayout appearanceDynamic, LinearLayout wallpaperDynamic,
+                 LinearLayout contentContainer, LinearLayout controlsDynamic,
+                 LinearLayout systemTopDynamic, LinearLayout systemBottomDynamic) {
+            this.appearanceDynamic = appearanceDynamic;
+            this.wallpaperDynamic = wallpaperDynamic;
+            this.contentContainer = contentContainer;
+            this.controlsDynamic = controlsDynamic;
+            this.systemTopDynamic = systemTopDynamic;
+            this.systemBottomDynamic = systemBottomDynamic;
+        }
+    }
+
     private final Activity activity;
-    private final LinearLayout container;
+    private final TabHosts tabHosts;
+    private LinearLayout activeTarget;
     private final float density;
     private final boolean animations;
     private final boolean reducedMotion;
     private final Runnable onPreferenceChanged;
     @Nullable private final Consumer<Boolean> onBlurParent;
+    @Nullable private final Runnable onBadgeChanged;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Runnable> refreshers = new ArrayList<>();
     private final List<View> actionRows = new ArrayList<>();
@@ -57,13 +79,23 @@ final class LauncherFeatureSettings {
     LauncherFeatureSettings(Activity activity, LinearLayout container, float density,
                             boolean animations, boolean reducedMotion, Runnable onPreferenceChanged,
                             @Nullable Consumer<Boolean> onBlurParent) {
+        this(activity, new TabHosts(container, container, container, container, container, container),
+                density, animations, reducedMotion, onPreferenceChanged, onBlurParent, null);
+    }
+
+    LauncherFeatureSettings(Activity activity, TabHosts tabHosts, float density,
+                            boolean animations, boolean reducedMotion, Runnable onPreferenceChanged,
+                            @Nullable Consumer<Boolean> onBlurParent,
+                            @Nullable Runnable onBadgeChanged) {
         this.activity = activity;
-        this.container = container;
+        this.tabHosts = tabHosts;
+        this.activeTarget = tabHosts.appearanceDynamic;
         this.density = density;
         this.animations = animations;
         this.reducedMotion = reducedMotion;
         this.onPreferenceChanged = onPreferenceChanged;
         this.onBlurParent = onBlurParent;
+        this.onBadgeChanged = onBadgeChanged;
         buildAll();
     }
 
@@ -87,19 +119,17 @@ final class LauncherFeatureSettings {
     }
 
     private void buildAll() {
-        // ---- Section 1: Liquid Glass & Experience ----
+        // ---- Tab 0: Appearance & Liquid Glass ----
+        activeTarget = tabHosts.appearanceDynamic;
         addSectionHeader(R.string.fs_sec_glass);
-        addToggleRow(R.string.fs_liquid_clock,
-                () -> FeaturePrefs.isLiquidClockEnabled(activity),
-                v -> {
-                    FeaturePrefs.setLiquidClockEnabled(activity, v);
-                    onPreferenceChanged.run();
-                });
+        addActionRow(R.string.fs_glass_material,
+                () -> glassMaterialLabel(FeaturePrefs.glassMaterial(activity)),
+                this::showGlassStylePicker);
         addToggleRow(R.string.fs_home_liquid,
                 () -> FeaturePrefs.isHomeLiquidOpticsEnabled(activity),
                 v -> {
                     FeaturePrefs.setHomeLiquidOpticsEnabled(activity, v);
-                    ExpressiveGlass.setHomeLiquidOpticsEnabled(v);
+                    ExpressiveGlass.setHomeLiquidOpticsEnabled(!CrashWatchdog.isSafeModeActive(activity) && v);
                     onPreferenceChanged.run();
                 });
         addToggleRow(R.string.fs_home_backdrop_blur,
@@ -118,7 +148,7 @@ final class LauncherFeatureSettings {
                 () -> FeaturePrefs.isLiveMotionRefractionEnabled(activity),
                 v -> {
                     FeaturePrefs.setLiveMotionRefractionEnabled(activity, v);
-                    ExpressiveGlass.setLiveMotionRefractionEnabled(v);
+                    ExpressiveGlass.setLiveMotionRefractionEnabled(!CrashWatchdog.isSafeModeActive(activity) && v);
                 });
         final boolean themeAmbientGlowDefault = Config.load(activity).ambientGlow;
         addActionRow(R.string.fs_dock_ambient_glow,
@@ -130,33 +160,15 @@ final class LauncherFeatureSettings {
                     MainActivity.applyDockAmbientGlowPreference(next);
                     refresh();
                 });
-        addActionRow(R.string.fs_glass_material,
-                () -> glassMaterialLabel(FeaturePrefs.glassMaterial(activity)),
-                this::showGlassStylePicker);
-        addActionRow(R.string.fs_remote_buttons, () -> {
-            int count = FeaturePrefs.customRemoteMappings(activity).size();
-            return count > 0 ? String.valueOf(count) : "+";
-        }, () -> {
-            dismissActiveDialog();
-            activeDialog = RemoteMapperDialog.show(
-                    activity, density, animations, reducedMotion, this::refresh, onBlurParent);
-        });
-        addActionRow(R.string.fs_recents_addons,
-                () -> recentsAddonsLabel(FeaturePrefs.recentsAddonsMode(activity)),
-                () -> {
-                    String next = FeaturePrefs.nextRecentsAddonsMode(FeaturePrefs.recentsAddonsMode(activity));
-                    FeaturePrefs.setRecentsAddonsMode(activity, next);
-                    refresh();
-                });
-        addToggleRow(R.string.fs_ui_sounds,
-                () -> FeaturePrefs.isUiSoundsEnabled(activity),
+        addToggleRow(R.string.fs_liquid_clock,
+                () -> FeaturePrefs.isLiquidClockEnabled(activity),
                 v -> {
-                    FeaturePrefs.setUiSoundsEnabled(activity, v);
-                    UiClickSound.refreshEnabled(activity);
+                    FeaturePrefs.setLiquidClockEnabled(activity, v);
+                    onPreferenceChanged.run();
                 });
-        addToggleRow(R.string.fs_oled_drift,
-                () -> FeaturePrefs.isOledDriftEnabled(activity),
-                v -> FeaturePrefs.setOledDriftEnabled(activity, v));
+
+        // ---- Tab 1: Wallpaper, Aerial, Screensaver & Immich ----
+        activeTarget = tabHosts.wallpaperDynamic;
         addActionRow(R.string.fs_aerial_quality,
                 () -> activity.getString(FeaturePrefs.isAerial4kEnabled(activity)
                         ? R.string.fs_aerial_4k : R.string.fs_aerial_1080p),
@@ -175,8 +187,46 @@ final class LauncherFeatureSettings {
             MainActivity.refreshHomeAerialQuality();
             refresh();
         });
+        addToggleRow(R.string.fs_oled_drift,
+                () -> FeaturePrefs.isOledDriftEnabled(activity),
+                v -> FeaturePrefs.setOledDriftEnabled(activity, v));
+        addToggleRow(R.string.fs_watch_saver,
+                () -> FeaturePrefs.watchFromScreensaver(activity),
+                v -> FeaturePrefs.setWatchFromScreensaver(activity, v));
+        addActionRow(R.string.fs_immich_toggle, () -> {
+            boolean on = FeaturePrefs.isImmichEnabled(activity);
+            if (!on) return activity.getString(R.string.cc_off);
+            int photos = ImmichSyncManager.listLocalPhotos(activity).size();
+            return activity.getString(R.string.cc_on) + " (" + photos + ")";
+        }, () -> {
+            boolean next = !FeaturePrefs.isImmichEnabled(activity);
+            FeaturePrefs.setImmichEnabled(activity, next);
+            ImmichSyncManager.scheduleIfEnabled(activity);
+            refresh();
+        });
+        addActionRow(R.string.fs_immich_album, () -> {
+            String name = FeaturePrefs.immichAlbumName(activity);
+            return name.isEmpty() ? activity.getString(R.string.fs_immich_all_albums) : name;
+        }, this::pickImmichAlbum);
+        addActionRow(R.string.fs_immich_sync, () -> "", () -> {
+            Toast.makeText(activity, "Immich\u2026", Toast.LENGTH_SHORT).show();
+            ImmichSyncManager.syncNow(activity, (added, total, err) -> {
+                String msg = err != null ? err : ("Immich: " + total);
+                Toast.makeText(activity, msg, Toast.LENGTH_LONG).show();
+                refresh();
+            });
+        });
 
-        // ---- Section 2: Content & Discovery ----
+        // ---- Tab 2: Content, Discovery & Smart Home ----
+        activeTarget = tabHosts.contentContainer;
+        addActionRow(R.string.fs_qr_setup, () -> "QR", () -> {
+            dismissActiveDialog();
+            activeDialog = QrSetupDialog.show(activity, () -> {
+                ImmichSyncManager.scheduleIfEnabled(activity);
+                onPreferenceChanged.run();
+                refresh();
+            }, onBlurParent);
+        });
         addSectionHeader(R.string.fs_sec_content);
         addActionRow(R.string.fs_open_discover, () -> "", () -> {
             OverlayActivity.launch(activity, OverlayActivity.MODE_DISCOVER, true);
@@ -202,9 +252,6 @@ final class LauncherFeatureSettings {
         addToggleRow(R.string.fs_open_nuvio,
                 () -> FeaturePrefs.openPicksInNuvio(activity),
                 v -> FeaturePrefs.setOpenPicksInNuvio(activity, v));
-        addToggleRow(R.string.fs_watch_saver,
-                () -> FeaturePrefs.watchFromScreensaver(activity),
-                v -> FeaturePrefs.setWatchFromScreensaver(activity, v));
         addToggleRow(R.string.fs_hide_animation,
                 () -> FeaturePrefs.hideAnimationPicks(activity),
                 v -> FeaturePrefs.setHideAnimationPicks(activity, v));
@@ -227,17 +274,7 @@ final class LauncherFeatureSettings {
                         ? activity.getString(R.string.cc_on)
                         : (TraktClient.hasClientId(activity) ? activity.getString(R.string.cc_off) : "QR"),
                 this::handleTraktRowClick);
-
-        // ---- Section 3: Smart Home, Photos & Phone Setup ----
         addSectionHeader(R.string.fs_sec_smart);
-        addActionRow(R.string.fs_qr_setup, () -> "QR", () -> {
-            dismissActiveDialog();
-            activeDialog = QrSetupDialog.show(activity, () -> {
-                ImmichSyncManager.scheduleIfEnabled(activity);
-                onPreferenceChanged.run();
-                refresh();
-            }, onBlurParent);
-        });
         addActionRow(R.string.fs_ha_toggle, () -> {
             boolean on = FeaturePrefs.isHomeAssistantEnabled(activity);
             int n = HomeAssistantClient.parseEntities(FeaturePrefs.homeAssistantEntities(activity)).size();
@@ -247,35 +284,49 @@ final class LauncherFeatureSettings {
             FeaturePrefs.setHomeAssistantEnabled(activity, !FeaturePrefs.isHomeAssistantEnabled(activity));
             refresh();
         });
-        addActionRow(R.string.fs_immich_toggle, () -> {
-            boolean on = FeaturePrefs.isImmichEnabled(activity);
-            if (!on) return activity.getString(R.string.cc_off);
-            int photos = ImmichSyncManager.listLocalPhotos(activity).size();
-            return activity.getString(R.string.cc_on) + " (" + photos + ")";
-        }, () -> {
-            boolean next = !FeaturePrefs.isImmichEnabled(activity);
-            FeaturePrefs.setImmichEnabled(activity, next);
-            ImmichSyncManager.scheduleIfEnabled(activity);
-            refresh();
-        });
-        addActionRow(R.string.fs_immich_album, () -> {
-            String name = FeaturePrefs.immichAlbumName(activity);
-            return name.isEmpty() ? activity.getString(R.string.fs_immich_all_albums) : name;
-        }, this::pickImmichAlbum);
-        addActionRow(R.string.fs_immich_sync, () -> "", () -> {
-            Toast.makeText(activity, "Immich…", Toast.LENGTH_SHORT).show();
-            ImmichSyncManager.syncNow(activity, (added, total, err) -> {
-                String msg = err != null ? err : ("Immich: " + total + " fotek");
-                Toast.makeText(activity, msg, Toast.LENGTH_LONG).show();
-                refresh();
-            });
-        });
 
-        // ---- Section 4: Safety & Recovery ----
-        addSectionHeader(R.string.fs_sec_system);
-        addActionRow(R.string.fs_check_updates,
-                () -> "v" + SelfUpdater.installedVersionName(activity),
-                this::showUpdatesDialog);
+        // ---- Tab 3: Remote & Controls ----
+        activeTarget = tabHosts.controlsDynamic;
+        addActionRow(R.string.fs_remote_buttons, () -> {
+            int count = FeaturePrefs.customRemoteMappings(activity).size();
+            return count > 0 ? String.valueOf(count) : "+";
+        }, () -> {
+            dismissActiveDialog();
+            activeDialog = RemoteMapperDialog.show(
+                    activity, density, animations, reducedMotion, this::refresh, onBlurParent);
+        });
+        addActionRow(R.string.fs_recents_addons,
+                () -> recentsAddonsLabel(FeaturePrefs.recentsAddonsMode(activity)),
+                () -> {
+                    String next = FeaturePrefs.nextRecentsAddonsMode(FeaturePrefs.recentsAddonsMode(activity));
+                    FeaturePrefs.setRecentsAddonsMode(activity, next);
+                    refresh();
+                });
+        addToggleRow(R.string.fs_ui_sounds,
+                () -> FeaturePrefs.isUiSoundsEnabled(activity),
+                v -> {
+                    FeaturePrefs.setUiSoundsEnabled(activity, v);
+                    UiClickSound.refreshEnabled(activity);
+                });
+
+        // ---- Tab 4: System, Diagnostics & Recovery ----
+        activeTarget = tabHosts.systemTopDynamic;
+        addActionRow(R.string.fs_diagnostics, () -> {
+            if (CrashWatchdog.isSafeModeActive(activity)) {
+                return activity.getString(R.string.diag_badge_safe_mode);
+            }
+            if (SystemDiagnostics.hasAttentionNeeded(activity) || CrashWatchdog.hasCrashLog(activity)) {
+                return activity.getString(R.string.diag_badge_attention);
+            }
+            return activity.getString(R.string.diag_badge_ok);
+        }, this::showDiagnosticsDialog);
+        addActionRow(R.string.fs_check_updates, () -> {
+            String ver = "v" + SelfUpdater.installedVersionName(activity);
+            if (FeaturePrefs.hasPendingUpdate(activity)) {
+                return ver + " \u2022 " + activity.getString(R.string.fs_update_badge_new);
+            }
+            return ver;
+        }, this::showUpdatesDialog);
         addToggleRow(R.string.fs_watchdog,
                 () -> FeaturePrefs.isCrashWatchdogEnabled(activity),
                 v -> FeaturePrefs.setCrashWatchdogEnabled(activity, v));
@@ -297,6 +348,8 @@ final class LauncherFeatureSettings {
                     ? activity.getString(R.string.cc_on)
                     : activity.getString(R.string.fs_home_redirect_enable);
         }, this::handleHomeRedirectClick);
+
+        activeTarget = tabHosts.systemBottomDynamic;
         addActionRow(R.string.fs_restore_stock, () -> "ADB", this::confirmRestoreStockLauncher);
     }
 
@@ -309,10 +362,10 @@ final class LauncherFeatureSettings {
         tv.setLetterSpacing(0.08f);
         tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(18);
+        lp.topMargin = activeTarget.getChildCount() == 0 ? dp(4) : dp(16);
         lp.bottomMargin = dp(6);
         lp.leftMargin = dp(4);
-        container.addView(tv, lp);
+        activeTarget.addView(tv, lp);
     }
 
     private interface BoolSupplier { boolean get(); }
@@ -369,8 +422,8 @@ final class LauncherFeatureSettings {
         }
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(8);
-        container.addView(row, lp);
+        lp.topMargin = activeTarget.getChildCount() == 0 ? dp(4) : dp(8);
+        activeTarget.addView(row, lp);
     }
 
     private void grantWatchNextViaAdb() {
@@ -464,6 +517,385 @@ final class LauncherFeatureSettings {
         });
     }
 
+    void showDiagnosticsDialog() {
+        dismissActiveDialog();
+        final boolean reduce = reducedMotion || !animations;
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClipChildren(false);
+        box.setClipToPadding(false);
+        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.diag_title);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20f);
+        title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
+        title.setPadding(dp(6), 0, dp(6), dp(4));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView metaTv = new TextView(activity);
+        metaTv.setTextColor(0xB3FFFFFF);
+        metaTv.setTextSize(12.5f);
+        metaTv.setPadding(dp(6), 0, dp(6), dp(10));
+        box.addView(metaTv, new LinearLayout.LayoutParams(-1, -2));
+
+        android.widget.ScrollView rowsScroll = new android.widget.ScrollView(activity);
+        rowsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        rowsScroll.setVerticalScrollBarEnabled(false);
+        rowsScroll.setVerticalFadingEdgeEnabled(true);
+        rowsScroll.setFadingEdgeLength(dp(20));
+        rowsScroll.setSmoothScrollingEnabled(true);
+        rowsScroll.setFocusable(false);
+        rowsScroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        FocusRingController.clipScrollContainers(rowsScroll);
+
+        LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        rows.setClipToPadding(false);
+        rows.setPadding(dp(6), dp(4), dp(6), dp(6));
+        rowsScroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        box.addView(rowsScroll, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final Dialog dlg = new Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+
+        FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        FrameLayout keyHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dlg.setContentView(keyHost);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            ExpressiveGlass.setWindowDimOnly(w, 0f);
+            w.setLayout(dp(580) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(0);
+        }
+
+        Runnable animateClose = () -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (onBlurParent != null) onBlurParent.accept(false);
+            if (!dlg.isShowing()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dlg.isShowing()) dlg.dismiss();
+            });
+        };
+        dismissRunner[0] = animateClose;
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] = () -> {
+            rows.removeAllViews();
+            SystemDiagnostics.Report report = SystemDiagnostics.inspect(activity);
+            metaTv.setText("Matcher v" + report.versionName + " (" + report.versionCode + ") \u00b7 "
+                    + report.deviceModel + " \u00b7 Android API " + report.sdkInt);
+
+            for (SystemDiagnostics.CheckItem item : report.items) {
+                LinearLayout card = new LinearLayout(activity);
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setPadding(dp(12), dp(8), dp(12), dp(8));
+                card.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 12f, false));
+
+                TextView dot = new TextView(activity);
+                dot.setText("\u25cf");
+                dot.setTextSize(13f);
+                int c = item.severity == SystemDiagnostics.Severity.ERROR ? 0xFFF87171
+                        : (item.severity == SystemDiagnostics.Severity.WARN ? 0xFFFBBF24 : 0xFF4ADE80);
+                dot.setTextColor(c);
+                LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(-2, -2);
+                dLp.rightMargin = dp(10);
+                card.addView(dot, dLp);
+
+                TextView t = new TextView(activity);
+                t.setText(item.title);
+                t.setTextColor(Color.WHITE);
+                t.setTextSize(13.5f);
+                t.setTypeface(UiFont.family(t.getContext(), "sans-serif-medium", R.string.font_medium));
+                card.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+
+                TextView det = new TextView(activity);
+                det.setText(item.detail);
+                det.setTextColor(c);
+                det.setTextSize(12.5f);
+                det.setGravity(Gravity.END);
+                det.setMaxLines(2);
+                LinearLayout.LayoutParams detLp = new LinearLayout.LayoutParams(-2, -2);
+                detLp.leftMargin = dp(10);
+                card.addView(det, detLp);
+
+                LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
+                if (rows.getChildCount() > 0) cardLp.topMargin = dp(5);
+                rows.addView(card, cardLp);
+            }
+
+            View firstFocus = null;
+            if (report.safeModeActive) {
+                View exitSafe = makeModalRow(rows,
+                        activity.getString(R.string.safe_mode_exit_btn),
+                        "", 0xFF4ADE80, () -> {
+                            CrashWatchdog.exitSafeMode(activity);
+                            Toast.makeText(activity, R.string.safe_mode_exited, Toast.LENGTH_SHORT).show();
+                            animateClose.run();
+                            MainActivity.requestGracefulReload(activity.getApplicationContext(), true);
+                            activity.finish();
+                        });
+                ((LinearLayout.LayoutParams) exitSafe.getLayoutParams()).topMargin = dp(12);
+                firstFocus = exitSafe;
+            }
+
+            View repairRow = makeModalRow(rows,
+                    activity.getString(R.string.diag_repair_adb),
+                    "ADB", 0xFF38BDF8, () -> {
+                        Toast.makeText(activity, R.string.adb_connecting, Toast.LENGTH_SHORT).show();
+                        new Thread(() -> {
+                            LocalAdbClient.RepairSummary sum = null;
+                            String err = null;
+                            try {
+                                sum = LocalAdbClient.repairAllPermissionsAndAddons(activity, () -> main.post(() ->
+                                        Toast.makeText(activity, R.string.adb_accept_prompt, Toast.LENGTH_LONG).show()));
+                            } catch (Exception e) {
+                                err = e.getMessage();
+                            }
+                            final LocalAdbClient.RepairSummary fSum = sum;
+                            final String fErr = err;
+                            main.post(() -> {
+                                if (fErr != null) {
+                                    Toast.makeText(activity, fErr, Toast.LENGTH_LONG).show();
+                                } else {
+                                    int n = fSum != null ? fSum.addonsRepaired : 0;
+                                    Toast.makeText(activity,
+                                            activity.getString(R.string.diag_repair_done, n),
+                                            Toast.LENGTH_LONG).show();
+                                    refresh();
+                                    if (onBadgeChanged != null) onBadgeChanged.run();
+                                    if (dlg.isShowing()) rebuild[0].run();
+                                }
+                            });
+                        }, "adb-repair-all").start();
+                    });
+            if (firstFocus == null) {
+                ((LinearLayout.LayoutParams) repairRow.getLayoutParams()).topMargin = dp(12);
+                firstFocus = repairRow;
+            }
+
+            if (report.hasCrashLog) {
+                makeModalRow(rows,
+                        activity.getString(R.string.diag_view_crash_log),
+                        "", 0xFFFBBF24, () -> showCrashLogDialog(this::showDiagnosticsDialog));
+            }
+
+            int screenH = activity.getResources().getDisplayMetrics().heightPixels;
+            int maxScrollH = Math.min(dp(360), Math.max(dp(200), screenH - dp(190)));
+            int estH = rows.getChildCount() * dp(44) + dp(24);
+            ViewGroup.LayoutParams slp = rowsScroll.getLayoutParams();
+            if (slp != null) {
+                int wantH = estH > maxScrollH ? maxScrollH : ViewGroup.LayoutParams.WRAP_CONTENT;
+                if (slp.height != wantH) {
+                    slp.height = wantH;
+                    rowsScroll.setLayoutParams(slp);
+                }
+            }
+            ExpressiveGlass.applyAdaptiveContentTheme(box);
+            if (firstFocus != null) {
+                final View f = firstFocus;
+                box.post(() -> {
+                    f.requestFocus();
+                    ExpressiveGlass.invalidateLiquidPanels(box);
+                });
+            }
+        };
+
+        rebuild[0].run();
+        dlg.setOnDismissListener(d1 -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (activeDialog == dlg) activeDialog = null;
+            if (onBlurParent != null) onBlurParent.accept(false);
+        });
+
+        activeDialog = dlg;
+        keyHost.setAlpha(0f);
+        if (!reduce) {
+            keyHost.setScaleX(0.94f);
+            keyHost.setScaleY(0.94f);
+            keyHost.setTranslationY(84f * density);
+        }
+        dlg.show();
+        keyHost.post(() -> keyHost.postOnAnimation(() -> {
+            if (activeDialog != dlg || !dlg.isShowing() || dismissing[0]
+                    || activity.isFinishing() || activity.isDestroyed()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            if (onBlurParent != null) onBlurParent.accept(true);
+            Motion.revealModal(keyHost, density, reduce);
+        }));
+    }
+
+    private void showCrashLogDialog(@Nullable Runnable onReturn) {
+        dismissActiveDialog();
+        final boolean reduce = reducedMotion || !animations;
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClipChildren(false);
+        box.setClipToPadding(false);
+        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.diag_crash_log_title);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(19f);
+        title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
+        title.setPadding(dp(6), 0, dp(6), dp(8));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        android.widget.ScrollView logScroll = new android.widget.ScrollView(activity);
+        logScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        logScroll.setVerticalFadingEdgeEnabled(true);
+        logScroll.setFadingEdgeLength(dp(18));
+        logScroll.setFocusable(true);
+        TextView logTv = new TextView(activity);
+        String logText = CrashWatchdog.readLastCrashLog(activity);
+        logTv.setText(logText.isEmpty() ? activity.getString(R.string.diag_crash_log_empty) : logText);
+        logTv.setTextColor(0xE6DCE8F8);
+        logTv.setTextSize(11.5f);
+        logTv.setTypeface(Typeface.MONOSPACE);
+        logTv.setPadding(dp(12), dp(10), dp(12), dp(10));
+        logTv.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 12f, false));
+        logScroll.addView(logTv, new FrameLayout.LayoutParams(-1, -2));
+        int logH = Math.min(dp(280), Math.max(dp(150),
+                activity.getResources().getDisplayMetrics().heightPixels - dp(250)));
+        box.addView(logScroll, new LinearLayout.LayoutParams(-1, logH));
+
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END);
+        actions.setPadding(dp(4), dp(14), dp(4), dp(2));
+        actions.setClipChildren(false);
+        actions.setClipToPadding(false);
+
+        TextView clearBtn = makeDialogBtn(R.string.diag_clear_crash_log, 0xFFF87171);
+        LinearLayout.LayoutParams clrLp = new LinearLayout.LayoutParams(-2, -2);
+        clrLp.rightMargin = dp(10);
+        actions.addView(clearBtn, clrLp);
+
+        TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
+        actions.addView(closeBtn);
+        box.addView(actions, new LinearLayout.LayoutParams(-1, -2));
+        ExpressiveGlass.applyAdaptiveContentTheme(box);
+
+        final Dialog dlg = new Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+
+        FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        FrameLayout keyHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dlg.setContentView(keyHost);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            ExpressiveGlass.setWindowDimOnly(w, 0f);
+            w.setLayout(dp(640) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(0);
+        }
+
+        Consumer<Runnable> animateClose = after -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (onBlurParent != null) onBlurParent.accept(false);
+            if (!dlg.isShowing()) {
+                if (after != null) after.run();
+                return;
+            }
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dlg.isShowing()) dlg.dismiss();
+                if (after != null) after.run();
+            });
+        };
+        dismissRunner[0] = () -> animateClose.accept(onReturn);
+        closeBtn.setOnClickListener(v -> animateClose.accept(onReturn));
+        clearBtn.setOnClickListener(v -> {
+            CrashWatchdog.clearLastCrashLog(activity);
+            CrashWatchdog.clearHistory(activity);
+            refresh();
+            if (onBadgeChanged != null) onBadgeChanged.run();
+            Toast.makeText(activity, R.string.diag_crash_log_cleared, Toast.LENGTH_SHORT).show();
+            animateClose.accept(onReturn);
+        });
+
+        dlg.setOnDismissListener(d1 -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (activeDialog == dlg) activeDialog = null;
+            if (onBlurParent != null) onBlurParent.accept(false);
+        });
+
+        activeDialog = dlg;
+        keyHost.setAlpha(0f);
+        if (!reduce) {
+            keyHost.setScaleX(0.94f);
+            keyHost.setScaleY(0.94f);
+            keyHost.setTranslationY(84f * density);
+        }
+        dlg.show();
+        closeBtn.requestFocus();
+        keyHost.post(() -> keyHost.postOnAnimation(() -> {
+            if (activeDialog != dlg || !dlg.isShowing() || dismissing[0]
+                    || activity.isFinishing() || activity.isDestroyed()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            if (onBlurParent != null) onBlurParent.accept(true);
+            Motion.revealModal(keyHost, density, reduce);
+        }));
+    }
+
     private void showUpdatesDialog() {
         dismissActiveDialog();
         final boolean reduce = reducedMotion || !animations;
@@ -549,13 +981,14 @@ final class LauncherFeatureSettings {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             ExpressiveGlass.clearDialogShadow(w);
             ExpressiveGlass.setWindowDimOnly(w, 0f);
-            w.setLayout(dp(540) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setLayout(dp(560) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setWindowAnimations(0);
         }
 
         Runnable animateClose = () -> {
             if (dismissing[0]) return;
             dismissing[0] = true;
+            SelfUpdater.setSessionResultListener(null);
             if (onBlurParent != null) onBlurParent.accept(false);
             if (!dlg.isShowing()) return;
             keyHost.setPivotX(keyHost.getWidth() / 2f);
@@ -567,42 +1000,143 @@ final class LauncherFeatureSettings {
         dismissRunner[0] = animateClose;
 
         final SelfUpdater.CheckResult[] latest = {null};
+        final boolean[] busy = {false};
         final Runnable[] rebuild = new Runnable[1];
+
+        final SelfUpdater.ProgressCallback progressCb = (pct, downloaded, total) -> {
+            if (!dlg.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
+            if (pct >= 0) {
+                statusTv.setText(activity.getString(R.string.fs_updates_downloading_pct, pct));
+            } else {
+                statusTv.setText(R.string.fs_updates_downloading);
+            }
+        };
+
+        final Runnable triggerCheck = () -> {
+            if (busy[0]) return;
+            statusTv.setText(R.string.fs_updates_checking);
+            SelfUpdater.checkNow(activity, r -> {
+                if (!dlg.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
+                latest[0] = r;
+                if (r.error != null) {
+                    statusTv.setText(r.error);
+                    notesTv.setVisibility(View.GONE);
+                } else if (r.updateAvailable || !r.addonUpdates.isEmpty()) {
+                    statusTv.setText(activity.getString(R.string.fs_update_found, r.latestTag));
+                    if (!r.releaseNotes.isEmpty()) {
+                        notesTv.setText(r.releaseNotes);
+                        notesTv.setVisibility(View.VISIBLE);
+                    }
+                } else {
+                    statusTv.setText(activity.getString(R.string.fs_update_uptodate, r.latestTag));
+                    notesTv.setVisibility(View.GONE);
+                }
+                refresh();
+                if (onBadgeChanged != null) onBadgeChanged.run();
+                rebuild[0].run();
+            });
+        };
+
+        final Runnable[] runNextQueued = new Runnable[1];
+        final List<SelfUpdater.AddonUpdate> queuedAddons = new ArrayList<>();
+        final boolean[] queueInstallLauncherLast = {false};
+        final int[] queueStep = {0};
+        final int[] queueTotal = {0};
+
+        runNextQueued[0] = () -> {
+            if (!dlg.isShowing() || activity.isFinishing() || activity.isDestroyed()) {
+                busy[0] = false;
+                SelfUpdater.setSessionResultListener(null);
+                return;
+            }
+            if (!queuedAddons.isEmpty()) {
+                SelfUpdater.AddonUpdate next = queuedAddons.remove(0);
+                queueStep[0]++;
+                statusTv.setText(activity.getString(R.string.fs_updates_queue_step,
+                        queueStep[0], queueTotal[0], next.displayName));
+                SelfUpdater.setSessionResultListener((ok, msg) -> {
+                    SelfUpdater.setSessionResultListener(null);
+                    if (ok && dlg.isShowing()) {
+                        runNextQueued[0].run();
+                    } else {
+                        busy[0] = false;
+                        if (dlg.isShowing()) triggerCheck.run();
+                    }
+                });
+                SelfUpdater.downloadAndInstallAddon(activity, next, progressCb, (launched, err) -> {
+                    if (!launched) {
+                        SelfUpdater.setSessionResultListener(null);
+                        busy[0] = false;
+                        if (err != null) {
+                            statusTv.setText(err);
+                            Toast.makeText(activity, err, Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+                return;
+            }
+            SelfUpdater.CheckResult res = latest[0];
+            if (queueInstallLauncherLast[0] && res != null && res.updateAvailable && res.apkUrl != null) {
+                queueInstallLauncherLast[0] = false;
+                queueStep[0]++;
+                statusTv.setText(activity.getString(R.string.fs_updates_queue_step,
+                        queueStep[0], queueTotal[0], "Matcher " + res.latestTag));
+                SelfUpdater.downloadAndInstall(activity, res, progressCb, (launched, err) -> {
+                    busy[0] = false;
+                    if (!launched && err != null) {
+                        statusTv.setText(err);
+                        Toast.makeText(activity, err, Toast.LENGTH_LONG).show();
+                    } else {
+                        animateClose.run();
+                    }
+                });
+                return;
+            }
+            busy[0] = false;
+            SelfUpdater.setSessionResultListener(null);
+            triggerCheck.run();
+        };
+
         rebuild[0] = () -> {
             rows.removeAllViews();
             SelfUpdater.CheckResult res = latest[0];
             View firstRow = null;
 
-            View checkRow = makeModalRow(rows, activity.getString(R.string.fs_updates_check_now), "", 0xFF38BDF8, () -> {
-                statusTv.setText(R.string.fs_updates_checking);
-                SelfUpdater.checkNow(activity, r -> {
-                    if (!dlg.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
-                    latest[0] = r;
-                    if (r.error != null) {
-                        statusTv.setText(r.error);
-                        notesTv.setVisibility(View.GONE);
-                    } else if (r.updateAvailable || !r.addonUpdates.isEmpty()) {
-                        statusTv.setText(activity.getString(R.string.fs_update_found, r.latestTag));
-                        if (!r.releaseNotes.isEmpty()) {
-                            notesTv.setText(r.releaseNotes);
-                            notesTv.setVisibility(View.VISIBLE);
-                        }
-                    } else {
-                        statusTv.setText(activity.getString(R.string.fs_update_uptodate, r.latestTag));
-                        notesTv.setVisibility(View.GONE);
-                    }
-                    rebuild[0].run();
-                });
-            });
+            View checkRow = makeModalRow(rows, activity.getString(R.string.fs_updates_check_now), "", 0xFF38BDF8, triggerCheck);
             firstRow = checkRow;
+
+            int pendingTotal = 0;
+            if (res != null) {
+                if (res.updateAvailable && res.apkUrl != null) pendingTotal++;
+                pendingTotal += res.addonUpdates.size();
+            }
+
+            if (res != null && pendingTotal >= 2) {
+                View allRow = makeModalRow(rows,
+                        activity.getString(R.string.fs_updates_update_all, pendingTotal),
+                        "", 0xFF4ADE80, () -> {
+                            if (busy[0]) return;
+                            busy[0] = true;
+                            queuedAddons.clear();
+                            queuedAddons.addAll(res.addonUpdates);
+                            queueInstallLauncherLast[0] = res.updateAvailable && res.apkUrl != null;
+                            queueStep[0] = 0;
+                            queueTotal[0] = queuedAddons.size() + (queueInstallLauncherLast[0] ? 1 : 0);
+                            runNextQueued[0].run();
+                        });
+                firstRow = allRow;
+            }
 
             if (res != null && res.updateAvailable && res.apkUrl != null) {
                 View installRow = makeModalRow(rows,
                         activity.getString(R.string.fs_updates_install_launcher, res.latestTag),
                         formatApkSize(res.apkSize),
                         0xFF4ADE80, () -> {
+                            if (busy[0]) return;
+                            busy[0] = true;
                             statusTv.setText(R.string.fs_updates_downloading);
-                            SelfUpdater.downloadAndInstall(activity, res, (launched, err) -> {
+                            SelfUpdater.downloadAndInstall(activity, res, progressCb, (launched, err) -> {
+                                busy[0] = false;
                                 if (!launched && err != null) {
                                     statusTv.setText(err);
                                     Toast.makeText(activity, err, Toast.LENGTH_LONG).show();
@@ -611,26 +1145,80 @@ final class LauncherFeatureSettings {
                                 }
                             });
                         });
-                firstRow = installRow;
+                if (pendingTotal < 2) firstRow = installRow;
             }
-            if (res != null && !res.addonUpdates.isEmpty()) {
-                for (int i = 0; i < res.addonUpdates.size(); i++) {
-                    SelfUpdater.AddonUpdate au = res.addonUpdates.get(i);
-                    String verLabel = au.version != null && !au.version.startsWith("v")
-                            ? ("v" + au.version) : (au.version != null ? au.version : "");
-                    View addonRow = makeModalRow(rows,
-                            activity.getString(R.string.fs_updates_install_addon, au.displayName, verLabel),
-                            formatApkSize(au.apkSize), 0xFF38BDF8, () -> {
-                                statusTv.setText(R.string.fs_updates_downloading);
-                                SelfUpdater.downloadAndInstallAddon(activity, au, (launched, err) -> {
-                                    if (!launched && err != null) {
-                                        statusTv.setText(err);
-                                        Toast.makeText(activity, err, Toast.LENGTH_LONG).show();
-                                    }
+
+            // Full On-TV Add-ons Catalog & Manager (Install / Update / Installed ✓)
+            if (res != null && !res.catalogAddons.isEmpty()) {
+                TextView catHeader = new TextView(activity);
+                catHeader.setText(R.string.fs_addons_catalog_header);
+                catHeader.setTextColor(0x99FFFFFF);
+                catHeader.setTextSize(12f);
+                catHeader.setAllCaps(true);
+                catHeader.setLetterSpacing(0.08f);
+                catHeader.setTypeface(UiFont.family(catHeader.getContext(), "sans-serif-medium", R.string.font_medium));
+                LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(-1, -2);
+                hLp.topMargin = dp(12);
+                hLp.bottomMargin = dp(4);
+                hLp.leftMargin = dp(4);
+                rows.addView(catHeader, hLp);
+
+                for (SelfUpdater.CatalogAddon ca : res.catalogAddons) {
+                    String verLabel = ca.version != null && !ca.version.startsWith("v")
+                            ? ("v" + ca.version) : (ca.version != null ? ca.version : "");
+                    if (ca.updateAvailable) {
+                        makeModalRow(rows,
+                                activity.getString(R.string.fs_updates_install_addon, ca.displayName, verLabel),
+                                formatApkSize(ca.apkSize), 0xFF38BDF8, () -> {
+                                    if (busy[0]) return;
+                                    busy[0] = true;
+                                    statusTv.setText(R.string.fs_updates_downloading);
+                                    SelfUpdater.setSessionResultListener((ok, msg) -> {
+                                        SelfUpdater.setSessionResultListener(null);
+                                        busy[0] = false;
+                                        if (ok && dlg.isShowing()) triggerCheck.run();
+                                    });
+                                    SelfUpdater.downloadAndInstallAddon(activity, ca.toAddonUpdate(), progressCb, (launched, err) -> {
+                                        if (!launched) {
+                                            SelfUpdater.setSessionResultListener(null);
+                                            busy[0] = false;
+                                            if (err != null) {
+                                                statusTv.setText(err);
+                                                Toast.makeText(activity, err, Toast.LENGTH_LONG).show();
+                                            }
+                                        }
+                                    });
                                 });
-                            });
-                    if (i == 0 && (res.apkUrl == null || !res.updateAvailable)) {
-                        firstRow = addonRow;
+                    } else if (!ca.installed) {
+                        makeModalRow(rows,
+                                activity.getString(R.string.fs_addons_install_new, ca.displayName),
+                                formatApkSize(ca.apkSize), 0xFF4ADE80, () -> {
+                                    if (busy[0]) return;
+                                    busy[0] = true;
+                                    statusTv.setText(R.string.fs_updates_downloading);
+                                    SelfUpdater.setSessionResultListener((ok, msg) -> {
+                                        SelfUpdater.setSessionResultListener(null);
+                                        busy[0] = false;
+                                        if (ok && dlg.isShowing()) triggerCheck.run();
+                                    });
+                                    SelfUpdater.downloadAndInstallAddon(activity, ca.toAddonUpdate(), progressCb, (launched, err) -> {
+                                        if (!launched) {
+                                            SelfUpdater.setSessionResultListener(null);
+                                            busy[0] = false;
+                                            if (err != null) {
+                                                statusTv.setText(err);
+                                                Toast.makeText(activity, err, Toast.LENGTH_LONG).show();
+                                            }
+                                        }
+                                    });
+                                });
+                    } else {
+                        makeModalRow(rows,
+                                ca.displayName,
+                                activity.getString(R.string.fs_addons_installed),
+                                0, () -> Toast.makeText(activity,
+                                        activity.getString(R.string.fs_update_uptodate, verLabel),
+                                        Toast.LENGTH_SHORT).show());
                     }
                 }
             }
@@ -646,10 +1234,9 @@ final class LauncherFeatureSettings {
                         rebuild[0].run();
                     });
 
-            // Cap scrollable list height cleanly so all 8+ add-on APKs remain reachable via D-pad on 720p/1080p TVs.
             int screenH = activity.getResources().getDisplayMetrics().heightPixels;
-            int maxScrollH = Math.min(dp(330), Math.max(dp(190), screenH - dp(215)));
-            int estRowsH = rows.getChildCount() * dp(50) + dp(12);
+            int maxScrollH = Math.min(dp(350), Math.max(dp(190), screenH - dp(210)));
+            int estRowsH = rows.getChildCount() * dp(48) + dp(12);
             ViewGroup.LayoutParams slp = rowsScroll.getLayoutParams();
             if (slp != null) {
                 int wantH = estRowsH > maxScrollH ? maxScrollH : ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -673,6 +1260,7 @@ final class LauncherFeatureSettings {
         rebuild[0].run();
 
         dlg.setOnDismissListener(d1 -> {
+            SelfUpdater.setSessionResultListener(null);
             Motion.cancelPanelAnim(keyHost);
             if (activeDialog == dlg) activeDialog = null;
             if (onBlurParent != null) onBlurParent.accept(false);
@@ -693,6 +1281,7 @@ final class LauncherFeatureSettings {
             keyHost.setPivotY(keyHost.getHeight() / 2f);
             if (onBlurParent != null) onBlurParent.accept(true);
             Motion.revealModal(keyHost, density, reduce);
+            triggerCheck.run();
         }));
     }
 

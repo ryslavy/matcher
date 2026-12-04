@@ -15,7 +15,9 @@ public final class TvHomeApp extends Application {
         super.onCreate();
         CrashWatchdog.install(this);
         UiClickSound.init(this);
-        ExpressiveGlass.setHomeLiquidOpticsEnabled(FeaturePrefs.isHomeLiquidOpticsEnabled(this));
+        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
+        ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
+        ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
         ImmichSyncManager.scheduleIfEnabled(this);
         SelfUpdater.scheduleWeeklyIfEnabled(this);
         registerActivityLifecycleCallbacks(new FontHook());

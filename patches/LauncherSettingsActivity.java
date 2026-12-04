@@ -42,6 +42,14 @@ import java.util.List;
 public final class LauncherSettingsActivity extends Activity {
 
     private static final int SELECTED_ACCENT = 0xFF4ADE80;
+    private static final int TAB_ACCENT = 0xFF38BDF8;
+    static final int TAB_APPEARANCE = 0;
+    static final int TAB_WALLPAPER = 1;
+    static final int TAB_CONTENT = 2;
+    static final int TAB_CONTROLS = 3;
+    static final int TAB_SYSTEM = 4;
+    static final String EXTRA_INITIAL_TAB = "com.gathin.tvhome.extra.INITIAL_TAB";
+    static final String EXTRA_OPEN_DIAGNOSTICS = "com.gathin.tvhome.extra.OPEN_DIAGNOSTICS";
     @Nullable
     private static WeakReference<LauncherSettingsActivity> activeRef;
 
@@ -76,12 +84,20 @@ public final class LauncherSettingsActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     static void launch(android.content.Context ctx, boolean overHome, boolean seamlessHandoff) {
+        launchWithTab(ctx, overHome, seamlessHandoff, TAB_APPEARANCE, false);
+    }
+
+    @SuppressWarnings("deprecation")
+    static void launchWithTab(android.content.Context ctx, boolean overHome, boolean seamlessHandoff,
+                              int initialTab, boolean openDiagnostics) {
         MainActivity.markSettingsLaunchPending();
         if (overHome) MainActivity.prepareSettingsBackdropBlur();
         else MainActivity.setSettingsOpen(true);
         Intent intent = new Intent(ctx, LauncherSettingsActivity.class)
                 .putExtra(ExpressiveGlass.EXTRA_OVER_HOME, overHome)
                 .putExtra(ExpressiveGlass.EXTRA_SEAMLESS_HANDOFF, seamlessHandoff)
+                .putExtra(EXTRA_INITIAL_TAB, initialTab)
+                .putExtra(EXTRA_OPEN_DIAGNOSTICS, openDiagnostics)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             ctx.startActivity(intent);
@@ -112,6 +128,11 @@ public final class LauncherSettingsActivity extends Activity {
     private TextView advancedChoice;
     private TextView followThemeChoice;
     private TextView openOnStartChoice;
+    private ScrollView settingsScroll;
+    private final TextView[] tabPills = new TextView[5];
+    private final LinearLayout[] tabContainers = new LinearLayout[5];
+    private int activeTab = TAB_APPEARANCE;
+    private boolean openDiagnosticsOnReveal;
     private FrameLayout backdrop;
     @Nullable
     private FrameLayout backdropView;
@@ -185,6 +206,15 @@ public final class LauncherSettingsActivity extends Activity {
         backdrop = findViewById(R.id.settingsBackdrop);
         panelStage = findViewById(R.id.settingsPanelStage);
         panel = findViewById(R.id.settingsPanel);
+        settingsScroll = findViewById(R.id.settingsScroll);
+        openDiagnosticsOnReveal = startIntent != null
+                && startIntent.getBooleanExtra(EXTRA_OPEN_DIAGNOSTICS, false);
+        int requestedTab = startIntent != null
+                ? startIntent.getIntExtra(EXTRA_INITIAL_TAB, TAB_APPEARANCE)
+                : TAB_APPEARANCE;
+        if (requestedTab < TAB_APPEARANCE || requestedTab > TAB_SYSTEM) requestedTab = TAB_APPEARANCE;
+        if (openDiagnosticsOnReveal) requestedTab = TAB_SYSTEM;
+        activeTab = requestedTab;
         PointerSupport.install(panel);
         UiClickSound.attachFocusSound(panel);
         if (hasLiveBackdrop) {
@@ -333,20 +363,54 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
 
-        LinearLayout settingsContent = findViewById(R.id.settingsContent);
-        if (settingsContent != null) {
-            featureSettings = new LauncherFeatureSettings(
-                    this, settingsContent, density, animations, reducedMotion,
-                    this::changed, this::setPanelContentBlur);
+        int[] tabIds = {R.id.tabAppearance, R.id.tabWallpaper, R.id.tabContent, R.id.tabControls, R.id.tabSystem};
+        int[] containerIds = {
+                R.id.tabAppearanceContainer, R.id.tabWallpaperContainer,
+                R.id.tabContentContainer, R.id.tabControlsContainer, R.id.tabSystemContainer
+        };
+        for (int i = 0; i < tabIds.length; i++) {
+            final int tabIndex = i;
+            tabPills[i] = findViewById(tabIds[i]);
+            tabContainers[i] = findViewById(containerIds[i]);
+            tabPills[i].setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus && activeTab != tabIndex) {
+                    selectTab(tabIndex, false);
+                }
+            });
+            tabPills[i].setOnClickListener(v -> {
+                Motion.pulseClick(v, animations ? 1.045f : 1f, reducedMotion || !animations);
+                selectTab(tabIndex, true);
+            });
+            tabPills[i].setOnKeyListener((v, keyCode, event) -> {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    focusFirstInTab(tabIndex);
+                    return true;
+                }
+                return false;
+            });
+        }
+        if (getResources().getBoolean(R.bool.rtl_app_grid)) {
+            reverseRow(tabPills);
         }
 
+        LauncherFeatureSettings.TabHosts tabHosts = new LauncherFeatureSettings.TabHosts(
+                findViewById(R.id.tabAppearanceDynamic),
+                findViewById(R.id.tabWallpaperDynamic),
+                findViewById(R.id.tabContentContainer),
+                findViewById(R.id.tabControlsDynamic),
+                findViewById(R.id.tabSystemTopDynamic),
+                findViewById(R.id.tabSystemBottomDynamic)
+        );
+        featureSettings = new LauncherFeatureSettings(
+                this, tabHosts, density, animations, reducedMotion,
+                this::changed, this::setPanelContentBlur, this::refreshSystemTabBadge);
+
         attachTactileMotion(reorderChoice);
+        selectTab(activeTab, false);
         refresh();
         applyGlassThemeLive();
 
-        final View initialFocus = config.launcherSettingsButton
-                ? reorderChoice
-                : columnChoices[Math.max(0, Math.min(columns - 4, 3))];
+        final View initialFocus = firstFocusableInTab(activeTab);
         boolean reduce = reducedMotion || !animations;
         panelStage.setAlpha(0f);
         if (!reduce) {
@@ -354,7 +418,8 @@ public final class LauncherSettingsActivity extends Activity {
             panelStage.setScaleY(0.94f);
             panelStage.setTranslationY(84f * density);
         }
-        initialFocus.requestFocus();
+        if (initialFocus != null) initialFocus.requestFocus();
+        else if (tabPills[activeTab] != null) tabPills[activeTab].requestFocus();
         panelStage.post(() -> panelStage.postOnAnimation(() -> {
             if (closing || isFinishing() || isDestroyed()) return;
             initialRevealDone = true;
@@ -366,11 +431,130 @@ public final class LauncherSettingsActivity extends Activity {
                 ExpressiveGlass.startOverlayBackdropFadeIn(backdropView, reducedMotion);
             }
             Motion.revealModal(panelStage, density, reduce);
+            if (openDiagnosticsOnReveal && featureSettings != null) {
+                openDiagnosticsOnReveal = false;
+                panelStage.postDelayed(() -> {
+                    if (!closing && !isFinishing() && !isDestroyed() && featureSettings != null) {
+                        featureSettings.showDiagnosticsDialog();
+                    }
+                }, reduce ? 30L : 260L);
+            }
         }));
+    }
+
+    private void selectTab(int tabIndex, boolean moveFocusToContent) {
+        if (tabIndex < 0 || tabIndex >= tabContainers.length) return;
+        activeTab = tabIndex;
+        for (int i = 0; i < tabContainers.length; i++) {
+            if (tabContainers[i] != null) {
+                tabContainers[i].setVisibility(i == tabIndex ? View.VISIBLE : View.GONE);
+            }
+            if (tabPills[i] != null) {
+                boolean sel = (i == tabIndex);
+                tabPills[i].setSelected(sel);
+                FocusRingController.configure(tabPills[i], 1.045f, 1.5f, 14f, sel ? TAB_ACCENT : 0);
+            }
+        }
+        wireTopRowUpFocus(tabIndex);
+        if (settingsScroll != null) settingsScroll.scrollTo(0, 0);
+        if (moveFocusToContent) {
+            focusFirstInTab(tabIndex);
+        }
+        if (focusRing != null) focusRing.refresh();
+    }
+
+    private void wireTopRowUpFocus(int tabIndex) {
+        LinearLayout container = tabContainers[tabIndex];
+        TextView pill = tabPills[tabIndex];
+        if (container == null || pill == null) return;
+        int pillId = pill.getId();
+        View topRow = findTopFocusableRow(container);
+        if (topRow instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) topRow;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                View c = vg.getChildAt(i);
+                if (c.getVisibility() == View.VISIBLE && c.isFocusable()) {
+                    c.setNextFocusUpId(pillId);
+                }
+            }
+        } else if (topRow != null) {
+            topRow.setNextFocusUpId(pillId);
+        }
+    }
+
+    @Nullable
+    private View findTopFocusableRow(ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            if (child.isFocusable()) return child;
+            if (child instanceof ViewGroup) {
+                ViewGroup sub = (ViewGroup) child;
+                if (sub instanceof LinearLayout && ((LinearLayout) sub).getOrientation() == LinearLayout.HORIZONTAL) {
+                    for (int j = 0; j < sub.getChildCount(); j++) {
+                        View hc = sub.getChildAt(j);
+                        if (hc.getVisibility() == View.VISIBLE && hc.isFocusable()) return sub;
+                    }
+                } else {
+                    View nested = findTopFocusableRow(sub);
+                    if (nested != null) return nested;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private View firstFocusableInTab(int tabIndex) {
+        if (tabIndex < 0 || tabIndex >= tabContainers.length || tabContainers[tabIndex] == null) return null;
+        return findFirstFocusable(tabContainers[tabIndex]);
+    }
+
+    @Nullable
+    private View findFirstFocusable(ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            if (child.isFocusable()) return child;
+            if (child instanceof ViewGroup) {
+                View nested = findFirstFocusable((ViewGroup) child);
+                if (nested != null) return nested;
+            }
+        }
+        return null;
+    }
+
+    private void focusFirstInTab(int tabIndex) {
+        View target = firstFocusableInTab(tabIndex);
+        if (target != null) {
+            target.requestFocus();
+        }
+    }
+
+    private void refreshSystemTabBadge() {
+        TextView sysPill = tabPills[TAB_SYSTEM];
+        if (sysPill == null) return;
+        String base = getString(R.string.settings_tab_system);
+        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
+        boolean attention = SystemDiagnostics.hasAttentionNeeded(this);
+        boolean pendingUpdate = FeaturePrefs.hasPendingUpdate(this);
+        if (!safeMode && !attention && !pendingUpdate) {
+            sysPill.setText(base);
+            return;
+        }
+        String text = base + " \u2022";
+        android.text.SpannableString sp = new android.text.SpannableString(text);
+        int dotColor = safeMode ? 0xFFF87171 : (attention ? 0xFFFBBF24 : 0xFF38BDF8);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(dotColor),
+                text.length() - 1, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sysPill.setText(sp);
     }
 
     private void applyGlassThemeLive() {
         if (panel == null) return;
+        for (TextView tv : tabPills) {
+            if (tv != null) tv.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, TAB_ACCENT));
+        }
         for (TextView[] group : new TextView[][]{columnChoices, rowChoices, dockChoices, clockChoices}) {
             for (TextView tv : group) {
                 if (tv != null) tv.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, SELECTED_ACCENT));
@@ -413,6 +597,12 @@ public final class LauncherSettingsActivity extends Activity {
 
     private void attachTactileMotion(View reorderChoice) {
         if (!animations) return;
+        for (TextView tv : tabPills) {
+            if (tv != null) {
+                Motion.attachPillFocus(tv, 1.045f, 1.5f, density, reducedMotion);
+                FocusRingController.configure(tv, 1.045f, 1.5f, 14f, 0);
+            }
+        }
         for (TextView[] group : new TextView[][]{columnChoices, rowChoices, dockChoices, clockChoices}) {
             for (TextView tv : group) {
                 Motion.attachPillFocus(tv, 1.045f, 1.5f, density, reducedMotion);
@@ -478,6 +668,7 @@ public final class LauncherSettingsActivity extends Activity {
             MainActivity.setSettingsOpen(true);
         }
         if (featureSettings != null) featureSettings.refresh();
+        refreshSystemTabBadge();
     }
 
     @Override
@@ -1020,6 +1211,7 @@ public final class LauncherSettingsActivity extends Activity {
         boolean following = !hasOnTvChoices();
         followThemeChoice.setSelected(following);
         FocusRingController.configure(followThemeChoice, 1.018f, 1f, 14f, following ? SELECTED_ACCENT : 0);
+        refreshSystemTabBadge();
         if (focusRing != null) focusRing.refresh();
     }
 

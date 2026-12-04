@@ -85,6 +85,10 @@ final class FeaturePrefs {
     static final String KEY_IMMICH_ALBUM_NAME = "immich_album_name";
     static final String KEY_UPDATER_AUTO = "updater_auto_check";
     static final String KEY_UPDATER_REPO = "updater_github_repo";
+    static final String KEY_UPDATER_AVAIL_TAG = "updater_avail_tag";
+    static final String KEY_UPDATER_LAUNCHER_AVAIL = "updater_launcher_avail";
+    static final String KEY_UPDATER_ADDON_AVAIL_COUNT = "updater_addon_avail_count";
+    static final String KEY_UPDATER_LAST_CHECK_MS = "updater_last_check_ms";
     static final String KEY_CUSTOM_REMOTE_KEYS = "custom_remote_keys_v1";
     static final String KEY_CUSTOM_APP_LABELS = "custom_app_labels_v1";
     static final String KEY_CUSTOM_HIDDEN_APPS = "custom_hidden_apps_v1";
@@ -690,6 +694,53 @@ final class FeaturePrefs {
     static void setUpdaterRepo(Context ctx, @Nullable String repo) {
         String r = repo == null ? "" : repo.trim();
         prefs(ctx).edit().putString(KEY_UPDATER_REPO, r.isEmpty() ? DEFAULT_UPDATER_REPO : r).apply();
+    }
+
+    static void saveUpdateCheckState(Context ctx, @Nullable String latestTag,
+                                     boolean launcherAvail, int addonAvailCount) {
+        prefs(ctx).edit()
+                .putString(KEY_UPDATER_AVAIL_TAG, latestTag == null ? "" : latestTag.trim())
+                .putBoolean(KEY_UPDATER_LAUNCHER_AVAIL, launcherAvail)
+                .putInt(KEY_UPDATER_ADDON_AVAIL_COUNT, Math.max(0, addonAvailCount))
+                .putLong(KEY_UPDATER_LAST_CHECK_MS, System.currentTimeMillis())
+                .apply();
+    }
+
+    static void clearLauncherUpdateAvailable(Context ctx) {
+        prefs(ctx).edit().putBoolean(KEY_UPDATER_LAUNCHER_AVAIL, false).apply();
+    }
+
+    static String cachedUpdateTag(Context ctx) {
+        return prefs(ctx).getString(KEY_UPDATER_AVAIL_TAG, "").trim();
+    }
+
+    static int cachedAddonUpdateCount(Context ctx) {
+        return Math.max(0, prefs(ctx).getInt(KEY_UPDATER_ADDON_AVAIL_COUNT, 0));
+    }
+
+    static long lastUpdateCheckMs(Context ctx) {
+        return prefs(ctx).getLong(KEY_UPDATER_LAST_CHECK_MS, 0L);
+    }
+
+    static boolean hasPendingUpdate(Context ctx) {
+        return hasPendingUpdate(ctx, SelfUpdater.installedVersionName(ctx));
+    }
+
+    static boolean hasPendingUpdate(Context ctx, @Nullable String currentInstalledVersion) {
+        SharedPreferences p = prefs(ctx);
+        boolean launcherAvail = p.getBoolean(KEY_UPDATER_LAUNCHER_AVAIL, false);
+        String tag = p.getString(KEY_UPDATER_AVAIL_TAG, "");
+        int addonCount = Math.max(0, p.getInt(KEY_UPDATER_ADDON_AVAIL_COUNT, 0));
+        return computePendingUpdate(launcherAvail, tag, currentInstalledVersion, addonCount);
+    }
+
+    /** Pure-JVM badge helper: auto-clears launcher badge once installed version catches up to cached tag. */
+    static boolean computePendingUpdate(boolean launcherAvail, @Nullable String cachedTag,
+                                        @Nullable String currentVersion, int addonUpdateCount) {
+        if (addonUpdateCount > 0) return true;
+        if (!launcherAvail || cachedTag == null || cachedTag.trim().isEmpty()) return false;
+        if (currentVersion == null || currentVersion.trim().isEmpty()) return true;
+        return SelfUpdater.compareVersions(cachedTag, currentVersion) > 0;
     }
 
     // ---- Custom Remote Button Mappings (In-App Learn Button & Phone QR) ------------------------

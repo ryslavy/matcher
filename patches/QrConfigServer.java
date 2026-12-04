@@ -173,14 +173,51 @@ final class QrConfigServer {
         int crlf = head.indexOf("\r\n");
         String[] reqLine = (crlf > 0 ? head.substring(0, crlf) : head).split(" ");
         String method = reqLine.length > 0 ? reqLine[0] : "";
-        String target = reqLine.length > 1 ? reqLine[1] : "";
-        int q = target.indexOf('?');
-        if (q >= 0) target = target.substring(0, q);
+        String rawTarget = reqLine.length > 1 ? reqLine[1] : "";
+        String target = rawTarget;
+        String query = "";
+        int q = rawTarget.indexOf('?');
+        if (q >= 0) {
+            target = rawTarget.substring(0, q);
+            query = rawTarget.substring(q + 1);
+        }
 
         // Route 1: Download current config.json
         if ((path + "/config.json").equals(target) && "GET".equals(method)) {
             byte[] json = readConfigJsonBytes();
             respondDownload(out, "200 OK", "application/json; charset=utf-8", "config.json", json);
+            return;
+        }
+        // Route 1b: Download full single-file backup snapshot (strips API secrets by default unless ?secrets=1)
+        if ((path + "/backup.json").equals(target) && "GET".equals(method)) {
+            boolean includeSecrets = "1".equals(parseForm(query).get("secrets"));
+            try {
+                byte[] snap = BackupManager.exportSnapshot(appCtx, includeSecrets);
+                respondDownload(out, "200 OK", "application/json; charset=utf-8", "matcher-backup.json", snap);
+            } catch (IOException e) {
+                respond(out, "500 Internal Server Error", "text/plain; charset=utf-8",
+                        ("Backup failed: " + e.getMessage()).getBytes(StandardCharsets.UTF_8));
+            }
+            return;
+        }
+        // Route 1c: Restore full single-file backup snapshot
+        if ((path + "/backup.json").equals(target) && "POST".equals(method)) {
+            handleFullBackupUpload(in, out, head, deadline);
+            return;
+        }
+        // Route 1d: View or download System Diagnostics & Last Crash Log
+        if ((path + "/diagnostics").equals(target) && "GET".equals(method)) {
+            byte[] report = SystemDiagnostics.formatPlainTextReport(appCtx).getBytes(StandardCharsets.UTF_8);
+            if ("1".equals(parseForm(query).get("download"))) {
+                respondDownload(out, "200 OK", "text/plain; charset=utf-8", "matcher-diagnostics.txt", report);
+            } else {
+                respond(out, "200 OK", "text/plain; charset=utf-8", report);
+            }
+            return;
+        }
+        // Route 1e: Live connection test for HA / Immich / Plex / TMDB
+        if ((path + "/test-connection").equals(target) && "POST".equals(method)) {
+            handleTestConnection(in, out, head, deadline);
             return;
         }
         // Route 2: Upload wallpaper image directly from phone gallery
@@ -353,6 +390,127 @@ final class QrConfigServer {
         String msg = "config.json imported (" + text.length() + " B)";
         respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
         listener.onSaved(msg);
+    }
+
+    private void handleFullBackupUpload(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        int len = contentLength(head);
+        if (len <= 0 || len > BackupManager.MAX_BACKUP_BYTES) {
+            respond(out, "413 Payload Too Large", "text/plain; charset=utf-8",
+                    "Backup file must be <= 256 KB.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        byte[] raw = readBody(in, len, BackupManager.MAX_BACKUP_BYTES, deadline);
+        if (raw == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Empty backup payload.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String text = new String(raw, StandardCharsets.UTF_8).trim();
+        if (!isValidJsonObjectSyntax(text)) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Invalid JSON backup object.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        try {
+            String summary = BackupManager.importSnapshot(appCtx, text);
+            respond(out, "200 OK", "text/plain; charset=utf-8", summary.getBytes(StandardCharsets.UTF_8));
+            listener.onSaved(summary);
+        } catch (IOException e) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    ("Restore failed: " + e.getMessage()).getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private void handleTestConnection(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        byte[] body = readBody(in, contentLength(head), 16 * 1024, deadline);
+        if (body == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Missing request body.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        Map<String, String> f = parseForm(new String(body, StandardCharsets.UTF_8));
+        String service = val(f, "service").toLowerCase(Locale.ROOT);
+        String url = val(f, "url");
+        String token = val(f, "token");
+        String result = testServiceConnection(service, url, token);
+        boolean ok = result.startsWith("OK");
+        respond(out, ok ? "200 OK" : "400 Bad Request", "text/plain; charset=utf-8",
+                result.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String testServiceConnection(String service, String rawUrl, String rawToken) {
+        switch (service) {
+            case "ha": {
+                String url = rawUrl.isEmpty() ? FeaturePrefs.homeAssistantUrl(appCtx) : rawUrl;
+                String tok = rawToken.isEmpty() ? FeaturePrefs.homeAssistantToken(appCtx) : rawToken;
+                if (url.isEmpty()) return "Enter Home Assistant URL first.";
+                if (!FeaturePrefs.isAllowedServerUrl(url)) return "Invalid URL (HTTPS or private LAN HTTP only).";
+                if (tok.isEmpty()) return "Enter Long-Lived Access Token first.";
+                String endpoint = stripTrailingSlash(url) + "/api/";
+                return probeHttp(endpoint, "Authorization", "Bearer " + tok, "Home Assistant");
+            }
+            case "immich": {
+                String url = rawUrl.isEmpty() ? FeaturePrefs.immichUrl(appCtx) : rawUrl;
+                String key = rawToken.isEmpty() ? FeaturePrefs.immichKey(appCtx) : rawToken;
+                if (url.isEmpty()) return "Enter Immich URL first.";
+                if (!FeaturePrefs.isAllowedServerUrl(url)) return "Invalid URL (HTTPS or private LAN HTTP only).";
+                if (key.isEmpty()) return "Enter Immich API key first.";
+                String endpoint = stripTrailingSlash(url) + "/api/albums";
+                return probeHttp(endpoint, "x-api-key", key, "Immich");
+            }
+            case "plex": {
+                String url = rawUrl.isEmpty() ? FeaturePrefs.plexUrl(appCtx) : rawUrl;
+                String tok = rawToken.isEmpty() ? FeaturePrefs.plexToken(appCtx) : rawToken;
+                if (url.isEmpty()) return "Enter Plex URL first.";
+                if (!FeaturePrefs.isAllowedServerUrl(url)) return "Invalid URL (HTTPS or private LAN HTTP only).";
+                String endpoint = stripTrailingSlash(url) + (tok.isEmpty() ? "/identity" : "/library/sections");
+                return probeHttp(endpoint, tok.isEmpty() ? null : "X-Plex-Token", tok.isEmpty() ? null : tok, "Plex");
+            }
+            case "tmdb": {
+                String key = rawToken.isEmpty() ? FeaturePrefs.tmdbKey(appCtx) : rawToken;
+                if (key.isEmpty()) return "Enter TMDB API key first.";
+                boolean isBearer = key.length() > 40 && key.contains(".");
+                String endpoint = isBearer
+                        ? "https://api.themoviedb.org/3/configuration"
+                        : ("https://api.themoviedb.org/3/configuration?api_key=" + key);
+                return probeHttp(endpoint, isBearer ? "Authorization" : null,
+                        isBearer ? ("Bearer " + key) : null, "TMDB");
+            }
+            default:
+                return "Unknown service.";
+        }
+    }
+
+    private static String probeHttp(String endpoint, @Nullable String headerName,
+                                    @Nullable String headerVal, String label) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            conn = (java.net.HttpURLConnection) new java.net.URL(endpoint).openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(6000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("Accept", "application/json");
+            if (headerName != null && headerVal != null) {
+                conn.setRequestProperty(headerName, headerVal);
+            }
+            int code = conn.getResponseCode();
+            if (code >= 200 && code < 300) {
+                return "OK \u2014 " + label + " reachable (HTTP " + code + ")";
+            }
+            if (code == 401 || code == 403) {
+                return "HTTP " + code + " \u2014 Check API key / token for " + label;
+            }
+            return "HTTP " + code + " from " + label;
+        } catch (Exception e) {
+            return label + " unreachable: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static String stripTrailingSlash(String s) {
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s;
     }
 
     private byte[] readConfigJsonBytes() {
@@ -614,30 +772,49 @@ final class QrConfigServer {
                 .append("</div>")
 
                 .append("<div class='card'><h2>Discover &amp; Streaming (TMDB / Trakt / Plex)</h2>")
-                .append("<label>TMDB API key</label><input name='tmdb_key' type='password' autocomplete='off' placeholder='").append(tmdbHint).append("'>")
+                .append("<label>TMDB API key</label><input id='tmdbKeyIn' name='tmdb_key' type='password' autocomplete='off' placeholder='").append(tmdbHint).append("'>")
+                .append("<button type='button' class='btn2' onclick=\"testSvc('tmdb','','tmdbKeyIn','tmdbSt')\">Test TMDB Key</button><div id='tmdbSt' class='note'></div>")
                 .append("<label>Region (ISO-2, e.g. CZ, PL, DE, US)</label><input name='tmdb_region' value='").append(region).append("' maxlength='4'>")
                 .append("<label>Watchmode API key</label><input name='watchmode_key' type='password' autocomplete='off' placeholder='").append(wmHint).append("'>")
                 .append("<label>Trakt Client ID</label><input name='trakt_client_id' autocomplete='off' placeholder='").append(traktHint).append("'>")
-                .append("<label>Plex Server URL</label><input name='plex_url' value='").append(plexUrl).append("' placeholder='http://192.168.1.x:32400'>")
-                .append("<label>Plex Token</label><input name='plex_token' type='password' autocomplete='off' placeholder='").append(plexTokHint).append("'>")
+                .append("<label>Plex Server URL</label><input id='plexUrlIn' name='plex_url' value='").append(plexUrl).append("' placeholder='http://192.168.1.x:32400'>")
+                .append("<label>Plex Token</label><input id='plexTokIn' name='plex_token' type='password' autocomplete='off' placeholder='").append(plexTokHint).append("'>")
+                .append("<button type='button' class='btn2' onclick=\"testSvc('plex','plexUrlIn','plexTokIn','plexSt')\">Test Plex Connection</button><div id='plexSt' class='note'></div>")
                 .append("</div>")
 
                 .append("<div class='card'><h2>Home Assistant (Control Center)</h2>")
-                .append("<label>Server URL</label><input name='ha_url' value='").append(haUrl).append("' placeholder='http://homeassistant.local:8123'>")
-                .append("<label>Long-Lived Access Token</label><input name='ha_token' type='password' autocomplete='off' placeholder='").append(haTokHint).append("'>")
+                .append("<label>Server URL</label><input id='haUrlIn' name='ha_url' value='").append(haUrl).append("' placeholder='http://homeassistant.local:8123'>")
+                .append("<label>Long-Lived Access Token</label><input id='haTokIn' name='ha_token' type='password' autocomplete='off' placeholder='").append(haTokHint).append("'>")
+                .append("<button type='button' class='btn2' onclick=\"testSvc('ha','haUrlIn','haTokIn','haSt')\">Test Home Assistant Connection</button><div id='haSt' class='note'></div>")
                 .append("<label>Entities (max 8, comma-separated)</label><input name='ha_entities' value='").append(haEnt).append("' placeholder='light.living, switch.tv, scene.movie, camera.door'>")
                 .append("</div>")
 
                 .append("<div class='card'><h2>Immich Photos &amp; GitHub Updates</h2>")
-                .append("<label>Immich URL</label><input name='immich_url' value='").append(immichUrl).append("' placeholder='http://192.168.1.x:2283'>")
-                .append("<label>Immich API key</label><input name='immich_key' type='password' autocomplete='off' placeholder='").append(immichHint).append("'>")
+                .append("<label>Immich URL</label><input id='immUrlIn' name='immich_url' value='").append(immichUrl).append("' placeholder='http://192.168.1.x:2283'>")
+                .append("<label>Immich API key</label><input id='immKeyIn' name='immich_key' type='password' autocomplete='off' placeholder='").append(immichHint).append("'>")
+                .append("<button type='button' class='btn2' onclick=\"testSvc('immich','immUrlIn','immKeyIn','immSt')\">Test Immich Connection</button><div id='immSt' class='note'></div>")
                 .append("<label>GitHub Releases repo (owner/repo)</label><input name='updater_repo' value='").append(repo).append("' placeholder='ryslavy/matcher'>")
                 .append("</div>")
 
                 .append("<button type='submit'>Send Settings to TV</button>")
                 .append("</form>")
 
-                .append("<div class='card' style='margin-top:14px'><h2>Wallpaper &amp; config.json</h2>")
+                .append("<div class='card' style='margin-top:14px'><h2>Full Backup, Restore &amp; Diagnostics</h2>")
+                .append("<div class='note' style='margin-top:0;margin-bottom:8px'>Includes config.json, Liquid Glass &amp; feature settings, Home folders, tile order, library order, remote keys, and Control Center order.</div>")
+                .append("<label style='display:flex;align-items:center;gap:8px;margin-bottom:8px'><input id='bkSecrets' type='checkbox' style='width:auto'> Include API keys &amp; tokens (leave unchecked before sharing)</label>")
+                .append("<button type='button' class='btn2' onclick='downloadBackup()'>Download Full Backup (.json)</button>")
+                .append("<label style='margin-top:10px'>Restore Full Backup (.json)</label>")
+                .append("<input id='bkFile' type='file' accept='.json,application/json'>")
+                .append("<button type='button' class='btn2' onclick='uploadBackup()'>Restore Backup to TV</button>")
+                .append("<div id='bkSt' class='note'></div>")
+                .append("<hr style='border:0;border-top:1px solid rgba(255,255,255,0.12);margin:14px 0'>")
+                .append("<div class='row2'>")
+                .append("<a class='btn btn2' target='_blank' href='").append(esc(path)).append("/diagnostics'>View Diagnostics &amp; Crash Log</a>")
+                .append("<a class='btn btn2' href='").append(esc(path)).append("/diagnostics?download=1'>Download Report (.txt)</a>")
+                .append("</div>")
+                .append("</div>")
+
+                .append("<div class='card'><h2>Wallpaper &amp; config.json</h2>")
                 .append("<label>Upload custom wallpaper from phone (JPG / PNG / WebP, max 10 MB)</label>")
                 .append("<input id='wpFile' type='file' accept='image/jpeg,image/png,image/webp'>")
                 .append("<button type='button' class='btn2' onclick='uploadWp()'>Upload Wallpaper to TV</button>")
@@ -653,6 +830,9 @@ final class QrConfigServer {
                 .append("</div>")
 
                 .append("<script>")
+                .append("async function testSvc(svc,uId,tId,stId){const st=document.getElementById(stId);st.style.color='#9eb0c8';st.textContent='Testing…';const body=new URLSearchParams({service:svc,url:uId?document.getElementById(uId).value:'',token:tId?document.getElementById(tId).value:''});try{const r=await fetch('").append(esc(path)).append("/test-connection',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});const txt=await r.text();st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=txt;}catch(e){st.style.color='#f87171';st.textContent='Connection test failed.';}}")
+                .append("function downloadBackup(){const sec=document.getElementById('bkSecrets').checked?'1':'0';window.location.href='").append(esc(path)).append("/backup.json?secrets='+sec;}")
+                .append("async function uploadBackup(){const f=document.getElementById('bkFile').files[0];const st=document.getElementById('bkSt');if(!f){st.textContent='Choose a matcher-backup.json file first.';return;}st.style.color='#9eb0c8';st.textContent='Restoring…';const txt=await f.text();const r=await fetch('").append(esc(path)).append("/backup.json',{method:'POST',headers:{'Content-Type':'application/json'},body:txt});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
                 .append("async function uploadWp(){const f=document.getElementById('wpFile').files[0];const st=document.getElementById('wpSt');if(!f){st.textContent='Choose an image first.';return;}st.textContent='Uploading…';const r=await fetch('").append(esc(path)).append("/wallpaper',{method:'POST',body:f});st.textContent=await r.text();}")
                 .append("async function usePicsum(){const st=document.getElementById('wpSt');st.textContent='Fetching 1920x1080 photo from picsum.photos…';const r=await fetch('").append(esc(path)).append("/wallpaper-picsum',{method:'POST'});st.textContent=await r.text();}")
                 .append("function loadCfgFile(inp){const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>document.getElementById('cfgTxt').value=fr.result;fr.readAsText(f);}")

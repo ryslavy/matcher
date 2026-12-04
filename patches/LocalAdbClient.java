@@ -79,6 +79,23 @@ final class LocalAdbClient implements Closeable {
             "com.droidlogic.mboxlauncher",
     };
 
+    static final String ADDON_HEADPHONES_PKG = "io.github.maxhayim.headphones";
+    static final String ADDON_BT_CONNECT_PKG = "com.gathin.btconnect";
+    static final String ADDON_SLEEP_TIMER_PKG = "io.github.luyzfernando08.sleeptimer";
+    static final String ADDON_SLEEP_SERVICE = "io.github.luyzfernando08.sleeptimer/.SleepService";
+    static final String ADDON_QUIET_HOURS_PKG = "io.github.maxhayim.quiethours";
+    static final String ADDON_BRIGHTNESS_PKG = "io.github.maxhayim.brightness";
+
+    static final class RepairSummary {
+        final int addonsRepaired;
+        final boolean sleepServiceBound;
+
+        RepairSummary(int addonsRepaired, boolean sleepServiceBound) {
+            this.addonsRepaired = addonsRepaired;
+            this.sleepServiceBound = sleepServiceBound;
+        }
+    }
+
     enum DefaultHomeResult {
         SUCCESS,
         ALREADY_DEFAULT,
@@ -140,6 +157,64 @@ final class LocalAdbClient implements Closeable {
     }
 
     /**
+     * One-click ADB repair: grants all Matcher core permissions &amp; appops, grants required
+     * Bluetooth / Overlay / Exact-Alarm / Auto-Start permissions to all installed Matcher add-ons,
+     * and atomically re-binds {@code HomeKeyService} (plus {@code SleepService} if installed).
+     */
+    static RepairSummary repairAllPermissionsAndAddons(Context ctx, @Nullable ApprovalListener approval)
+            throws IOException {
+        String myPkg = ctx.getPackageName();
+        String myService = myPkg + "/.HomeKeyService";
+        java.util.List<String> installedAddons = detectInstalledPermissionAddons(ctx);
+        try (LocalAdbClient adb = connect(ctx, 45_000, approval)) {
+            return grantMatcherCorePermissionsAndService(adb, myPkg, myService, installedAddons);
+        }
+    }
+
+    /** Detects which permission-needing Matcher add-ons are currently installed on the TV. */
+    static java.util.List<String> detectInstalledPermissionAddons(Context ctx) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String[] candidates = {
+                ADDON_HEADPHONES_PKG, ADDON_BT_CONNECT_PKG, ADDON_SLEEP_TIMER_PKG,
+                ADDON_QUIET_HOURS_PKG, ADDON_BRIGHTNESS_PKG
+        };
+        android.content.pm.PackageManager pm = ctx.getPackageManager();
+        for (String pkg : candidates) {
+            try {
+                pm.getPackageInfo(pkg, 0);
+                out.add(pkg);
+            } catch (Exception ignored) {
+            }
+        }
+        return out;
+    }
+
+    /** Pure-JVM helper building whitelisted permission/appops shell commands for installed add-ons. */
+    static String buildAddonPermissionsShell(@Nullable java.util.List<String> installedAddons) {
+        if (installedAddons == null || installedAddons.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String pkg : installedAddons) {
+            if (ADDON_HEADPHONES_PKG.equals(pkg)) {
+                sb.append("pm grant ").append(pkg).append(" android.permission.BLUETOOTH_CONNECT 2>/dev/null; ");
+                sb.append("cmd appops set ").append(pkg).append(" APP_AUTO_START allow 2>/dev/null; ");
+            } else if (ADDON_BT_CONNECT_PKG.equals(pkg)) {
+                sb.append("pm grant ").append(pkg).append(" android.permission.BLUETOOTH_CONNECT 2>/dev/null; ");
+            } else if (ADDON_SLEEP_TIMER_PKG.equals(pkg)) {
+                sb.append("cmd appops set ").append(pkg).append(" SYSTEM_ALERT_WINDOW allow 2>/dev/null; ");
+                sb.append("cmd appops set ").append(pkg).append(" SCHEDULE_EXACT_ALARM allow 2>/dev/null; ");
+                sb.append("cmd appops set ").append(pkg).append(" AUTO_START allow 2>/dev/null; ");
+                sb.append("cmd appops set ").append(pkg).append(" APP_AUTO_START allow 2>/dev/null; ");
+            } else if (ADDON_QUIET_HOURS_PKG.equals(pkg)) {
+                sb.append("cmd appops set ").append(pkg).append(" APP_AUTO_START allow 2>/dev/null; ");
+            } else if (ADDON_BRIGHTNESS_PKG.equals(pkg)) {
+                sb.append("cmd appops set ").append(pkg).append(" SYSTEM_ALERT_WINDOW allow 2>/dev/null; ");
+                sb.append("cmd appops set ").append(pkg).append(" APP_AUTO_START allow 2>/dev/null; ");
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
      * Safely sets Matcher as the TV's default Home launcher via loopback ADB:
      * enforces the Android 14 SetupWraith Wi-Fi ownership guard, disables SetupWraith BEFORE
      * the stock launcher, verifies the handover (rolling back automatically if blocked by firmware),
@@ -151,8 +226,9 @@ final class LocalAdbClient implements Closeable {
         String myService = myPkg + "/.HomeKeyService";
         try (LocalAdbClient adb = connect(ctx, 45_000, approval)) {
             String currentHome = parseResolvedHomePackage(adb.shell(HOME_QUERY));
+            java.util.List<String> installedAddons = detectInstalledPermissionAddons(ctx);
             if (myPkg.equals(currentHome)) {
-                grantMatcherCorePermissionsAndService(adb, myPkg, myService);
+                grantMatcherCorePermissionsAndService(adb, myPkg, myService, installedAddons);
                 return DefaultHomeResult.ALREADY_DEFAULT;
             }
 
@@ -207,27 +283,35 @@ final class LocalAdbClient implements Closeable {
                 return DefaultHomeResult.BLOCKED_USE_ACCESSIBILITY;
             }
 
-            grantMatcherCorePermissionsAndService(adb, myPkg, myService);
+            grantMatcherCorePermissionsAndService(adb, myPkg, myService, installedAddons);
             return DefaultHomeResult.SUCCESS;
         }
     }
 
-    private static void grantMatcherCorePermissionsAndService(LocalAdbClient adb, String myPkg, String myService)
-            throws IOException {
+    private static RepairSummary grantMatcherCorePermissionsAndService(
+            LocalAdbClient adb, String myPkg, String myService,
+            @Nullable java.util.List<String> installedAddons) throws IOException {
+        String addonCmds = buildAddonPermissionsShell(installedAddons);
         adb.shell("pm grant " + myPkg + " android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; "
                 + "pm grant " + myPkg + " android.permission.ACCESS_FINE_LOCATION 2>/dev/null; "
                 + "pm grant " + myPkg + " android.permission.READ_TV_LISTINGS 2>/dev/null; "
                 + "cmd appops set " + myPkg + " GET_USAGE_STATS allow 2>/dev/null; "
                 + "cmd appops set " + myPkg + " AUTO_START allow 2>/dev/null; "
                 + "cmd appops set " + myPkg + " APP_AUTO_START allow 2>/dev/null; "
+                + addonCmds
                 + "appops write-settings 2>/dev/null; "
                 + "cmd notification allow_listener " + myPkg + "/.GuardRevival 2>/dev/null; true");
         String prev = adb.shell("settings get secure enabled_accessibility_services").trim();
         String merged = mergeAccessibilityService(prev, myService);
+        boolean hasSleep = installedAddons != null && installedAddons.contains(ADDON_SLEEP_TIMER_PKG);
+        if (hasSleep) {
+            merged = mergeAccessibilityService(merged, ADDON_SLEEP_SERVICE);
+        }
         adb.shell("settings put secure enabled_accessibility_services ''");
         SystemClock.sleep(800);
         adb.shell("settings put secure enabled_accessibility_services '" + merged
                 + "'; settings put secure accessibility_enabled 1; sync");
+        return new RepairSummary(installedAddons == null ? 0 : installedAddons.size(), hasSleep);
     }
 
     /**

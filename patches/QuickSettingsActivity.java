@@ -63,8 +63,8 @@ public final class QuickSettingsActivity extends Activity {
     private static final ComponentName BRIGHTNESS_QUICK =
             new ComponentName("io.github.maxhayim.brightness", "io.github.maxhayim.brightness.QuickActivity");
     private static final String BT_CONNECT_PKG = "com.gathin.btconnect";
-    private static final String PREFS_NAME = "cc_prefs";
-    private static final String KEY_TILE_ORDER = "tile_order";
+    static final String PREFS_NAME = "cc_prefs";
+    static final String KEY_TILE_ORDER = "tile_order";
     private static final int REORDER_ACCENT = 0xFF38BDF8;
     private static final String[] DEFAULT_TILE_ORDER = {
             "bedtime", "night_audio", "audio", "sleep_timer", "brightness", "aerial"
@@ -961,6 +961,16 @@ public final class QuickSettingsActivity extends Activity {
 
         LinearLayout btnSaver = makeBottomPill(R.drawable.ic_cc_screensaver, getString(R.string.cc_screensaver));
         LinearLayout btnSettings = makeBottomPill(R.drawable.ic_settings, getString(R.string.cc_settings));
+        if (CrashWatchdog.isSafeModeActive(this) || FeaturePrefs.hasPendingUpdate(this)) {
+            View dot = new View(this);
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.OVAL);
+            gd.setColor(CrashWatchdog.isSafeModeActive(this) ? 0xFFF87171 : 0xFF38BDF8);
+            dot.setBackground(gd);
+            LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(6), dp(6));
+            dLp.leftMargin = dp(5);
+            btnSettings.addView(dot, dLp);
+        }
         btnSettingsPill = btnSettings;
         LinearLayout btnPower = makeBottomPill(R.drawable.ic_cc_power, getString(R.string.cc_sleep_tv));
 
@@ -1024,10 +1034,20 @@ public final class QuickSettingsActivity extends Activity {
                 SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS));
         addSettingsRow(settingsDrawer, R.drawable.ic_apps, R.string.quick_apps, R.string.quick_apps_hint,
                 SystemSettings.intent(this, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
-        addSettingsActionRow(settingsDrawer, R.drawable.ic_home_settings, R.string.launcher_settings, () -> {
+        View launcherSettingsRow = addSettingsActionRow(settingsDrawer, R.drawable.ic_home_settings, R.string.launcher_settings, () -> {
             handingOff = true;
             LauncherSettingsActivity.launch(this, overHome, true);
         });
+        if (FeaturePrefs.hasPendingUpdate(this) || CrashWatchdog.isSafeModeActive(this)) {
+            View dot = launcherSettingsRow.findViewById(R.id.dot);
+            TextView st = launcherSettingsRow.findViewById(R.id.status);
+            if (dot != null) dot.setVisibility(View.VISIBLE);
+            if (st != null) {
+                st.setText(CrashWatchdog.isSafeModeActive(this)
+                        ? R.string.diag_badge_safe_mode : R.string.fs_update_badge_new);
+                st.setVisibility(View.VISIBLE);
+            }
+        }
         addSettingsActionRow(settingsDrawer, R.drawable.ic_swap_vert, R.string.cc_reorder_tiles,
                 () -> startTileReorder(tileOrder.isEmpty() ? "bedtime" : tileOrder.get(0), false));
     }
@@ -1504,7 +1524,7 @@ public final class QuickSettingsActivity extends Activity {
         rows.addView(row);
     }
 
-    private void addSettingsActionRow(LinearLayout rows, int icon, int title, Runnable action) {
+    private View addSettingsActionRow(LinearLayout rows, int icon, int title, Runnable action) {
         View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
         row.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 16f, false));
         ((ImageView) row.findViewById(R.id.icon)).setImageResource(icon);
@@ -1515,6 +1535,7 @@ public final class QuickSettingsActivity extends Activity {
         Motion.attachRowFocus(row, density, reducedMotion);
         ExpressiveGlass.applyAdaptiveContentTheme(row);
         rows.addView(row);
+        return row;
     }
 
     @SuppressWarnings("deprecation")

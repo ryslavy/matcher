@@ -237,6 +237,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private ImageView backdropBlurVeil;
     private boolean backdropBlurred;
     private boolean homeBackdropBlurEnabled = true;
+    @androidx.annotation.Nullable
+    private LinearLayout safeModeBanner;
+    private View btnSettingsView;
     private boolean mediaMiniPlayerPending;
     private int lastHeroPosition = -1;
     /** config.xml glow_snap: the glow takes a new colour in one frame instead of the dip-and-fade. */
@@ -608,12 +611,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // the theme's background, so launch looks the same.
         getWindow().setBackgroundDrawable(null);
         // Sync glass optics, material style & sharp-Home preference BEFORE WallpaperPlayer decodes the first wallpaper!
+        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
         ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(this));
-        ExpressiveGlass.setHomeLiquidOpticsEnabled(FeaturePrefs.isHomeLiquidOpticsEnabled(this));
-        homeBackdropBlurEnabled = FeaturePrefs.isHomeBackdropBlurEnabled(this);
+        ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
+        homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
         ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
-        ExpressiveGlass.setNestedMenuBlurEnabled(FeaturePrefs.isNestedMenuBlurEnabled(this));
-        ExpressiveGlass.setLiveMotionRefractionEnabled(FeaturePrefs.isLiveMotionRefractionEnabled(this));
+        ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(this));
+        ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
         // Group Wallpaper + Sky + HeroArt + Ambient + HeroScrim into one hardware-cached layer when settled,
         // collapsing 3 full-screen 1920x1080 alpha-blended passes (6.2M px) into 1 opaque texture blit!
         homeBackdropLayer = wrapHomeBackdropLayer(root);
@@ -1048,6 +1052,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             mediaTracker = new MediaSessionTracker(this, this::onMediaSessionsUpdated);
         }
         View btnSettings = findViewById(R.id.btnSettings);
+        btnSettingsView = btnSettings;
         btnInputs.setOnClickListener(v -> showInputs());
         btnWifi.setOnClickListener(v -> openNetworkPill());
         btnVpn.setOnClickListener(v -> openVpnPill());
@@ -1192,6 +1197,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
+        updateSafeModeBanner();
+        updateSettingsUpdateBadge();
         root.post(() -> ExpressiveGlass.warmUpResources(density));
 
         // Hide the glass when focus leaves the tiles.
@@ -1493,11 +1500,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (vinylDisc != null) vinylDisc.setLifecycleActive(!backdropBlurred);
         if (mediaTracker != null) mediaTracker.start();
-        ExpressiveGlass.setHomeLiquidOpticsEnabled(FeaturePrefs.isHomeLiquidOpticsEnabled(this));
-        homeBackdropBlurEnabled = FeaturePrefs.isHomeBackdropBlurEnabled(this);
+        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
+        ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
+        homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
         ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
-        ExpressiveGlass.setNestedMenuBlurEnabled(FeaturePrefs.isNestedMenuBlurEnabled(this));
-        ExpressiveGlass.setLiveMotionRefractionEnabled(FeaturePrefs.isLiveMotionRefractionEnabled(this));
+        ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(this));
+        ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
+        updateSafeModeBanner();
+        updateSettingsUpdateBadge();
         String wantGlowMode = FeaturePrefs.dockAmbientGlowMode(this, themeAmbientGlowDefault);
         if (FeaturePrefs.isAmbientGlowEnabled(wantGlowMode) != ambientGlow
                 || FeaturePrefs.isHeroArtGlowEnabled(wantGlowMode) != heroArtGlow) {
@@ -1534,6 +1544,117 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Launcher settings' change count (Config.SETTINGS_REVISION_KEY); onResume rebuilds Home when it moved. */
     private long settingsRevision() {
         return getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getLong(Config.SETTINGS_REVISION_KEY, 0);
+    }
+
+    private void updateSettingsUpdateBadge() {
+        if (btnSettingsView == null) return;
+        boolean safeMode = CrashWatchdog.isSafeModeActive(this);
+        boolean pendingUpdate = FeaturePrefs.hasPendingUpdate(this);
+        if (!safeMode && !pendingUpdate) {
+            btnSettingsView.setForeground(null);
+            return;
+        }
+        final int dotColor = safeMode ? 0xFFF87171 : 0xFF38BDF8;
+        final float d = density;
+        btnSettingsView.setForeground(new Drawable() {
+            private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                Rect b = getBounds();
+                if (b.isEmpty()) return;
+                float r = 3.8f * d;
+                float cx = b.right - 8.5f * d;
+                float cy = b.top + 8.5f * d;
+                ring.setColor(0xC80A0E16);
+                canvas.drawCircle(cx, cy, r + 1.5f * d, ring);
+                fill.setColor(dotColor);
+                canvas.drawCircle(cx, cy, r, fill);
+            }
+
+            @Override public void setAlpha(int alpha) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter colorFilter) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        });
+    }
+
+    private void updateSafeModeBanner() {
+        boolean active = CrashWatchdog.isSafeModeActive(this);
+        if (!active) {
+            if (safeModeBanner != null) {
+                ViewGroup parent = (ViewGroup) safeModeBanner.getParent();
+                if (parent != null) parent.removeView(safeModeBanner);
+                safeModeBanner = null;
+            }
+            return;
+        }
+        if (safeModeBanner != null) return;
+        View gridParent = grid != null ? (View) grid.getParent() : null;
+        if (gridParent == null || !(gridParent.getParent() instanceof LinearLayout)) return;
+        LinearLayout mainCol = (LinearLayout) gridParent.getParent();
+        int insertIdx = mainCol.indexOfChild(gridParent);
+        if (insertIdx < 0) return;
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Math.round(16 * density), Math.round(10 * density),
+                Math.round(14 * density), Math.round(10 * density));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(16f * density);
+        bg.setColor(0xD82A1418);
+        bg.setStroke(Math.max(1, Math.round(1.2f * density)), 0xCCF87171);
+        bar.setBackground(bg);
+
+        TextView msg = new TextView(this);
+        msg.setText(R.string.safe_mode_banner_title);
+        msg.setTextColor(0xFFFEE2E2);
+        msg.setTextSize(14f);
+        msg.setTypeface(UiFont.get(this, R.string.font_medium));
+        bar.addView(msg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView btnDiag = makeSafeModeBtn(R.string.safe_mode_diag_btn, 0xFF38BDF8);
+        btnDiag.setOnClickListener(v -> LauncherSettingsActivity.launchWithTab(
+                this, true, false, LauncherSettingsActivity.TAB_SYSTEM, true));
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dLp.leftMargin = Math.round(10 * density);
+        bar.addView(btnDiag, dLp);
+
+        TextView btnExit = makeSafeModeBtn(R.string.safe_mode_exit_btn, 0xFF4ADE80);
+        btnExit.setOnClickListener(v -> {
+            CrashWatchdog.exitSafeMode(this);
+            Toast.makeText(this, R.string.safe_mode_exited, Toast.LENGTH_SHORT).show();
+            smoothRecreate();
+        });
+        LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        eLp.leftMargin = Math.round(8 * density);
+        bar.addView(btnExit, eLp);
+
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        barLp.topMargin = Math.round(8 * density);
+        mainCol.addView(bar, insertIdx, barLp);
+        safeModeBanner = bar;
+    }
+
+    private TextView makeSafeModeBtn(int textRes, int accentColor) {
+        TextView btn = new TextView(this);
+        btn.setText(textRes);
+        btn.setTextColor(Color.WHITE);
+        btn.setTextSize(13f);
+        btn.setTypeface(UiFont.get(this, R.string.font_medium));
+        btn.setFocusable(true);
+        btn.setFocusableInTouchMode(true);
+        btn.setClickable(true);
+        btn.setPadding(Math.round(14 * density), Math.round(7 * density),
+                Math.round(14 * density), Math.round(7 * density));
+        btn.setBackground(ExpressiveGlass.makeAdaptiveTileBg(density, 12f, accentColor));
+        btn.setNextFocusDownId(R.id.grid);
+        btn.setNextFocusUpId(R.id.btnSettings);
+        return btn;
     }
 
     /**

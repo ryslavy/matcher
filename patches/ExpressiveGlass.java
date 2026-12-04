@@ -34,6 +34,7 @@ import android.graphics.drawable.VectorDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextPaint;
 import android.util.AttributeSet;
 import android.view.Gravity;
@@ -357,7 +358,25 @@ final class ExpressiveGlass {
     static final String EXTRA_GLASS_STYLE = "com.gathin.tvhome.GLASS_STYLE";
     static final String EXTRA_WALLPAPER_SEED = "com.gathin.tvhome.WALLPAPER_SEED";
     static final String EXTRA_SEAMLESS_HANDOFF = "com.gathin.tvhome.SEAMLESS_HANDOFF";
+    static final String EXTRA_LIVE_MOTION_REFRACTION = "com.gathin.tvhome.LIVE_MOTION_REFRACTION";
+    static final String EXTRA_LIVE_SHM = "com.gathin.tvhome.LIVE_SHM";
+    static final String EXTRA_LIVE_SHM_SESSION = "com.gathin.tvhome.LIVE_SHM_SESSION";
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
+
+    /** Cross-process SharedMemory header layout for live ~15 Hz Aerial video+UI backdrop streaming into add-ons. */
+    static final int SHM_MAGIC = 0x4D544C47; // "MTLG"
+    static final int SHM_VERSION = 1;
+    static final int SHM_HEADER_BYTES = 64;
+    static final int SHM_OFF_MAGIC = 0;
+    static final int SHM_OFF_VERSION = 4;
+    static final int SHM_OFF_WIDTH = 8;
+    static final int SHM_OFF_HEIGHT = 12;
+    static final int SHM_OFF_SLOT = 16;
+    static final int SHM_OFF_SEQ = 20;
+    static final int SHM_OFF_SESSION = 24;
+    static final int SHM_OFF_SEED = 28;
+    static final int SHM_OFF_SCREEN_W = 32;
+    static final int SHM_OFF_SCREEN_H = 36;
 
     /** Unified Glass Material System style IDs (mirrored verbatim in GlassKit for all 8 add-ons). */
     static final int STYLE_TONAL = 0;
@@ -633,13 +652,29 @@ final class ExpressiveGlass {
      * (Dock, Top Pills, Liquid Clock) and Layer-2 floating modals/menus over Home.
      */
     static void setHomeAerialLiveBackdrop(@Nullable Bitmap sharp, @Nullable Bitmap blur, int screenW, int screenH) {
-        if (sharp == null || blur == null || sharp.isRecycled() || blur.isRecycled()) {
+        setHomeAerialLiveBackdrop(sharp, blur, sharp, blur, screenW, screenH);
+    }
+
+    /**
+     * Separates Layer-1 Home chrome ({@code rawSharp}/{@code rawBlur} = pure moving video, so Dock/Pills/Clock
+     * never refract themselves) from Layer-2 floating modals/menus/blur veil/add-ons ({@code compSharp}/{@code compBlur}
+     * = moving video composited with Home icons, dock, and clock).
+     */
+    static void setHomeAerialLiveBackdrop(@Nullable Bitmap rawSharp, @Nullable Bitmap rawBlur,
+                                          @Nullable Bitmap compSharp, @Nullable Bitmap compBlur,
+                                          int screenW, int screenH) {
+        if (rawSharp == null || rawBlur == null || rawSharp.isRecycled() || rawBlur.isRecycled()) {
             homeAerialRefraction = null;
             return;
         }
-        RefractionBackdrop next = new RefractionBackdrop(sharp, blur, screenW, screenH, ++backdropVersionCounter, false);
-        homeWallpaperRefraction = next;
-        homeAerialRefraction = next;
+        RefractionBackdrop rawNext = new RefractionBackdrop(rawSharp, rawBlur, screenW, screenH, ++backdropVersionCounter, false);
+        homeWallpaperRefraction = rawNext;
+        if (compSharp != null && compBlur != null && !compSharp.isRecycled() && !compBlur.isRecycled()
+                && (compSharp != rawSharp || compBlur != rawBlur)) {
+            homeAerialRefraction = new RefractionBackdrop(compSharp, compBlur, screenW, screenH, ++backdropVersionCounter, false);
+        } else {
+            homeAerialRefraction = rawNext;
+        }
     }
 
     static void clearHomeAerialLiveBackdrop() {
@@ -663,6 +698,80 @@ final class ExpressiveGlass {
 
     static void setLiveMotionRefractionEnabled(boolean enabled) {
         liveMotionRefractionEnabled = enabled;
+    }
+
+    private static int modalMotionDepth;
+    private static long modalMotionDeadlineMs;
+
+    /**
+     * Temporarily pauses 15 Hz CPU Aerial video sampling during the ~220-330 ms enter/exit glide of
+     * a Liquid Glass panel so Mali-G310 dedicates 100% of those frames to 60 FPS motion refraction.
+     * Protected by an upper deadline so it can never wedge if an animation is aborted unexpectedly.
+     */
+    static void beginModalMotion(long durationMs) {
+        modalMotionDepth++;
+        long cap = SystemClock.uptimeMillis() + Math.min(600L, Math.max(120L, durationMs + 80L));
+        if (cap > modalMotionDeadlineMs) modalMotionDeadlineMs = cap;
+    }
+
+    static void endModalMotion() {
+        if (modalMotionDepth > 0) modalMotionDepth--;
+        if (modalMotionDepth == 0) {
+            modalMotionDeadlineMs = 0L;
+            MainActivity.requestImmediateAerialSample();
+        }
+    }
+
+    static boolean isModalMotionActive() {
+        if (!isModalMotionActiveAt(modalMotionDepth, SystemClock.uptimeMillis(), modalMotionDeadlineMs)) {
+            modalMotionDepth = 0;
+            modalMotionDeadlineMs = 0L;
+            return false;
+        }
+        return true;
+    }
+
+    /** Pure-JVM helper for unit testing modal motion pause depth + deadline auto-expiry. */
+    static boolean isModalMotionActiveAt(int depth, long nowMs, long deadlineMs) {
+        return depth > 0 && nowMs <= deadlineMs;
+    }
+
+    /** Pure-JVM SharedMemory total byte size for double-buffered sharp+blur ARGB_8888 planes. */
+    static int shmTotalBytes(int w, int h) {
+        if (w <= 0 || h <= 0) return 0;
+        int plane = w * h * 4;
+        return SHM_HEADER_BYTES + plane * 4;
+    }
+
+    /** Pure-JVM byte offset of slot 0/1 sharp or blur ARGB_8888 plane inside SharedMemory. */
+    static int shmPlaneOffset(int w, int h, int slot, boolean blurPlane) {
+        int plane = w * h * 4;
+        int s = (slot & 1);
+        return SHM_HEADER_BYTES + s * (plane * 2) + (blurPlane ? plane : 0);
+    }
+
+    /**
+     * Pure-JVM fast integer Porter-Duff SRC_OVER composite of a transparent Home UI foreground layer
+     * ({@code uiPx}, straight ARGB_8888) over an opaque live Aerial video frame ({@code videoPx}).
+     */
+    static void compositeUiOverVideo(int[] videoPx, int[] uiPx, int[] dstPx, int count) {
+        int n = Math.min(count, Math.min(videoPx.length, Math.min(uiPx.length, dstPx.length)));
+        for (int i = 0; i < n; i++) {
+            int fg = uiPx[i];
+            int a = (fg >>> 24) & 0xFF;
+            if (a == 0) {
+                dstPx[i] = videoPx[i] | 0xFF000000;
+            } else if (a == 255) {
+                dstPx[i] = fg;
+            } else {
+                int inv = 255 - a;
+                int bg = videoPx[i];
+                int r = (((fg >> 16) & 0xFF) * a + ((bg >> 16) & 0xFF) * inv + 127) / 255;
+                int g = (((fg >> 8) & 0xFF) * a + ((bg >> 8) & 0xFF) * inv + 127) / 255;
+                int b = ((fg & 0xFF) * a + (bg & 0xFF) * inv + 127) / 255;
+                dstPx[i] = 0xFF000000 | (r << 16) | (g << 8) | b;
+            }
+        }
     }
 
     /**
@@ -985,7 +1094,7 @@ final class ExpressiveGlass {
         refractExec().execute(task);
     }
 
-    /** Zero-allocation 2-pass separable box blur from {@code sharp} into pre-allocated {@code dst} (same dimensions). */
+    /** Zero-allocation 3-pass separable box blur from {@code sharp} into pre-allocated {@code dst} (same dimensions). */
     static boolean blurInto(Bitmap sharp, Bitmap dst, int[] px, int[] tmp, int radius) {
         if (sharp == null || dst == null || sharp.isRecycled() || dst.isRecycled()) return false;
         int w = sharp.getWidth();
@@ -995,8 +1104,19 @@ final class ExpressiveGlass {
         }
         try {
             sharp.getPixels(px, 0, w, 0, 0, w, h);
-            // Keep sharp untouched so screensaver LiquidClockView & optical rim refract crisp live Aerial video;
-            // only apply 3-pass Gaussian blur into dst for the frosted card interior.
+            return blurPixelsInto(px, dst, tmp, w, h, radius);
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    /** Zero-allocation 3-pass separable box blur in-place on {@code px} and writes result into {@code dst}. */
+    static boolean blurPixelsInto(int[] px, Bitmap dst, int[] tmp, int w, int h, int radius) {
+        if (dst == null || dst.isRecycled() || w <= 0 || h <= 0
+                || dst.getWidth() != w || dst.getHeight() != h || px.length < w * h || tmp.length < w * h) {
+            return false;
+        }
+        try {
             for (int pass = 0; pass < 3; pass++) {
                 boxBlurH(px, tmp, w, h, radius);
                 boxBlurV(tmp, px, w, h, radius);

@@ -201,6 +201,7 @@ public final class QuickSettingsActivity extends Activity {
     private TileViews tileSleepTimer;
     private TileViews tileBrightness;
     private TileViews tileAerial;
+    @Nullable private LinearLayout aerialQuickRow;
 
     // Expandable classic settings rows (lazily populated on first expand to skip PackageManager IPCs in onCreate)
     private LinearLayout settingsDrawer;
@@ -300,6 +301,7 @@ public final class QuickSettingsActivity extends Activity {
         buildMediaStrip(body);
         buildTileGrid(body);
         buildHomeAssistantSection(body);
+        buildAerialQuickBar(body);
         buildBottomRow(body);
         buildSettingsDrawer(body);
 
@@ -900,6 +902,57 @@ public final class QuickSettingsActivity extends Activity {
         return ctl.state;
     }
 
+    /** Contextual 1-click "Next Aerial video" pill shown only when Home Aerial live wallpaper is running. */
+    private void buildAerialQuickBar(LinearLayout parent) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), 0, dp(14), 0);
+        row.setBackground(makeTileBg(false, 0xFF38BDF8, 0x400284C7, dp(14)));
+        applyRoundedOutline(row, dp(14));
+        row.setFocusable(true);
+        row.setFocusableInTouchMode(true);
+        row.setClickable(true);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_cc_aerial);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setDuplicateParentStateEnabled(true);
+        icon.setImageTintList(getColorStateList(R.color.pill_text));
+        LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        iLp.rightMargin = dp(10);
+        row.addView(icon, iLp);
+
+        TextView label = makeText(getString(R.string.wallpaper_aerial_next), 13f, Color.WHITE);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setDuplicateParentStateEnabled(true);
+        label.setTextColor(getColorStateList(R.color.pill_text));
+        row.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        ImageView nextIcon = new ImageView(this);
+        nextIcon.setImageResource(R.drawable.ic_media_next);
+        nextIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        nextIcon.setDuplicateParentStateEnabled(true);
+        nextIcon.setImageTintList(getColorStateList(R.color.pill_text));
+        LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        nLp.leftMargin = dp(8);
+        row.addView(nextIcon, nLp);
+
+        row.setOnClickListener(v -> {
+            Motion.pulseClick(v, v.isFocused() ? 1.035f : 1f, reducedMotion);
+            MainActivity.skipHomeAerial();
+        });
+        Motion.attachPillFocus(row, 1.035f, 1.5f, density, reducedMotion);
+        FocusRingController.configure(row, 1.035f, 1.5f, 14f, 0xFF38BDF8);
+
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, dp(42));
+        rLp.bottomMargin = dp(8);
+        row.setVisibility(overHome && MainActivity.isHomeAerialActive() ? View.VISIBLE : View.GONE);
+        aerialQuickRow = row;
+        parent.addView(row, rLp);
+    }
+
     private void buildBottomRow(LinearLayout parent) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1230,6 +1283,9 @@ public final class QuickSettingsActivity extends Activity {
         tileAerial.sub.setText(aerial
                 ? (FeaturePrefs.isAerial4kEnabled(this) ? R.string.cc_aerial_on_4k : R.string.cc_aerial_on)
                 : R.string.cc_aerial_off);
+        if (aerialQuickRow != null) {
+            aerialQuickRow.setVisibility(overHome && MainActivity.isHomeAerialActive() ? View.VISIBLE : View.GONE);
+        }
 
         tileSleepTimer.setActive(false);
         tileBrightness.setActive(false);

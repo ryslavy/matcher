@@ -125,6 +125,10 @@ final class Motion {
         ExpressiveGlass.collectLiquidPanels(panel, liquidTargets);
         final int prevLayer = panel.getLayerType();
         final boolean useHwLayer = allowHwLayer && panel.getWidth() <= 4096 && panel.getHeight() <= 4096;
+        final boolean pausedAerialSample = ExpressiveGlass.hasHomeAerialLiveBackdrop();
+        if (pausedAerialSample) {
+            ExpressiveGlass.beginModalMotion(durationMs);
+        }
         if (useHwLayer) {
             if (entering && !liquidTargets.isEmpty()) {
                 ExpressiveGlass.setLiquidRestingCoords(liquidTargets, true);
@@ -179,6 +183,9 @@ final class Motion {
             private void restoreLayer() {
                 if (restored) return;
                 restored = true;
+                if (pausedAerialSample) {
+                    ExpressiveGlass.endModalMotion();
+                }
                 if (useHwLayer) {
                     if (entering && !liquidTargets.isEmpty()) {
                         ExpressiveGlass.setLiquidRestingCoords(liquidTargets, false);

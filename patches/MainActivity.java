@@ -47,6 +47,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.SharedMemory;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputFilter;
@@ -1510,8 +1511,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!LauncherSettingsActivity.isLive() && !isSettingsLaunchInFlight()) settingsOpen = false;
         if (SystemClock.uptimeMillis() >= addonLaunchPendingUntilMs) addonModalOpen = false;
         if (SystemClock.uptimeMillis() >= folderPromptPendingUntilMs) folderPromptPendingUntilMs = 0L;
+        if (!addonModalOpen && SystemClock.uptimeMillis() >= addonLaunchPendingUntilMs && wallpaperPlayer != null) {
+            wallpaperPlayer.setAddonShmMirrorActive(false);
+        }
         if (hasBackdropModal()) updateBackdropBlur();
         else if (backdropBlurred) setBackdropBlur(false);
+        else if (wallpaperPlayer != null && !wallpaperPlayer.isAddonShmMirrorActive()) {
+            wallpaperPlayer.clearHomeUiOverlay();
+        }
         handler.postDelayed(minuteTick, MINUTE_MS);
         if (festive && lamp != null) {
             lamp.start();
@@ -1889,6 +1896,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             backdropBlurred = false;
             ExpressiveGlass.clearHomeLiveBackdrop();
+            if (wallpaperPlayer != null && !wallpaperPlayer.isAddonShmMirrorActive()) {
+                wallpaperPlayer.clearHomeUiOverlay();
+            }
         }
         hero.animate().cancel();
         resetHeroTextAnim();
@@ -2597,7 +2607,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Captures the unblurred Home window (wallpaper + dock icons) for glass add-on refraction before launch. */
     static void captureLiveHomeBackdropThen(Runnable onReady) {
         MainActivity inst = currentInstance;
-        if (inst == null || inst.isDestroyed() || inst.getWindow() == null || inst.backdropBlurred
+        if (inst == null || inst.isDestroyed() || inst.getWindow() == null) {
+            onReady.run();
+            return;
+        }
+        if (inst.wallpaperPlayer != null && inst.wallpaperPlayer.isAerialActive()) {
+            inst.ensureAerialUiOverlayCaptured();
+            onReady.run();
+            return;
+        }
+        if (inst.backdropBlurred
                 || (inst.backdropBlurVeilHost != null && inst.backdropBlurVeilHost.getVisibility() == View.VISIBLE
                 && ExpressiveGlass.hasFreshHomeLiveBackdrop())) {
             onReady.run();
@@ -2614,7 +2633,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
     }
 
-    /** Attaches the matching JPEG backdrop, glass material style, seed & over-home flag to glass add-on launch Intents. */
+    /** Attaches the matching JPEG backdrop, live SharedMemory Aerial handle, glass style, seed & motion flag to add-on Intents. */
     static void attachAddonBackdropExtras(Intent intent, boolean overHome) {
         if (intent == null) return;
         intent.putExtra(ExpressiveGlass.EXTRA_OVER_HOME, overHome);
@@ -2622,11 +2641,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 overHome && !ExpressiveGlass.isHomeBackdropBlurEnabled());
         intent.putExtra(ExpressiveGlass.EXTRA_NESTED_MENU_BLUR, ExpressiveGlass.isNestedMenuBlurEnabled());
         intent.putExtra(ExpressiveGlass.EXTRA_LIQUID_OPTICS, ExpressiveGlass.isHomeLiquidOpticsEnabled());
+        intent.putExtra(ExpressiveGlass.EXTRA_LIVE_MOTION_REFRACTION, ExpressiveGlass.isLiveMotionRefractionEnabled());
         MainActivity inst = currentInstance;
         if (inst != null && !inst.isDestroyed()) {
             String loc = Config.load(inst).locale;
             if (loc != null && !loc.trim().isEmpty()) {
                 intent.putExtra(ExpressiveGlass.EXTRA_LOCALE, loc.trim());
+            }
+            if (overHome && inst.wallpaperPlayer != null && inst.wallpaperPlayer.isAerialActive()) {
+                if (!inst.wallpaperPlayer.hasHomeUiOverlay()) {
+                    inst.ensureAerialUiOverlayCaptured();
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    int[] sessionOut = new int[1];
+                    SharedMemory shm = inst.wallpaperPlayer.acquireLiveShmForAddon(sessionOut);
+                    if (shm != null && sessionOut[0] > 0) {
+                        intent.putExtra(ExpressiveGlass.EXTRA_LIVE_SHM, shm);
+                        intent.putExtra(ExpressiveGlass.EXTRA_LIVE_SHM_SESSION, sessionOut[0]);
+                    }
+                }
             }
         }
         intent.putExtra(ExpressiveGlass.EXTRA_GLASS_STYLE, ExpressiveGlass.glassStyle());
@@ -2663,17 +2696,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void onGlassStyleChangedLive() {
         cachedBackdropBlur = null;
+        boolean liveAerial = wallpaperPlayer != null && wallpaperPlayer.isAerialVideoRendering()
+                && ExpressiveGlass.hasHomeAerialLiveBackdrop();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && backdropBlurVeilHost != null && backdropBlurVeilHost.getVisibility() == View.VISIBLE
                 && backdropBlurVeil != null && homeBackdropBlurEnabled) {
-            cachedBackdropBlur = ExpressiveGlass.createBackdropBlurEffect(
-                    density, ExpressiveGlass.SHADE_BLUR_RADIUS_DP, true, Shader.TileMode.CLAMP);
-            backdropBlurVeil.setRenderEffect(cachedBackdropBlur);
+            if (liveAerial) {
+                backdropBlurVeil.setRenderEffect(null);
+                backdropBlurVeil.setColorFilter(ExpressiveGlass.isLightGlass() ? 0x38FFFFFF : 0x52000000,
+                        android.graphics.PorterDuff.Mode.SRC_ATOP);
+            } else {
+                cachedBackdropBlur = ExpressiveGlass.createBackdropBlurEffect(
+                        density, ExpressiveGlass.SHADE_BLUR_RADIUS_DP, true, Shader.TileMode.CLAMP);
+                backdropBlurVeil.setRenderEffect(cachedBackdropBlur);
+            }
         }
         if (wallpaperPlayer != null) {
             wallpaperPlayer.refreshSharpnessIfNeeded(ExpressiveGlass.wantsCrispBackdrop());
         }
-        if (backdropBlurred && getWindow() != null) {
+        if (!liveAerial && backdropBlurred && getWindow() != null) {
             ExpressiveGlass.RefractionBackdrop hl = ExpressiveGlass.homeLiveRefraction();
             boolean wantCrispLive = !homeBackdropBlurEnabled;
             boolean isCrispLive = hl != null && hl.sharp.getWidth() >= ExpressiveGlass.HOME_WALLPAPER_SHARP_W;
@@ -2701,12 +2742,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         applyHomeTypography();
         LauncherSettingsActivity.refreshGlassStyleIfOpen();
         refreshLiveLiquidPanels();
-        if (!homeBackdropBlurEnabled && backdropBlurred && root != null) {
-            root.post(() -> {
-                if (!isDestroyed() && backdropBlurred && !homeBackdropBlurEnabled) {
-                    ExpressiveGlass.captureHomeWindowForRefraction(getWindow(), MainActivity::refreshLiveLiquidPanels);
-                }
-            });
+        if (backdropBlurred && root != null) {
+            if (wallpaperPlayer != null && wallpaperPlayer.isAerialActive()) {
+                root.post(this::refreshAerialUiOverlayIfActive);
+            } else if (!homeBackdropBlurEnabled) {
+                root.post(() -> {
+                    if (!isDestroyed() && backdropBlurred && !homeBackdropBlurEnabled) {
+                        ExpressiveGlass.captureHomeWindowForRefraction(getWindow(), MainActivity::refreshLiveLiquidPanels);
+                    }
+                });
+            }
         }
     }
 
@@ -2778,12 +2823,88 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             inst.wallpaperPlayer.reloadFromConfig(nextCfg);
             if (inst.wallpaperPlayer.isAerialActive()) {
                 inst.setBackdropLayerCached(false);
+                if (inst.backdropBlurred) inst.ensureAerialUiOverlayCaptured();
             }
             if (inst.backdropBlurVeil != null && !inst.wallpaperPlayer.isAerialActive()) {
                 inst.backdropBlurVeil.clearColorFilter();
             }
             refreshLiveLiquidPanels();
         });
+    }
+
+    static boolean isHomeAerialActive() {
+        MainActivity inst = currentInstance;
+        return inst != null && !inst.isDestroyed() && inst.wallpaperPlayer != null
+                && inst.wallpaperPlayer.isAerialActive();
+    }
+
+    static void requestImmediateAerialSample() {
+        MainActivity inst = currentInstance;
+        if (inst == null || inst.isDestroyed() || inst.wallpaperPlayer == null) return;
+        inst.runOnUiThread(() -> {
+            if (!inst.isDestroyed() && inst.wallpaperPlayer != null) {
+                inst.wallpaperPlayer.requestImmediateAerialSample();
+            }
+        });
+    }
+
+    private void ensureAerialUiOverlayCaptured() {
+        if (isDestroyed() || root == null || wallpaperPlayer == null || !wallpaperPlayer.isAerialActive()) return;
+        if (root.getWidth() <= 0 || root.getHeight() <= 0) return;
+        wallpaperPlayer.captureHomeUiOverlayNow(this::renderHomeUiOverlayInto);
+    }
+
+    private void refreshAerialUiOverlayIfActive() {
+        if (isDestroyed() || root == null || wallpaperPlayer == null || !wallpaperPlayer.isAerialActive()) return;
+        if (backdropBlurred || wallpaperPlayer.isAddonShmMirrorActive()) {
+            wallpaperPlayer.captureHomeUiOverlayNow(this::renderHomeUiOverlayInto);
+            refreshLiveLiquidPanels();
+        }
+    }
+
+    /**
+     * Renders every visible Home UI element above the Aerial video (readability scrim, ambient glow,
+     * hero title, clock, top pills, dock, app tiles, and focus ring) onto a transparent overlay canvas
+     * without touching the raw TextureView, so live Aerial frames composite with Home icons in ~0.2 ms.
+     */
+    private void renderHomeUiOverlayInto(Canvas canvas) {
+        if (root == null || wallpaperPlayer == null) return;
+        if (homeBackdropLayer != null && homeBackdropLayer.getVisibility() == View.VISIBLE
+                && homeBackdropLayer.getAlpha() > 0.005f) {
+            for (int i = 0, n = homeBackdropLayer.getChildCount(); i < n; i++) {
+                View child = homeBackdropLayer.getChildAt(i);
+                if (wallpaperPlayer.isVideoOrImageView(child)) continue;
+                drawViewIntoOverlay(canvas, child);
+            }
+        }
+        for (int i = 0, n = root.getChildCount(); i < n; i++) {
+            View child = root.getChildAt(i);
+            if (child == homeBackdropLayer) continue;
+            drawViewIntoOverlay(canvas, child);
+        }
+    }
+
+    private static void drawViewIntoOverlay(Canvas canvas, View child) {
+        if (child == null || child.getVisibility() != View.VISIBLE) return;
+        float alpha = child.getAlpha();
+        if (alpha <= 0.005f || child.getWidth() <= 0 || child.getHeight() <= 0) return;
+        int save = canvas.save();
+        try {
+            canvas.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
+            float sx = child.getScaleX();
+            float sy = child.getScaleY();
+            if (Math.abs(sx - 1f) > 0.001f || Math.abs(sy - 1f) > 0.001f) {
+                canvas.scale(sx, sy, child.getPivotX(), child.getPivotY());
+            }
+            if (alpha < 0.995f) {
+                canvas.saveLayerAlpha(0f, 0f, child.getWidth(), child.getHeight(),
+                        Math.max(0, Math.min(255, Math.round(alpha * 255f))));
+            }
+            child.draw(canvas);
+        } catch (RuntimeException ignored) {
+        } finally {
+            canvas.restoreToCount(save);
+        }
     }
 
     static void skipHomeAerial() {
@@ -2839,7 +2960,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                             refreshLiveLiquidPanels();
                         }
                     };
-                    if (ExpressiveGlass.hasFreshHomeLiveBackdrop()) {
+                    if (ExpressiveGlass.hasHomeAerialLiveBackdrop() || ExpressiveGlass.hasFreshHomeLiveBackdrop()) {
                         inst.showBackdropBlurSmooth(false);
                         if (inst.reducedMotion || !inst.animations) finishEnable.run();
                         else inst.handler.postDelayed(finishEnable, 115L);
@@ -2864,8 +2985,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 refreshLiveLiquidPanels();
                 inst.fadeOutBackdropBlurVeil(false, () -> {
                     if (!inst.isDestroyed() && inst.backdropBlurred && !inst.homeBackdropBlurEnabled) {
-                        // Recapture live Home at crisp 960x540 (prefilterSharp=false) so open Settings upgrades immediately.
-                        ExpressiveGlass.captureHomeWindowForRefraction(inst.getWindow(), MainActivity::refreshLiveLiquidPanels);
+                        if (inst.wallpaperPlayer != null && inst.wallpaperPlayer.isAerialActive()) {
+                            inst.refreshAerialUiOverlayIfActive();
+                        } else {
+                            // Recapture live Home at crisp 960x540 (prefilterSharp=false) so open Settings upgrades immediately.
+                            ExpressiveGlass.captureHomeWindowForRefraction(inst.getWindow(), MainActivity::refreshLiveLiquidPanels);
+                        }
                     }
                 });
             }
@@ -2921,12 +3046,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         invalidateDockTintSmooth(true);
         invalidateTopButtons();
-        if (backdropBlurred && !homeBackdropBlurEnabled && root != null) {
-            root.post(() -> {
-                if (!isDestroyed() && backdropBlurred && !homeBackdropBlurEnabled) {
-                    ExpressiveGlass.captureHomeWindowForRefraction(getWindow(), MainActivity::refreshLiveLiquidPanels);
-                }
-            });
+        if (backdropBlurred && root != null) {
+            if (wallpaperPlayer != null && wallpaperPlayer.isAerialActive()) {
+                root.post(this::refreshAerialUiOverlayIfActive);
+            } else if (!homeBackdropBlurEnabled) {
+                root.post(() -> {
+                    if (!isDestroyed() && backdropBlurred && !homeBackdropBlurEnabled) {
+                        ExpressiveGlass.captureHomeWindowForRefraction(getWindow(), MainActivity::refreshLiveLiquidPanels);
+                    }
+                });
+            }
         }
     }
 
@@ -2940,12 +3069,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 inst.dockDecoration.setOpacity(opacity);
                 if (inst.grid != null) inst.grid.invalidate();
             }
-            if (inst.backdropBlurred && !inst.homeBackdropBlurEnabled && inst.root != null) {
-                inst.root.post(() -> {
-                    if (!inst.isDestroyed() && inst.backdropBlurred && !inst.homeBackdropBlurEnabled) {
-                        ExpressiveGlass.captureHomeWindowForRefraction(inst.getWindow(), MainActivity::refreshLiveLiquidPanels);
-                    }
-                });
+            if (inst.backdropBlurred && inst.root != null) {
+                if (inst.wallpaperPlayer != null && inst.wallpaperPlayer.isAerialActive()) {
+                    inst.root.post(inst::refreshAerialUiOverlayIfActive);
+                } else if (!inst.homeBackdropBlurEnabled) {
+                    inst.root.post(() -> {
+                        if (!inst.isDestroyed() && inst.backdropBlurred && !inst.homeBackdropBlurEnabled) {
+                            ExpressiveGlass.captureHomeWindowForRefraction(inst.getWindow(), MainActivity::refreshLiveLiquidPanels);
+                        }
+                    });
+                }
             }
         });
     }
@@ -3296,6 +3429,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (blurred) {
+                if (wallpaperPlayer != null && wallpaperPlayer.isAerialActive() && !wallpaperPlayer.hasHomeUiOverlay()) {
+                    ensureAerialUiOverlayCaptured();
+                }
                 if (homeBackdropBlurEnabled) {
                     if (cachedBackdropBlur == null) {
                         // Android 17 Material 3 Expressive blur (AOSP 34dp * 1/sqrt(3) + AGSL vibrancy, dynamic
@@ -3370,6 +3506,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }
                 if (clearLiveAndResumeVinyl && !backdropBlurred) {
                     ExpressiveGlass.clearHomeLiveBackdrop();
+                    if (wallpaperPlayer != null && !wallpaperPlayer.isAddonShmMirrorActive()) {
+                        wallpaperPlayer.clearHomeUiOverlay();
+                    }
                     if (vinylDisc != null) vinylDisc.setLifecycleActive(resumed);
                 }
                 if (onHidden != null) onHidden.run();
@@ -3387,6 +3526,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         } else {
             if (clearLiveAndResumeVinyl) {
                 ExpressiveGlass.clearHomeLiveBackdrop();
+                if (wallpaperPlayer != null && !wallpaperPlayer.isAddonShmMirrorActive()) {
+                    wallpaperPlayer.clearHomeUiOverlay();
+                }
                 if (vinylDisc != null) vinylDisc.setLifecycleActive(resumed);
             }
             if (onHidden != null) onHidden.run();

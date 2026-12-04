@@ -39,6 +39,8 @@ import android.graphics.drawable.VectorDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SharedMemory;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Display;
 import android.view.Gravity;
@@ -63,6 +65,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -71,6 +75,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
@@ -101,7 +107,26 @@ final class GlassKit {
     static final String EXTRA_GLASS_STYLE = "com.gathin.tvhome.GLASS_STYLE";
     static final String EXTRA_WALLPAPER_SEED = "com.gathin.tvhome.WALLPAPER_SEED";
     static final String EXTRA_INHERIT_BACKDROP = "com.gathin.tvhome.INHERIT_BACKDROP";
+    static final String EXTRA_LIVE_MOTION_REFRACTION = "com.gathin.tvhome.LIVE_MOTION_REFRACTION";
+    static final String EXTRA_LIVE_SHM = "com.gathin.tvhome.LIVE_SHM";
+    static final String EXTRA_LIVE_SHM_SESSION = "com.gathin.tvhome.LIVE_SHM_SESSION";
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
+
+    /** Cross-process SharedMemory header layout matching Launcher's ExpressiveGlass/WallpaperPlayer verbatim. */
+    private static final int SHM_MAGIC = 0x4D544C47; // "MTLG"
+    private static final int SHM_VERSION = 1;
+    private static final int SHM_HEADER_BYTES = 64;
+    private static final int SHM_OFF_MAGIC = 0;
+    private static final int SHM_OFF_VERSION = 4;
+    private static final int SHM_OFF_WIDTH = 8;
+    private static final int SHM_OFF_HEIGHT = 12;
+    private static final int SHM_OFF_SLOT = 16;
+    private static final int SHM_OFF_SEQ = 20;
+    private static final int SHM_OFF_SESSION = 24;
+    private static final int SHM_OFF_SEED = 28;
+    private static final int SHM_OFF_SCREEN_W = 32;
+    private static final int SHM_OFF_SCREEN_H = 36;
+    private static final long SHM_POLL_MS = 68L;
 
     static final int STYLE_TONAL = 0;
     static final int STYLE_OBSIDIAN = 1;
@@ -359,8 +384,13 @@ final class GlassKit {
     private static volatile int activeGlassStyle = STYLE_TONAL;
     private static volatile boolean nestedMenuBlurEnabled = true;
     private static volatile boolean liquidOpticsEnabled = true;
+    private static volatile boolean liveMotionRefractionEnabled = true;
     private static volatile String activeLocaleTag = "";
     private static volatile int activeWallpaperSeed;
+    private static final AtomicInteger SHM_FENCE = new AtomicInteger();
+    private static volatile LiveShmReader activeLiveShm;
+    private static int addonMotionDepth;
+    private static long addonMotionDeadlineMs;
     private static int backdropEffectCacheStyle = -1;
     private static volatile ExecutorService backdropExec;
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
@@ -477,6 +507,9 @@ final class GlassKit {
         if (intent.hasExtra(EXTRA_LIQUID_OPTICS)) {
             liquidOpticsEnabled = intent.getBooleanExtra(EXTRA_LIQUID_OPTICS, true);
         }
+        if (intent.hasExtra(EXTRA_LIVE_MOTION_REFRACTION)) {
+            liveMotionRefractionEnabled = intent.getBooleanExtra(EXTRA_LIVE_MOTION_REFRACTION, true);
+        }
         if (intent.hasExtra(EXTRA_LOCALE)) {
             String tag = intent.getStringExtra(EXTRA_LOCALE);
             activeLocaleTag = tag == null ? "" : tag.trim();
@@ -592,15 +625,365 @@ final class GlassKit {
             if (jpeg != null && jpeg.length > 0) {
                 to.putExtra(EXTRA_BACKDROP_JPEG, jpeg);
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 && src.hasExtra(EXTRA_LIVE_SHM)) {
+                SharedMemory shm = readSharedMemoryExtra(src);
+                int sid = src.getIntExtra(EXTRA_LIVE_SHM_SESSION, 0);
+                if (shm != null && sid > 0) {
+                    to.putExtra(EXTRA_LIVE_SHM, shm);
+                    to.putExtra(EXTRA_LIVE_SHM_SESSION, sid);
+                }
+            }
         }
         to.putExtra(EXTRA_GLASS_STYLE, activeGlassStyle);
         to.putExtra(EXTRA_NESTED_MENU_BLUR, nestedMenuBlurEnabled);
         to.putExtra(EXTRA_LIQUID_OPTICS, liquidOpticsEnabled);
+        to.putExtra(EXTRA_LIVE_MOTION_REFRACTION, liveMotionRefractionEnabled);
         if (activeLocaleTag != null && !activeLocaleTag.isEmpty()) {
             to.putExtra(EXTRA_LOCALE, activeLocaleTag);
         }
         if (activeWallpaperSeed != 0) {
             to.putExtra(EXTRA_WALLPAPER_SEED, activeWallpaperSeed);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static SharedMemory readSharedMemoryExtra(Intent intent) {
+        if (intent == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                return intent.getParcelableExtra(EXTRA_LIVE_SHM, SharedMemory.class);
+            }
+            return intent.getParcelableExtra(EXTRA_LIVE_SHM);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static boolean hasActiveLiveShm() {
+        LiveShmReader r = activeLiveShm;
+        return r != null && !r.closed;
+    }
+
+    private static boolean shouldUseLiveMotionRefraction(boolean isCompactPanel, boolean overSharpHome) {
+        if (!liveMotionRefractionEnabled || !liquidOpticsEnabled) return false;
+        return isCompactPanel || overSharpHome || hasActiveLiveShm();
+    }
+
+    private static void beginAddonMotion(long durationMs) {
+        addonMotionDepth++;
+        long cap = SystemClock.uptimeMillis() + Math.min(600L, Math.max(120L, durationMs + 80L));
+        if (cap > addonMotionDeadlineMs) addonMotionDeadlineMs = cap;
+    }
+
+    private static void endAddonMotion() {
+        if (addonMotionDepth > 0) addonMotionDepth--;
+        if (addonMotionDepth == 0) {
+            addonMotionDeadlineMs = 0L;
+            LiveShmReader r = activeLiveShm;
+            if (r != null && !r.closed) r.requestImmediatePoll();
+        }
+    }
+
+    private static boolean isAddonMotionActive() {
+        if (addonMotionDepth <= 0) return false;
+        if (SystemClock.uptimeMillis() > addonMotionDeadlineMs) {
+            addonMotionDepth = 0;
+            addonMotionDeadlineMs = 0L;
+            return false;
+        }
+        return true;
+    }
+
+    private static void closeLiveShmIfActive(LiveShmReader target) {
+        if (target == null) return;
+        if (activeLiveShm == target) {
+            activeLiveShm = null;
+        }
+        target.close();
+    }
+
+    private static void closeLiveShmForActivity(Activity activity) {
+        LiveShmReader cur = activeLiveShm;
+        if (cur != null && (activity == null || cur.activityRef.get() == activity)) {
+            closeLiveShmIfActive(cur);
+        }
+    }
+
+    private static void closeAnyLiveShm() {
+        LiveShmReader prev = activeLiveShm;
+        activeLiveShm = null;
+        if (prev != null) prev.close();
+    }
+
+    /**
+     * Zero-allocation cross-process SharedMemory reader streaming live ~15 Hz double-buffered
+     * 360x202 composite (Aerial video + Home icons/dock) sharp & blur planes from Matcher Launcher.
+     */
+    private static final class LiveShmReader {
+        final WeakReference<Activity> activityRef;
+        final boolean overHome;
+        final int expectedSessionId;
+        final int frameW;
+        final int frameH;
+        final Bitmap[] sharpBufs;
+        final Bitmap[] blurBufs;
+        final AtomicBoolean copyBusy = new AtomicBoolean(false);
+        SharedMemory shm;
+        ByteBuffer roBuf;
+        ByteBuffer[] planes;
+        int localSlot;
+        volatile int lastSeq;
+        volatile boolean closed;
+
+        private final Runnable pollTick = this::onPollTick;
+
+        LiveShmReader(Activity activity, boolean overHome, int expectedSessionId,
+                      SharedMemory shm, ByteBuffer roBuf, ByteBuffer[] planes, int w, int h) {
+            this.activityRef = new WeakReference<>(activity);
+            this.overHome = overHome;
+            this.expectedSessionId = expectedSessionId;
+            this.shm = shm;
+            this.roBuf = roBuf;
+            this.planes = planes;
+            this.frameW = w;
+            this.frameH = h;
+            this.sharpBufs = new Bitmap[]{
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888),
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            };
+            this.blurBufs = new Bitmap[]{
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888),
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            };
+        }
+
+        synchronized boolean pullFrameSync(int fallbackSw, int fallbackSh) {
+            if (closed || roBuf == null || planes == null) return false;
+            try {
+                SHM_FENCE.get();
+                int sid = roBuf.getInt(SHM_OFF_SESSION);
+                int seq = roBuf.getInt(SHM_OFF_SEQ);
+                if (sid <= 0 || sid != expectedSessionId || seq <= 0) return false;
+                int slot = roBuf.getInt(SHM_OFF_SLOT);
+                if (slot != 0 && slot != 1) return false;
+                int seed = roBuf.getInt(SHM_OFF_SEED) & 0x00FFFFFF;
+                int sw = roBuf.getInt(SHM_OFF_SCREEN_W);
+                int sh = roBuf.getInt(SHM_OFF_SCREEN_H);
+                if (sw <= 0 || sh <= 0) {
+                    sw = fallbackSw;
+                    sh = fallbackSh;
+                }
+                int dstIdx = localSlot;
+                localSlot ^= 1;
+                ByteBuffer ps = planes[slot * 2];
+                ByteBuffer pb = planes[slot * 2 + 1];
+                ps.clear();
+                sharpBufs[dstIdx].copyPixelsFromBuffer(ps);
+                pb.clear();
+                blurBufs[dstIdx].copyPixelsFromBuffer(pb);
+                SHM_FENCE.get();
+                int seqAfter = roBuf.getInt(SHM_OFF_SEQ);
+                if (seqAfter - seq >= 2) return false;
+                lastSeq = seq;
+                if (seed != 0) activeWallpaperSeed = seed;
+                activeSharpOnly = sharpBufs[dstIdx];
+                activeBackdrop = new RefractionBackdrop(
+                        sharpBufs[dstIdx], blurBufs[dstIdx], sw, sh, ++backdropVersionCounter, overHome);
+                return true;
+            } catch (RuntimeException ignored) {
+                return false;
+            }
+        }
+
+        void start() {
+            if (closed) return;
+            MAIN_HANDLER.removeCallbacks(pollTick);
+            MAIN_HANDLER.postDelayed(pollTick, SHM_POLL_MS);
+        }
+
+        void requestImmediatePoll() {
+            if (closed) return;
+            MAIN_HANDLER.removeCallbacks(pollTick);
+            MAIN_HANDLER.post(pollTick);
+        }
+
+        private void onPollTick() {
+            if (closed || activeLiveShm != this) return;
+            Activity a = activityRef.get();
+            if (a == null || a.isFinishing() || a.isDestroyed()) {
+                closeLiveShmIfActive(this);
+                return;
+            }
+            if (isAddonMotionActive()) {
+                MAIN_HANDLER.postDelayed(pollTick, SHM_POLL_MS);
+                return;
+            }
+            ByteBuffer buf = roBuf;
+            if (buf == null) {
+                closeLiveShmIfActive(this);
+                return;
+            }
+            int sid;
+            int seq;
+            try {
+                SHM_FENCE.get();
+                sid = buf.getInt(SHM_OFF_SESSION);
+                seq = buf.getInt(SHM_OFF_SEQ);
+            } catch (RuntimeException ignored) {
+                closeLiveShmIfActive(this);
+                return;
+            }
+            if (sid == 0 || sid != expectedSessionId) {
+                closeLiveShmIfActive(this);
+                return;
+            }
+            if (seq > 0 && seq != lastSeq && copyBusy.compareAndSet(false, true)) {
+                backdropExec().execute(() -> {
+                    boolean updated = false;
+                    try {
+                        synchronized (LiveShmReader.this) {
+                            if (closed || roBuf == null || planes == null) return;
+                            SHM_FENCE.get();
+                            int curSid = roBuf.getInt(SHM_OFF_SESSION);
+                            int curSeq = roBuf.getInt(SHM_OFF_SEQ);
+                            if (curSid == 0 || curSid != expectedSessionId || curSeq <= 0 || curSeq == lastSeq) return;
+                            int slot = roBuf.getInt(SHM_OFF_SLOT);
+                            if (slot != 0 && slot != 1) return;
+                            int seed = roBuf.getInt(SHM_OFF_SEED) & 0x00FFFFFF;
+                            int sw = roBuf.getInt(SHM_OFF_SCREEN_W);
+                            int sh = roBuf.getInt(SHM_OFF_SCREEN_H);
+                            if (sw <= 0 || sh <= 0) {
+                                android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+                                sw = dm.widthPixels;
+                                sh = dm.heightPixels;
+                            }
+                            int dstIdx = localSlot;
+                            localSlot ^= 1;
+                            ByteBuffer ps = planes[slot * 2];
+                            ByteBuffer pb = planes[slot * 2 + 1];
+                            ps.clear();
+                            sharpBufs[dstIdx].copyPixelsFromBuffer(ps);
+                            pb.clear();
+                            blurBufs[dstIdx].copyPixelsFromBuffer(pb);
+                            SHM_FENCE.get();
+                            int seqAfter = roBuf.getInt(SHM_OFF_SEQ);
+                            if (seqAfter - curSeq >= 2) return;
+                            lastSeq = curSeq;
+                            if (seed != 0) activeWallpaperSeed = seed;
+                            activeSharpOnly = sharpBufs[dstIdx];
+                            activeBackdrop = new RefractionBackdrop(
+                                    sharpBufs[dstIdx], blurBufs[dstIdx], sw, sh, ++backdropVersionCounter, overHome);
+                            updated = true;
+                        }
+                    } catch (RuntimeException ignored) {
+                    } finally {
+                        copyBusy.set(false);
+                    }
+                    if (updated) {
+                        MAIN_HANDLER.post(() -> {
+                            if (closed || activeLiveShm != LiveShmReader.this) return;
+                            Activity act = activityRef.get();
+                            if (act != null && !act.isFinishing() && !act.isDestroyed() && act.getWindow() != null) {
+                                invalidateLiquidPanels(act.getWindow().peekDecorView());
+                            }
+                        });
+                    }
+                });
+            }
+            if (!closed && activeLiveShm == this) {
+                MAIN_HANDLER.postDelayed(pollTick, SHM_POLL_MS);
+            }
+        }
+
+        synchronized void close() {
+            if (closed) return;
+            closed = true;
+            MAIN_HANDLER.removeCallbacks(pollTick);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                if (roBuf != null) {
+                    try { SharedMemory.unmap(roBuf); } catch (RuntimeException ignored) { }
+                    roBuf = null;
+                }
+                planes = null;
+                if (shm != null) {
+                    try { shm.close(); } catch (RuntimeException ignored) { }
+                    shm = null;
+                }
+            }
+        }
+    }
+
+    private static boolean attachLiveShmFromIntent(Activity activity, Intent intent, boolean overHome) {
+        closeAnyLiveShm();
+        if (activity == null || intent == null || !overHome || Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+            return false;
+        }
+        SharedMemory shm = readSharedMemoryExtra(intent);
+        int sessionId = intent.getIntExtra(EXTRA_LIVE_SHM_SESSION, 0);
+        if (shm == null || sessionId <= 0) {
+            if (shm != null) {
+                try { shm.close(); } catch (RuntimeException ignored) { }
+            }
+            return false;
+        }
+        ByteBuffer ro = null;
+        try {
+            ro = shm.mapReadOnly();
+            ro.order(ByteOrder.LITTLE_ENDIAN);
+            int size = shm.getSize();
+            if (size < SHM_HEADER_BYTES) {
+                SharedMemory.unmap(ro);
+                shm.close();
+                return false;
+            }
+            int magic = ro.getInt(SHM_OFF_MAGIC);
+            int ver = ro.getInt(SHM_OFF_VERSION);
+            int w = ro.getInt(SHM_OFF_WIDTH);
+            int h = ro.getInt(SHM_OFF_HEIGHT);
+            int planeBytes = (w > 0 && h > 0) ? (w * h * 4) : 0;
+            if (magic != SHM_MAGIC || ver != SHM_VERSION || w < 64 || h < 36 || w > 960 || h > 540
+                    || size < SHM_HEADER_BYTES + planeBytes * 4) {
+                SharedMemory.unmap(ro);
+                shm.close();
+                return false;
+            }
+            ByteBuffer[] planes = new ByteBuffer[4];
+            for (int s = 0; s < 2; s++) {
+                int offS = SHM_HEADER_BYTES + s * (planeBytes * 2);
+                ByteBuffer ps = ro.duplicate();
+                ps.position(offS);
+                ps.limit(offS + planeBytes);
+                planes[s * 2] = ps.slice();
+
+                int offB = offS + planeBytes;
+                ByteBuffer pb = ro.duplicate();
+                pb.position(offB);
+                pb.limit(offB + planeBytes);
+                planes[s * 2 + 1] = pb.slice();
+            }
+            LiveShmReader reader = new LiveShmReader(activity, overHome, sessionId, shm, ro, planes, w, h);
+            android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+            boolean gotFrame0 = reader.pullFrameSync(dm.widthPixels, dm.heightPixels);
+            activeLiveShm = reader;
+            Window win = activity.getWindow();
+            View decor = win != null ? win.getDecorView() : null;
+            if (decor != null) {
+                decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    @Override public void onViewAttachedToWindow(View v) { }
+                    @Override public void onViewDetachedFromWindow(View v) {
+                        v.removeOnAttachStateChangeListener(this);
+                        closeLiveShmIfActive(reader);
+                    }
+                });
+            }
+            reader.start();
+            return gotFrame0;
+        } catch (Exception | OutOfMemoryError ignored) {
+            if (ro != null) {
+                try { SharedMemory.unmap(ro); } catch (RuntimeException ignored2) { }
+            }
+            try { shm.close(); } catch (RuntimeException ignored2) { }
+            return false;
         }
     }
 
@@ -615,6 +998,9 @@ final class GlassKit {
         applyLocaleOverride(activity, intent);
         final boolean overHome = intent != null && intent.getBooleanExtra(EXTRA_OVER_HOME, false);
         final boolean overSharp = overHome && intent != null && intent.getBooleanExtra(EXTRA_OVER_SHARP_BACKDROP, false);
+        if (attachLiveShmFromIntent(activity, intent, overHome)) {
+            return overHome;
+        }
         byte[] jpeg = intent != null ? intent.getByteArrayExtra(EXTRA_BACKDROP_JPEG) : null;
         if (jpeg != null && jpeg.length > 0) {
             try {
@@ -665,6 +1051,9 @@ final class GlassKit {
         readGlassStyleFromIntent(intent);
         applyLocaleOverride(activity, intent);
         final boolean overHome = intent != null && intent.getBooleanExtra(EXTRA_OVER_HOME, false);
+        if (attachLiveShmFromIntent(activity, intent, overHome)) {
+            return overHome;
+        }
         byte[] jpeg = intent != null ? intent.getByteArrayExtra(EXTRA_BACKDROP_JPEG) : null;
         if (jpeg != null && jpeg.length > 0) {
             try {
@@ -1505,12 +1894,17 @@ final class GlassKit {
                                    boolean entering,
                                    long durationMs,
                                    Interpolator curve,
-                                   Runnable onEnd) {
+                                   Runnable onEnd,
+                                   boolean allowHwLayer) {
         cancelPanelAnim(view);
         final List<View> liquidTargets = new ArrayList<>(2);
         collectLiquidPanels(view, liquidTargets);
         final int prevLayer = view.getLayerType();
-        final boolean useHwLayer = view.getWidth() <= 4096 && view.getHeight() <= 4096;
+        final boolean useHwLayer = allowHwLayer && view.getWidth() <= 4096 && view.getHeight() <= 4096;
+        final boolean pausedLiveShm = hasActiveLiveShm();
+        if (pausedLiveShm) {
+            beginAddonMotion(durationMs);
+        }
         if (useHwLayer) {
             if (entering && !liquidTargets.isEmpty()) {
                 setLiquidRestingCoords(liquidTargets, true);
@@ -1518,6 +1912,8 @@ final class GlassKit {
             if (prevLayer != View.LAYER_TYPE_HARDWARE) {
                 view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             }
+        } else if (!liquidTargets.isEmpty()) {
+            setLiquidRestingCoords(liquidTargets, false);
         }
         view.setTranslationY(fromTy);
         view.setScaleX(fromScale);
@@ -1538,7 +1934,8 @@ final class GlassKit {
             view.setScaleX(s);
             view.setScaleY(s);
             if (entering) {
-                float ak = Math.min(1f, raw / 0.42f);
+                float ramp = useHwLayer ? 0.42f : 0.30f;
+                float ak = Math.min(1f, raw / ramp);
                 view.setAlpha(ak * (2f - ak));
             } else {
                 float ft = Math.max(0f, (raw - 0.35f) / 0.65f);
@@ -1555,6 +1952,9 @@ final class GlassKit {
             private void restoreLayer() {
                 if (restored) return;
                 restored = true;
+                if (pausedLiveShm) {
+                    endAddonMotion();
+                }
                 if (useHwLayer) {
                     if (entering && !liquidTargets.isEmpty()) {
                         setLiquidRestingCoords(liquidTargets, false);
@@ -1594,6 +1994,11 @@ final class GlassKit {
     }
 
     static void revealModal(View view, float density, Runnable shouldRun) {
+        revealModalInternal(view, density, shouldRun, true, false);
+    }
+
+    private static void revealModalInternal(View view, float density, Runnable shouldRun,
+                                            boolean isCompactPanel, boolean overSharpHome) {
         cancelPanelAnim(view);
         setClosing(view, false);
         view.setAlpha(0f);
@@ -1606,16 +2011,23 @@ final class GlassKit {
             if (isClosing(view)) return;
             view.setPivotX(view.getWidth() / 2f);
             view.setPivotY(view.getHeight() / 2f);
-            glidePanel(view, 84f * density, 0f, 0.94f, 1f, true, 330L, EASE_OUT_EXPO, null);
+            glidePanel(view, 84f * density, 0f, 0.94f, 1f, true, 330L, EASE_OUT_EXPO, null,
+                    !shouldUseLiveMotionRefraction(isCompactPanel, overSharpHome));
         }));
     }
 
     static void dismissModal(View view, float density, Runnable onEnd) {
+        dismissModalInternal(view, density, onEnd, true, false);
+    }
+
+    private static void dismissModalInternal(View view, float density, Runnable onEnd,
+                                             boolean isCompactPanel, boolean overSharpHome) {
         cancelPanelAnim(view);
         setClosing(view, true);
         view.setPivotX(view.getWidth() / 2f);
         view.setPivotY(view.getHeight() / 2f);
-        glidePanel(view, view.getTranslationY(), 72f * density, view.getScaleX(), 0.94f, false, 220L, EASE_IN_EXIT, onEnd);
+        glidePanel(view, view.getTranslationY(), 72f * density, view.getScaleX(), 0.94f, false, 220L, EASE_IN_EXIT, onEnd,
+                !shouldUseLiveMotionRefraction(isCompactPanel, overSharpHome));
     }
 
     static void revealBottomBar(View view, float density) {
@@ -1629,14 +2041,16 @@ final class GlassKit {
             if (!view.isAttachedToWindow() || isClosing(view)) return;
             view.setPivotX(view.getWidth() / 2f);
             view.setPivotY(view.getHeight());
-            glidePanel(view, 76f * density, 0f, 0.95f, 1f, true, 300L, EASE_OUT_EXPO, null);
+            glidePanel(view, 76f * density, 0f, 0.95f, 1f, true, 300L, EASE_OUT_EXPO, null,
+                    !shouldUseLiveMotionRefraction(true, true));
         }));
     }
 
     static void dismissBottomBar(View view, float density, Runnable onEnd) {
         cancelPanelAnim(view);
         setClosing(view, true);
-        glidePanel(view, view.getTranslationY(), 64f * density, view.getScaleX(), 0.95f, false, 210L, EASE_IN_EXIT, onEnd);
+        glidePanel(view, view.getTranslationY(), 64f * density, view.getScaleX(), 0.95f, false, 210L, EASE_IN_EXIT, onEnd,
+                !shouldUseLiveMotionRefraction(true, true));
     }
 
     static View makeDivider(Context ctx, int topMarginDp, int bottomMarginDp) {
@@ -2395,13 +2809,13 @@ final class GlassKit {
                 backdropView.animate().cancel();
                 backdropView.setAlpha(0.002f);
             }
-            revealModal(panelStage, density, () -> {
+            revealModalInternal(panelStage, density, () -> {
                 initialRevealDone = true;
                 if (!closing && backdropView != null) {
                     backdropView.animate().cancel();
                     backdropView.animate().alpha(1f).setDuration(195L).setInterpolator(EASE_OUT_EXPO).start();
                 }
-            });
+            }, false, overSharpHome);
         }
 
         void onResume() {
@@ -2419,6 +2833,8 @@ final class GlassKit {
                 panelStage.setScaleY(1f);
                 panelStage.setTranslationY(0f);
             }
+            LiveShmReader r = activeLiveShm;
+            if (r != null && !r.closed) r.requestImmediatePoll();
             invalidateLiquidPanels(panelStage);
         }
 
@@ -2426,6 +2842,7 @@ final class GlassKit {
         void onPause() {
             if (closing) {
                 cancelPanelAnim(panelStage);
+                closeLiveShmForActivity(activity);
                 if (!activity.isFinishing()) {
                     activity.finish();
                     activity.overridePendingTransition(0, 0);
@@ -2448,11 +2865,12 @@ final class GlassKit {
                 backdropView.animate().cancel();
                 backdropView.animate().alpha(0f).setDuration(140L).setInterpolator(EASE_IN_EXIT).start();
             }
-            dismissModal(panelStage, density, () -> {
+            dismissModalInternal(panelStage, density, () -> {
                 if (!closing) return;
+                closeLiveShmForActivity(activity);
                 activity.finish();
                 activity.overridePendingTransition(0, 0);
-            });
+            }, false, overSharpHome);
         }
 
         void pushBlur() {

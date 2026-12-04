@@ -350,4 +350,52 @@ public class ExpressiveGlassTest {
         // Large modals over static blurred Home -> keep fast hardware layer cache
         assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, true, false, false));
     }
+
+    @Test
+    public void compositeUiOverVideoBlendsTransparentOpaqueAndSemiTransparentPixels() {
+        int[] video = {0xFF204060, 0xFF102030, 0xFF000000, 0xFF646464};
+        int[] ui = {0x00FF0000, 0xFFFF8800, 0x80FFFFFF, 0x40FF0000};
+        int[] dst = new int[4];
+
+        ExpressiveGlass.compositeUiOverVideo(video, ui, dst, 4);
+
+        // Transparent sky pixel passes live video untouched with opaque alpha
+        assertEquals(0xFF204060, dst[0]);
+        // Fully opaque icon pixel replaces video cleanly
+        assertEquals(0xFFFF8800, dst[1]);
+        // 50% white over black produces ~128 gray with opaque alpha
+        int r2 = (dst[2] >> 16) & 0xFF;
+        assertEquals(0xFF, (dst[2] >>> 24) & 0xFF);
+        assertTrue("50% white over black near 128, got " + r2, r2 >= 126 && r2 <= 130);
+        // 25% red over gray(100) lifts red channel while slightly dimming green/blue
+        int r3 = (dst[3] >> 16) & 0xFF;
+        int g3 = (dst[3] >> 8) & 0xFF;
+        assertTrue("25% red overlay raises red above green: r=" + r3 + " g=" + g3, r3 > 130 && g3 < 80);
+    }
+
+    @Test
+    public void modalMotionGateAndSharedMemoryLayoutAreExactAndNonOverlapping() {
+        // Motion pause active only when depth > 0 and before safety deadline
+        assertTrue(!ExpressiveGlass.isModalMotionActiveAt(0, 1000L, 1400L));
+        assertTrue(ExpressiveGlass.isModalMotionActiveAt(1, 1000L, 1400L));
+        assertTrue(ExpressiveGlass.isModalMotionActiveAt(2, 1400L, 1400L));
+        assertTrue(!ExpressiveGlass.isModalMotionActiveAt(1, 1401L, 1400L));
+
+        // SharedMemory double-buffered sharp+blur layout for 360x202
+        int w = 360, h = 202;
+        int plane = w * h * 4;
+        int total = ExpressiveGlass.shmTotalBytes(w, h);
+        assertEquals(ExpressiveGlass.SHM_HEADER_BYTES + 4 * plane, total);
+        assertEquals(0, ExpressiveGlass.shmTotalBytes(0, h));
+
+        int s0Sharp = ExpressiveGlass.shmPlaneOffset(w, h, 0, false);
+        int s0Blur = ExpressiveGlass.shmPlaneOffset(w, h, 0, true);
+        int s1Sharp = ExpressiveGlass.shmPlaneOffset(w, h, 1, false);
+        int s1Blur = ExpressiveGlass.shmPlaneOffset(w, h, 1, true);
+        assertEquals(ExpressiveGlass.SHM_HEADER_BYTES, s0Sharp);
+        assertEquals(s0Sharp + plane, s0Blur);
+        assertEquals(s0Blur + plane, s1Sharp);
+        assertEquals(s1Sharp + plane, s1Blur);
+        assertEquals(total, s1Blur + plane);
+    }
 }

@@ -46,8 +46,8 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.IBinder;
 import android.os.Looper;
-import android.os.SharedMemory;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputFilter;
@@ -2654,9 +2654,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                     int[] sessionOut = new int[1];
-                    SharedMemory shm = inst.wallpaperPlayer.acquireLiveShmForAddon(sessionOut);
-                    if (shm != null && sessionOut[0] > 0) {
-                        intent.putExtra(ExpressiveGlass.EXTRA_LIVE_SHM, shm);
+                    IBinder shmBinder = inst.wallpaperPlayer.acquireLiveShmBinderForAddon(sessionOut);
+                    if (shmBinder != null && sessionOut[0] > 0) {
+                        Bundle shmBundle = new Bundle(1);
+                        shmBundle.putBinder(ExpressiveGlass.EXTRA_LIVE_SHM_BINDER, shmBinder);
+                        intent.putExtra(ExpressiveGlass.EXTRA_LIVE_SHM_BUNDLE, shmBundle);
                         intent.putExtra(ExpressiveGlass.EXTRA_LIVE_SHM_SESSION, sessionOut[0]);
                     }
                 }

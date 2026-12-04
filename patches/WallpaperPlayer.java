@@ -14,9 +14,14 @@ import android.graphics.Shader;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
+import android.os.Binder;
 import android.os.Build;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
+import android.os.Parcel;
+import android.os.Process;
+import android.os.RemoteException;
 import android.os.SharedMemory;
 import android.os.SystemClock;
 import android.system.OsConstants;
@@ -146,6 +151,39 @@ final class WallpaperPlayer {
     private int liveShmSessionId;
     private int liveShmSeq;
     private int liveShmSlot;
+    private final Binder liveShmBinder = new Binder() {
+        @Override
+        protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+            if (code == ExpressiveGlass.SHM_TX_GET_HANDLE) {
+                data.enforceInterface(ExpressiveGlass.SHM_INTERFACE_TOKEN);
+                int requestedSession = data.readInt();
+                if (!isAllowedShmCaller(Binder.getCallingUid())) {
+                    reply.writeNoException();
+                    reply.writeInt(0);
+                    return true;
+                }
+                SharedMemory shmToSend = null;
+                int activeSession = 0;
+                synchronized (liveShmLock) {
+                    if (!closed && liveShm != null && liveShmSessionId > 0
+                            && (requestedSession <= 0 || requestedSession == liveShmSessionId)) {
+                        shmToSend = liveShm;
+                        activeSession = liveShmSessionId;
+                    }
+                }
+                reply.writeNoException();
+                if (shmToSend != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    reply.writeInt(1);
+                    reply.writeInt(activeSession);
+                    shmToSend.writeToParcel(reply, 0);
+                } else {
+                    reply.writeInt(0);
+                }
+                return true;
+            }
+            return super.onTransact(code, data, reply, flags);
+        }
+    };
     private String displayed = "";
     /** wallpaper_captions: the shown picture's name from wallpapers/captions.txt; null when off or there are none. */
     private TextView caption;
@@ -678,11 +716,25 @@ final class WallpaperPlayer {
         }
     }
 
+    private boolean isAllowedShmCaller(int callingUid) {
+        if (callingUid == Process.myUid()) return true;
+        try {
+            String[] pkgs = appContext.getPackageManager().getPackagesForUid(callingUid);
+            if (pkgs == null) return false;
+            for (String pkg : pkgs) {
+                if (MainActivity.isGlassAddon(pkg)) return true;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return false;
+    }
+
     /**
-     * Returns a read-only-protected cross-process {@link SharedMemory} handle streaming live ~15 Hz
-     * double-buffered 360x202 composite (Aerial video + Home UI) sharp & blur planes into open add-ons.
+     * Prepares the read-only-protected cross-process {@link SharedMemory} ring buffer streaming live
+     * ~15 Hz 360x202 composite (Aerial video + Home UI) sharp & blur planes and returns an {@link IBinder}
+     * provider (safe for {@code startActivity(Intent)}, which forbids raw file descriptors on Android 14).
      */
-    SharedMemory acquireLiveShmForAddon(int[] outSessionId) {
+    IBinder acquireLiveShmBinderForAddon(int[] outSessionId) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1
                 || closed || !aerialWallpaper || !wallpaperEnabled || homeStopped || aerialSuspended) {
             return null;
@@ -735,7 +787,7 @@ final class WallpaperPlayer {
                 if (outSessionId != null && outSessionId.length > 0) {
                     outSessionId[0] = liveShmSessionId;
                 }
-                return liveShm;
+                return liveShmBinder;
             } catch (Exception | OutOfMemoryError e) {
                 Log.w("TvHome.Wallpaper", "Live SharedMemory init skipped: " + e.getMessage());
                 releaseLiveShmLocked();

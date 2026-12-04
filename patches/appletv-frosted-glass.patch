@@ -14623,7 +14623,7 @@ index f2bdc2e..6913bc7 100644
      }
  
 diff --git a/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java b/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
-index 4ecee61..7016e9e 100644
+index 4ecee61..2b56661 100644
 --- a/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
 +++ b/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
 @@ -24,6 +24,8 @@ import android.graphics.LinearGradient;
@@ -14635,11 +14635,12 @@ index 4ecee61..7016e9e 100644
  import android.graphics.Shader;
  import android.graphics.drawable.BitmapDrawable;
  import android.graphics.drawable.ColorDrawable;
-@@ -45,8 +47,10 @@ import android.os.Environment;
+@@ -44,9 +46,11 @@ import android.os.Bundle;
+ import android.os.Environment;
  import android.os.Handler;
  import android.os.HandlerThread;
++import android.os.IBinder;
  import android.os.Looper;
-+import android.os.SharedMemory;
  import android.os.SystemClock;
  import android.provider.Settings;
 +import android.text.InputFilter;
@@ -16061,7 +16062,7 @@ index 4ecee61..7016e9e 100644
          btnReorder.setActivated(false);
          List<String> keys = adapter.movableKeys();
          List<String> before = orderAtStart;
-@@ -1803,101 +2506,1240 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1803,101 +2506,1242 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      @SuppressWarnings("deprecation")
      public void onBackPressed() {
          // Home screen: Back goes nowhere, unless back_opens_clock is on.
@@ -16291,9 +16292,11 @@ index 4ecee61..7016e9e 100644
 +                }
 +                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
 +                    int[] sessionOut = new int[1];
-+                    SharedMemory shm = inst.wallpaperPlayer.acquireLiveShmForAddon(sessionOut);
-+                    if (shm != null && sessionOut[0] > 0) {
-+                        intent.putExtra(ExpressiveGlass.EXTRA_LIVE_SHM, shm);
++                    IBinder shmBinder = inst.wallpaperPlayer.acquireLiveShmBinderForAddon(sessionOut);
++                    if (shmBinder != null && sessionOut[0] > 0) {
++                        Bundle shmBundle = new Bundle(1);
++                        shmBundle.putBinder(ExpressiveGlass.EXTRA_LIVE_SHM_BINDER, shmBinder);
++                        intent.putExtra(ExpressiveGlass.EXTRA_LIVE_SHM_BUNDLE, shmBundle);
 +                        intent.putExtra(ExpressiveGlass.EXTRA_LIVE_SHM_SESSION, sessionOut[0]);
 +                    }
 +                }
@@ -17380,7 +17383,7 @@ index 4ecee61..7016e9e 100644
              springX.animateToFinalPosition(x - glassScrollShiftX);
              springY.animateToFinalPosition(y - glassScrollShift);
          }
-@@ -1912,7 +3754,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1912,7 +3756,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              boolean scroll = !singleRow && Math.abs(dy) > (int) (8 * density);
              if (scroll) {
                  if (!animations || reducedMotion) grid.scrollBy(0, dy);
@@ -17389,7 +17392,7 @@ index 4ecee61..7016e9e 100644
              }
              showHero(position, scroll ? r.top - dy : r.top);
          } else {
-@@ -1920,7 +3762,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1920,7 +3764,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              // fade out left the grid on plain black.
              showGlowOnly(position);
              // Scroll just enough so the whole glass (not only the tile) is visible.
@@ -17399,7 +17402,7 @@ index 4ecee61..7016e9e 100644
              grid.requestChildRectangleOnScreen(item, revealRect, reducedMotion);
          }
      }
-@@ -1932,10 +3775,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1932,10 +3777,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
          View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
          if (card == null || card.getWidth() <= 0 || !card.isFocused()) return;
@@ -17413,7 +17416,7 @@ index 4ecee61..7016e9e 100644
          // The tile's rect, not only its width: the grid's top padding lands after the tile has its width, so a
          // cold start can leave the glass at the right size and the wrong place. Comparing the rect catches that.
          Rect r = tileRect;
-@@ -1949,17 +3792,67 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1949,17 +3794,67 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
      // ---- top shelf -------------------------------------------------------------------------------
  
@@ -17484,7 +17487,7 @@ index 4ecee61..7016e9e 100644
              ambient.animate().cancel();
              fillHero(position, label);
              hero.setY(y);
-@@ -1976,24 +3869,40 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -1976,24 +3871,40 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (!heroShown) {
              stopAmbientAnimation();
              hero.animate().cancel();
@@ -17535,7 +17538,7 @@ index 4ecee61..7016e9e 100644
              if (ambientGlow && advancedEffects) {
                  transitionAmbient(color);
              } else if (ambientGlow && color != ambientColor && glowSnap) {
-@@ -2007,17 +3916,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2007,17 +3918,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  }).start();
              }
          } else {
@@ -17562,7 +17565,7 @@ index 4ecee61..7016e9e 100644
      private void fillHero(int position, String label) {
          heroName.setText(label);
          if (!cinematic) return;
-@@ -2028,18 +3943,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2028,18 +3945,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      // ---- cinematic shelf -------------------------------------------------------------------------
  
      /**
@@ -17588,7 +17591,7 @@ index 4ecee61..7016e9e 100644
          View scrim = findViewById(R.id.heroScrim);
          Drawable shade = scrimDrawable();
          // On the bitmap's paint, not the view: a view's alpha would draw the full screen through an offscreen buffer.
-@@ -2048,6 +3967,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2048,6 +3969,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          scrim.setVisibility(View.VISIBLE);
      }
  
@@ -17615,7 +17618,7 @@ index 4ecee61..7016e9e 100644
      /**
       * Darkens the side the shelf's text is on and the lower part of the screen, so the name, the dock and
       * the grid stay readable over the artwork. One small bitmap stretched over the screen, like the glow.
-@@ -2057,7 +3996,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2057,7 +3998,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
          Canvas canvas = new Canvas(bmp);
          boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
@@ -17624,7 +17627,7 @@ index 4ecee61..7016e9e 100644
          paint.setShader(new LinearGradient(rtl ? w : 0, 0, rtl ? 0 : w, 0,
                  new int[]{0xD1060406, 0x59060406, 0x00060406}, new float[]{0f, 0.42f, 0.7f}, Shader.TileMode.CLAMP));
          canvas.drawRect(0, 0, w, h, paint);
-@@ -2065,48 +4004,149 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2065,48 +4006,149 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  new int[]{0x00060406, 0x00060406, 0xDB060406, 0xFF060406}, new float[]{0f, 0.28f, 0.58f, 0.76f},
                  Shader.TileMode.CLAMP));
          canvas.drawRect(0, 0, w, h, paint);
@@ -17789,7 +17792,7 @@ index 4ecee61..7016e9e 100644
              return;
          }
          String rel = LastOpened.describe(this, when);
-@@ -2122,28 +4162,111 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2122,28 +4164,111 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private void updateHeroDots(int position) {
          if (!heroDotsShown) return;
          int count = Math.min(adapter.dockFilled(), COLUMNS);
@@ -17919,7 +17922,7 @@ index 4ecee61..7016e9e 100644
              }
          }
      }
-@@ -2156,6 +4279,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2156,6 +4281,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
       * so changing apps neither repaints it on the CPU (about 11 ms) nor uploads it again.
       */
      private void setAmbient(int color) {
@@ -17930,7 +17933,7 @@ index 4ecee61..7016e9e 100644
          if (color == ambientColor && ambient.getBackground() != null) return;
          ambientColor = color;
          BitmapDrawable glow = (BitmapDrawable) ambient.getBackground();
-@@ -2164,7 +4291,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2164,7 +4293,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              int h = 270;
              Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
              Canvas canvas = new Canvas(bmp);
@@ -17939,7 +17942,7 @@ index 4ecee61..7016e9e 100644
              if (cinematic) {
                  // Higher and stronger, from the corner away from the shelf's text: the app's colour floods
                  // the top of the screen over its artwork, and the scrim keeps the text side dark.
-@@ -2195,26 +4322,65 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2195,26 +4324,65 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                          Shader.TileMode.CLAMP));
              }
              canvas.drawRect(0, 0, w, h, paint);
@@ -18011,7 +18014,7 @@ index 4ecee61..7016e9e 100644
          ambientAnimator.start();
      }
  
-@@ -2225,6 +4391,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2225,6 +4393,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          }
      }
  
@@ -18022,7 +18025,7 @@ index 4ecee61..7016e9e 100644
      /**
       * Grid tiles (every tile with dock_row false): the glow behind the grid takes the focused tile's colour; the big
       * name above the dock does not show (every grid tile has its name underneath).
-@@ -2233,17 +4403,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2233,17 +4405,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          int color = adapter.ambientColorAt(position);
          stopAmbientAnimation();
          hero.animate().cancel();
@@ -18063,7 +18066,7 @@ index 4ecee61..7016e9e 100644
          if (color == ambientColor && ambient.getBackground() != null) {
              ambient.animate().alpha(1f).setDuration(300).start();
              return;
-@@ -2264,23 +4455,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2264,23 +4457,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (!heroShown) return;
          stopAmbientAnimation();
          hero.animate().cancel();
@@ -18095,7 +18098,7 @@ index 4ecee61..7016e9e 100644
          glass.animate().cancel();
          if (animations && !reducedMotion) glass.animate().alpha(0f).setDuration(160).start();
          else glass.setAlpha(0f);
-@@ -2296,22 +4494,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2296,22 +4496,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private void startStats() {
          if (statsThread != null) return;
          stats.setVisibility(View.VISIBLE);
@@ -18124,7 +18127,7 @@ index 4ecee61..7016e9e 100644
                  });
                  if (statsBg == bg) bg.postDelayed(this, STATS_MS);
              }
-@@ -2335,8 +4532,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2335,8 +4534,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          line.append(part);
      }
  
@@ -18135,7 +18138,7 @@ index 4ecee61..7016e9e 100644
          // cpu < 0 on the first call after a resume (needs two samples to compute a delta).
          // The 200 ms wait that used to force a second sample here landed in the system draw-burst,
          // producing a falsely high figure (77–99 %) on an idle device (#4545). The line already
-@@ -2354,37 +4551,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2354,37 +4553,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          return StatsText.forLocale(line.toString(), getResources().getConfiguration().getLocales().get(0));
      }
  
@@ -18176,7 +18179,7 @@ index 4ecee61..7016e9e 100644
       */
      static long[] parseProcStatLine(String s, long totalPrev, long idlePrev) {
          String[] t = s.trim().split("\\s+");
-@@ -2407,40 +4577,69 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2407,40 +4579,69 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          }
      }
  
@@ -18275,7 +18278,7 @@ index 4ecee61..7016e9e 100644
      }
  
      /** RAM usage as {used, total} in MB (MemInfo.usedOfTotalMb); null when /proc/meminfo cannot be read. */
-@@ -2521,7 +4720,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2521,7 +4722,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
      @Override public void onLibraryFocused() {
          libraryFocusPending = false;
@@ -18283,7 +18286,7 @@ index 4ecee61..7016e9e 100644
          hideHero();
      }
  
-@@ -2606,7 +4804,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2606,7 +4806,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          int n = bar.getChildCount();
          for (int k = 0; k < n; k++) {
              View button = bar.getChildAt(rtl ? n - 1 - k : k);
@@ -18292,7 +18295,7 @@ index 4ecee61..7016e9e 100644
          }
          return findViewById(R.id.btnSettings);
      }
-@@ -2680,7 +4878,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2680,7 +4880,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (!animations) {
              grid.scrollToPosition(position);
              grid.post(() -> {
@@ -18301,7 +18304,7 @@ index 4ecee61..7016e9e 100644
                  RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(adapter.appCount());
                  if (footer != null && adapter.isLibraryAt(adapter.appCount())
                          && footer.itemView.findViewById(R.id.btnLibrary).requestFocus()) libraryFocusPending = false;
-@@ -2744,7 +4942,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -2744,7 +4944,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  if (pendingFocusScroll != this) return;
                  pendingFocusScroll = null;
                  RecyclerView.ViewHolder h = rv.findViewHolderForAdapterPosition(pos);
@@ -18312,7 +18315,7 @@ index 4ecee61..7016e9e 100644
                  if (target != null) target.requestFocus();
              }
          };
-@@ -3017,10 +5217,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3017,10 +5219,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              }
          } catch (Exception ignored) {
          }
@@ -18334,7 +18337,7 @@ index 4ecee61..7016e9e 100644
              // Network name, then the green lock-and-VPN (or red "VPN off") capsule drawn in place of the word.
              String badge = getString(vpn ? R.string.vpn : R.string.vpn_off);
              VpnBadge span = new VpnBadge(vpn ? getDrawable(R.drawable.ic_lock) : null, density);
-@@ -3048,10 +5257,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3048,10 +5259,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          } else if (!TextUtils.equals(btnWifi.getText(), text)) {
              btnWifi.setText(text);
          }
@@ -18345,7 +18348,7 @@ index 4ecee61..7016e9e 100644
          if (festive && lamp != null) {
              if (online && flame == 0) flame = 3;   // online some other way (cellular, USB tethering)
              lamp.setSteady(steady);
-@@ -3061,10 +5266,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3061,10 +5268,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  wifiIcon = icon;
                  btnWifi.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
              }
@@ -18374,7 +18377,7 @@ index 4ecee61..7016e9e 100644
                  btnWifi.setCompoundDrawableTintList(tint);
              }
          }
-@@ -3085,10 +5304,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3085,10 +5306,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      private ColorStateList wifiNoInternetTint, wifiOfflineTint;
      /** The app library button in the top bar (library_button). */
      private View btnLibraryTop;
@@ -18385,7 +18388,7 @@ index 4ecee61..7016e9e 100644
  
      /** Turns a labelled top pill into the round TopButtonIcon shape: no text, the icon centred by even padding. */
      private void makeIconOnly(TextView pill) {
-@@ -3204,7 +5419,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3204,7 +5421,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              return;
          }
          onLibraryRequested();
@@ -18393,7 +18396,7 @@ index 4ecee61..7016e9e 100644
      }
  
      /** vpn_pill: the pill outlined in green with a lock while a VPN is up, outlined in red "VPN off" while it is not;
-@@ -3221,23 +5435,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3221,23 +5437,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (state != vpnPillState) {
              vpnPillState = state;
              boolean up = state == VpnBadge.PILL_UP;
@@ -18428,7 +18431,7 @@ index 4ecee61..7016e9e 100644
              btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(up ? R.drawable.ic_lock : 0, 0, 0, 0);
              btnVpn.setCompoundDrawableTintList(ink);
          }
-@@ -3252,6 +5470,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3252,6 +5472,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
      /** Hides the Inputs pill when it would have nothing to list: streaming boxes have no HDMI-in, AV or tuner. */
      private void updateInputsButton() {
@@ -18436,7 +18439,7 @@ index 4ecee61..7016e9e 100644
          if (!showInputsPill) {
              btnInputs.setVisibility(View.GONE);
              return;
-@@ -3350,7 +5569,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3350,7 +5571,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          }
      }
  
@@ -18464,7 +18467,7 @@ index 4ecee61..7016e9e 100644
          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
          try {
              startActivity(i);
-@@ -3583,10 +5822,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3583,10 +5824,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              more.setOnClickListener(v -> {
                  for (View f : folded) f.setVisibility(View.VISIBLE);
                  rows.removeView(more);
@@ -18489,7 +18492,7 @@ index 4ecee61..7016e9e 100644
              rows.addView(more);
          }
          // Coocaa OS registers nothing with TvInputManager; com.skyworth.tv lists its sources instead.
-@@ -3636,20 +5889,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3636,20 +5891,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              addInputRow(rows, popup, R.drawable.ic_livetv, getString(R.string.live_tv), -1, () -> open(liveTvIntent));
          }
          if (rows.getChildCount() == 0) {
@@ -18514,7 +18517,7 @@ index 4ecee61..7016e9e 100644
      }
  
      private static void fold(View view, List<View> folded) {
-@@ -3657,33 +5909,106 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3657,33 +5911,106 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          folded.add(view);
      }
  
@@ -18632,7 +18635,7 @@ index 4ecee61..7016e9e 100644
          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) density);
          int m = (int) (6 * density), h = (int) (12 * density);
          lp.setMargins(h, m, h, m);
-@@ -3693,6 +6018,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3693,6 +6020,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
      private View addInputRow(LinearLayout rows, PopupWindow popup, int iconRes, String title, int state, Runnable action) {
          View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
@@ -18640,7 +18643,7 @@ index 4ecee61..7016e9e 100644
          ((ImageView) row.findViewById(R.id.icon)).setImageResource(iconRes);
          ((TextView) row.findViewById(R.id.title)).setText(title);
          TextView status = row.findViewById(R.id.status);
-@@ -3713,6 +6039,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3713,6 +6041,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              popup.dismiss();
              action.run();
          });
@@ -18649,7 +18652,7 @@ index 4ecee61..7016e9e 100644
          rows.addView(row);
          return row;
      }
-@@ -3726,7 +6054,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3726,7 +6056,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          LinearLayout rows = panel.findViewById(R.id.rows);
          PopupWindow popup = glassPopup(panel, (int) (220 * density));
          // Inputs opens its own list once this one has closed.
@@ -18661,7 +18664,7 @@ index 4ecee61..7016e9e 100644
          addInputRow(rows, popup, R.drawable.ic_wifi, getString(R.string.quick_network), -1, this::openNetworkPill);
          CharSequence network = wifiIconOnly ? btnWifi.getContentDescription() : btnWifi.getText();
          if (!TextUtils.isEmpty(network)) {
-@@ -3736,16 +6067,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3736,16 +6069,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          }
          addInputRow(rows, popup, R.drawable.ic_swap_vert, getString(R.string.reorder), -1, this::toggleReorder);
          if (launcherSettingsButton) {
@@ -18684,7 +18687,7 @@ index 4ecee61..7016e9e 100644
      }
  
      /** The header opens launcher settings directly; hold OK keeps the extra home actions available. */
-@@ -3754,8 +6087,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3754,8 +6089,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
          LinearLayout rows = panel.findViewById(R.id.rows);
          PopupWindow popup = glassPopup(panel, (int) (200 * density));
@@ -18697,7 +18700,7 @@ index 4ecee61..7016e9e 100644
          // Firmware that ships its own settings app next to the AOSP one (Xiaomi China is one): the
          // vendor app holds pages the AOSP settings has no row for, such as Account & Security with
          // the ADB switch. Offered here only while one of them is installed.
-@@ -3765,17 +6100,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3765,17 +6102,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  if (vendor != null) open(vendor);
              });
          }
@@ -18721,7 +18724,7 @@ index 4ecee61..7016e9e 100644
      }
  
      /** A tile configured with launch_actions "input:<id>" (config.xml): switch to that TV input directly,
-@@ -3815,7 +6153,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3815,7 +6155,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              if (event.getRepeatCount() == 0) {
                  holdOkFired = false;
                  handler.removeCallbacks(holdOkTimer);
@@ -18731,7 +18734,7 @@ index 4ecee61..7016e9e 100644
                  holdOkKey = holdOkPosition < 0 || holdOkPosition >= adapter.appCount() ? null : adapter.keyAt(holdOkPosition);
                  if (holdOkKey == null) {
                      holdOkDown = -1;
-@@ -3872,58 +6211,737 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3872,58 +6213,737 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          onTileLongPress(position, card);
      }
  
@@ -19505,7 +19508,7 @@ index 4ecee61..7016e9e 100644
          row.findViewById(R.id.icon).setVisibility(View.GONE);
          row.findViewById(R.id.dot).setVisibility(View.GONE);
          row.findViewById(R.id.status).setVisibility(View.GONE);
-@@ -3932,6 +6950,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3932,6 +6952,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              popup.dismiss();
              action.run();
          });
@@ -19514,7 +19517,7 @@ index 4ecee61..7016e9e 100644
          // The OK-up after opening the menu must not activate its first row.
          final boolean[] pressed = {false};
          row.setOnKeyListener((v, code, event) -> {
-@@ -3971,6 +6991,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3971,6 +6993,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          if (card == null) return;
  
          View panel = getLayoutInflater().inflate(R.layout.dialog_card_prompt, root, false);
@@ -19522,7 +19525,7 @@ index 4ecee61..7016e9e 100644
          boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
          if (rtl) panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
          ((TextView) panel.findViewById(R.id.title)).setText(getString(R.string.card_prompt_title, card.appLabel));
-@@ -3986,6 +7007,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3986,6 +7009,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  getString(R.string.card_prompt_identity, card.pkg, Cards.shortDigest(card.digest)));
          TextView keep = panel.findViewById(R.id.btnKeep);
          TextView show = panel.findViewById(R.id.btnShow);
@@ -19532,7 +19535,7 @@ index 4ecee61..7016e9e 100644
          if (rtl) {
              LinearLayout buttons = (LinearLayout) keep.getParent();
              buttons.removeAllViews();
-@@ -3999,29 +7023,68 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -3999,29 +7025,68 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
  
          final Dialog dialog = new Dialog(this);
          dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -19609,7 +19612,7 @@ index 4ecee61..7016e9e 100644
          });
          // Left and Right move between the two buttons; Up and Down stay put; the ends don't wrap.
          View.OnKeyListener keys = (v, keyCode, event) -> {
-@@ -4035,8 +7098,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -4035,8 +7100,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          keep.setOnKeyListener(keys);
          show.setOnKeyListener(keys);
          cardPrompt = dialog;
@@ -19637,7 +19640,7 @@ index 4ecee61..7016e9e 100644
      }
  
      /** Writes the owner's decision and rebuilds the tiles; focus is left where it is. */
-@@ -4068,6 +7148,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -4068,6 +7150,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
              panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
          LinearLayout rows = panel.findViewById(R.id.rows);
          final PopupWindow popup = glassPopup(panel, (int) (400 * density));
@@ -19645,7 +19648,7 @@ index 4ecee61..7016e9e 100644
          List<Cards.Card> listed = new ArrayList<>(cards);
          Collections.sort(listed, Cards::byLabel);
          for (Cards.Card card : listed) {
-@@ -4095,6 +7176,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -4095,6 +7178,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                  updateCardStates(rows);
                  return null;
              }, null));
@@ -19653,7 +19656,7 @@ index 4ecee61..7016e9e 100644
              rows.addView(row);
          }
          updateCardStates(rows);
-@@ -4103,11 +7185,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
+@@ -4103,11 +7187,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
          int[] at = new int[2];
          anchor.getLocationInWindow(at);
          int room = root.getHeight() - (at[1] + anchor.getHeight()) - (int) (34 * density);
@@ -23182,10 +23185,10 @@ index a6f6979..573118a 100644
      }
  }
 diff --git a/launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java b/launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java
-index 1d52a51..2605436 100644
+index 1d52a51..a3f323c 100644
 --- a/launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java
 +++ b/launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java
-@@ -5,11 +5,28 @@ import android.content.SharedPreferences;
+@@ -5,11 +5,33 @@ import android.content.SharedPreferences;
  import android.graphics.Bitmap;
  import android.graphics.BitmapFactory;
  import android.graphics.Canvas;
@@ -23198,9 +23201,14 @@ index 1d52a51..2605436 100644
 +import android.graphics.SurfaceTexture;
 +import android.graphics.drawable.GradientDrawable;
 +import android.media.MediaPlayer;
++import android.os.Binder;
 +import android.os.Build;
 +import android.os.Handler;
++import android.os.IBinder;
 +import android.os.Looper;
++import android.os.Parcel;
++import android.os.Process;
++import android.os.RemoteException;
 +import android.os.SharedMemory;
 +import android.os.SystemClock;
 +import android.system.OsConstants;
@@ -23214,7 +23222,7 @@ index 1d52a51..2605436 100644
  import android.view.View;
  import android.view.ViewGroup;
  import android.widget.FrameLayout;
-@@ -17,6 +34,8 @@ import android.widget.ImageView;
+@@ -17,6 +39,8 @@ import android.widget.ImageView;
  import android.widget.TextView;
  
  import java.io.File;
@@ -23223,7 +23231,7 @@ index 1d52a51..2605436 100644
  import java.time.LocalDate;
  import java.time.LocalDateTime;
  import java.time.ZoneId;
-@@ -28,55 +47,147 @@ import java.util.Random;
+@@ -28,55 +52,180 @@ import java.util.Random;
  import java.util.Set;
  import java.util.concurrent.ExecutorService;
  import java.util.concurrent.Executors;
@@ -23331,6 +23339,39 @@ index 1d52a51..2605436 100644
 +    private int liveShmSessionId;
 +    private int liveShmSeq;
 +    private int liveShmSlot;
++    private final Binder liveShmBinder = new Binder() {
++        @Override
++        protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
++            if (code == ExpressiveGlass.SHM_TX_GET_HANDLE) {
++                data.enforceInterface(ExpressiveGlass.SHM_INTERFACE_TOKEN);
++                int requestedSession = data.readInt();
++                if (!isAllowedShmCaller(Binder.getCallingUid())) {
++                    reply.writeNoException();
++                    reply.writeInt(0);
++                    return true;
++                }
++                SharedMemory shmToSend = null;
++                int activeSession = 0;
++                synchronized (liveShmLock) {
++                    if (!closed && liveShm != null && liveShmSessionId > 0
++                            && (requestedSession <= 0 || requestedSession == liveShmSessionId)) {
++                        shmToSend = liveShm;
++                        activeSession = liveShmSessionId;
++                    }
++                }
++                reply.writeNoException();
++                if (shmToSend != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
++                    reply.writeInt(1);
++                    reply.writeInt(activeSession);
++                    shmToSend.writeToParcel(reply, 0);
++                } else {
++                    reply.writeInt(0);
++                }
++                return true;
++            }
++            return super.onTransact(code, data, reply, flags);
++        }
++    };
      private String displayed = "";
      /** wallpaper_captions: the shown picture's name from wallpapers/captions.txt; null when off or there are none. */
 -    private final TextView caption;
@@ -23384,7 +23425,7 @@ index 1d52a51..2605436 100644
          // Playback state belongs to one collection. Changing the collection starts from its first
          // picture instead of resuming a filename that belonged to the previous one.
          String collection = collectionKey(files);
-@@ -90,16 +201,227 @@ final class WallpaperPlayer {
+@@ -90,16 +239,227 @@ final class WallpaperPlayer {
          image = new ImageView(context);
          image.setScaleType(ImageView.ScaleType.CENTER_CROP);
          image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -23616,7 +23657,7 @@ index 1d52a51..2605436 100644
      /**
       * The picture Home opens with is decoded right here, on the main thread, as the single wallpaper always was:
       * Home's first frame already has it instead of drawing the plain colour and the picture popping in later.
-@@ -110,10 +432,14 @@ final class WallpaperPlayer {
+@@ -110,10 +470,14 @@ final class WallpaperPlayer {
          List<File> playable = playable();
          File first = WallpaperRotation.find(playable, previous);
          if (first == null) first = WallpaperRotation.pick(playable, previous, order, random);
@@ -23634,7 +23675,7 @@ index 1d52a51..2605436 100644
                  // The picture covers the whole screen: the root's plain colour under it is overdraw.
                  root.setBackground(null);
                  displayed = first.getName();
-@@ -128,29 +454,410 @@ final class WallpaperPlayer {
+@@ -128,29 +492,424 @@ final class WallpaperPlayer {
              playable = playable();
              first = WallpaperRotation.pick(playable, previous, order, random);
          }
@@ -23862,11 +23903,25 @@ index 1d52a51..2605436 100644
 +        }
 +    }
 +
++    private boolean isAllowedShmCaller(int callingUid) {
++        if (callingUid == Process.myUid()) return true;
++        try {
++            String[] pkgs = appContext.getPackageManager().getPackagesForUid(callingUid);
++            if (pkgs == null) return false;
++            for (String pkg : pkgs) {
++                if (MainActivity.isGlassAddon(pkg)) return true;
++            }
++        } catch (RuntimeException ignored) {
++        }
++        return false;
++    }
++
 +    /**
-+     * Returns a read-only-protected cross-process {@link SharedMemory} handle streaming live ~15 Hz
-+     * double-buffered 360x202 composite (Aerial video + Home UI) sharp & blur planes into open add-ons.
++     * Prepares the read-only-protected cross-process {@link SharedMemory} ring buffer streaming live
++     * ~15 Hz 360x202 composite (Aerial video + Home UI) sharp & blur planes and returns an {@link IBinder}
++     * provider (safe for {@code startActivity(Intent)}, which forbids raw file descriptors on Android 14).
 +     */
-+    SharedMemory acquireLiveShmForAddon(int[] outSessionId) {
++    IBinder acquireLiveShmBinderForAddon(int[] outSessionId) {
 +        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1
 +                || closed || !aerialWallpaper || !wallpaperEnabled || homeStopped || aerialSuspended) {
 +            return null;
@@ -23919,7 +23974,7 @@ index 1d52a51..2605436 100644
 +                if (outSessionId != null && outSessionId.length > 0) {
 +                    outSessionId[0] = liveShmSessionId;
 +                }
-+                return liveShm;
++                return liveShmBinder;
 +            } catch (Exception | OutOfMemoryError e) {
 +                Log.w("TvHome.Wallpaper", "Live SharedMemory init skipped: " + e.getMessage());
 +                releaseLiveShmLocked();
@@ -24047,7 +24102,7 @@ index 1d52a51..2605436 100644
      private List<File> playable() {
          if (moods.isEmpty()) return files;
          LocalDateTime now = LocalDateTime.now();
-@@ -158,17 +865,493 @@ final class WallpaperPlayer {
+@@ -158,17 +917,493 @@ final class WallpaperPlayer {
              sunDay = now.toLocalDate();
              sun = WallpaperMood.sun(sunDay, latitude, longitude, ZoneId.systemDefault());
          }
@@ -24543,7 +24598,7 @@ index 1d52a51..2605436 100644
          String previous = preferences.getString("image", "");
          // A picture outside the time of day's group (the group changed) is replaced at once, not after the interval.
          List<File> playable = playable();
-@@ -179,22 +1362,27 @@ final class WallpaperPlayer {
+@@ -179,22 +1414,27 @@ final class WallpaperPlayer {
          }
          if (selected == null || selected.getName().equals(displayed)) return;
          File next = selected;
@@ -24575,7 +24630,7 @@ index 1d52a51..2605436 100644
                  displayed = next.getName();
                  showCaption(true);
                  if (!displayed.equals(previous) || changed == 0) {
-@@ -283,17 +1471,75 @@ final class WallpaperPlayer {
+@@ -283,17 +1523,75 @@ final class WallpaperPlayer {
          return key.toString();
      }
  
@@ -24659,7 +24714,7 @@ index 1d52a51..2605436 100644
          try {
              BitmapFactory.Options options = new BitmapFactory.Options();
              options.inJustDecodeBounds = true;
-@@ -312,21 +1558,196 @@ final class WallpaperPlayer {
+@@ -312,21 +1610,196 @@ final class WallpaperPlayer {
              }
              options.inPreferredConfig = bitmapConfig;
              // Into sRGB once, here. A photo with an Adobe RGB or Display P3 profile otherwise keeps that colour space

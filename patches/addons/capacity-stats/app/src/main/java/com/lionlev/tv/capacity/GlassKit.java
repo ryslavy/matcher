@@ -37,8 +37,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.graphics.drawable.VectorDrawable;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
+import android.os.Parcel;
 import android.os.SharedMemory;
 import android.os.SystemClock;
 import android.text.TextUtils;
@@ -108,8 +111,11 @@ final class GlassKit {
     static final String EXTRA_WALLPAPER_SEED = "com.gathin.tvhome.WALLPAPER_SEED";
     static final String EXTRA_INHERIT_BACKDROP = "com.gathin.tvhome.INHERIT_BACKDROP";
     static final String EXTRA_LIVE_MOTION_REFRACTION = "com.gathin.tvhome.LIVE_MOTION_REFRACTION";
-    static final String EXTRA_LIVE_SHM = "com.gathin.tvhome.LIVE_SHM";
+    static final String EXTRA_LIVE_SHM_BUNDLE = "com.gathin.tvhome.LIVE_SHM_BUNDLE";
+    static final String EXTRA_LIVE_SHM_BINDER = "com.gathin.tvhome.LIVE_SHM_BINDER";
     static final String EXTRA_LIVE_SHM_SESSION = "com.gathin.tvhome.LIVE_SHM_SESSION";
+    private static final String SHM_INTERFACE_TOKEN = "com.gathin.tvhome.ILiveBackdropShm";
+    private static final int SHM_TX_GET_HANDLE = IBinder.FIRST_CALL_TRANSACTION + 17;
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
 
     /** Cross-process SharedMemory header layout matching Launcher's ExpressiveGlass/WallpaperPlayer verbatim. */
@@ -625,11 +631,11 @@ final class GlassKit {
             if (jpeg != null && jpeg.length > 0) {
                 to.putExtra(EXTRA_BACKDROP_JPEG, jpeg);
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 && src.hasExtra(EXTRA_LIVE_SHM)) {
-                SharedMemory shm = readSharedMemoryExtra(src);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 && src.hasExtra(EXTRA_LIVE_SHM_BUNDLE)) {
+                Bundle shmBundle = src.getBundleExtra(EXTRA_LIVE_SHM_BUNDLE);
                 int sid = src.getIntExtra(EXTRA_LIVE_SHM_SESSION, 0);
-                if (shm != null && sid > 0) {
-                    to.putExtra(EXTRA_LIVE_SHM, shm);
+                if (shmBundle != null && sid > 0) {
+                    to.putExtra(EXTRA_LIVE_SHM_BUNDLE, shmBundle);
                     to.putExtra(EXTRA_LIVE_SHM_SESSION, sid);
                 }
             }
@@ -646,16 +652,27 @@ final class GlassKit {
         }
     }
 
-    @SuppressWarnings("deprecation")
-    private static SharedMemory readSharedMemoryExtra(Intent intent) {
+    private static SharedMemory fetchSharedMemoryFromIntent(Intent intent, int requestedSession) {
         if (intent == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null;
+        Bundle bundle = intent.getBundleExtra(EXTRA_LIVE_SHM_BUNDLE);
+        if (bundle == null) return null;
+        IBinder provider = bundle.getBinder(EXTRA_LIVE_SHM_BINDER);
+        if (provider == null || !provider.isBinderAlive()) return null;
+        Parcel data = Parcel.obtain();
+        Parcel reply = Parcel.obtain();
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                return intent.getParcelableExtra(EXTRA_LIVE_SHM, SharedMemory.class);
-            }
-            return intent.getParcelableExtra(EXTRA_LIVE_SHM);
-        } catch (RuntimeException ignored) {
+            data.writeInterfaceToken(SHM_INTERFACE_TOKEN);
+            data.writeInt(requestedSession);
+            if (!provider.transact(SHM_TX_GET_HANDLE, data, reply, 0)) return null;
+            reply.readException();
+            if (reply.readInt() != 1) return null;
+            reply.readInt(); // activeSession
+            return SharedMemory.CREATOR.createFromParcel(reply);
+        } catch (Exception ignored) {
             return null;
+        } finally {
+            data.recycle();
+            reply.recycle();
         }
     }
 
@@ -918,14 +935,10 @@ final class GlassKit {
         if (activity == null || intent == null || !overHome || Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
             return false;
         }
-        SharedMemory shm = readSharedMemoryExtra(intent);
         int sessionId = intent.getIntExtra(EXTRA_LIVE_SHM_SESSION, 0);
-        if (shm == null || sessionId <= 0) {
-            if (shm != null) {
-                try { shm.close(); } catch (RuntimeException ignored) { }
-            }
-            return false;
-        }
+        if (sessionId <= 0) return false;
+        SharedMemory shm = fetchSharedMemoryFromIntent(intent, sessionId);
+        if (shm == null) return false;
         ByteBuffer ro = null;
         try {
             ro = shm.mapReadOnly();

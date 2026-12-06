@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Je eigen internetradiostreams</string>
+    <string name="radio_btn_add">+ URL toevoegen</string>
+    <string name="radio_btn_qr">Telefoon-QR</string>
+    <string name="radio_btn_search">Zoeken</string>
+
+    <string name="radio_empty_title">Nog geen zenders</string>
+    <string name="radio_empty_body">Voeg je eigen MP3-, AAC-, HLS- of Icecast-stream-URL\'s toe, importeer een CSV- / M3U-afspeellijst vanaf je telefoon of zoek in Radio Browser.</string>
+
+    <string name="radio_status_live">LIVE</string>
+    <string name="radio_status_buffering">Verbinden\u2026</string>
+    <string name="radio_status_paused">Gepauzeerd</string>
+    <string name="radio_status_error">Stream niet beschikbaar</string>
+    <string name="radio_status_reconnecting">Opnieuw verbinden\u2026</string>
+    <string name="radio_notif_channel">Radio afspelen</string>
+    <string name="radio_notif_playing">Internetradio speelt af</string>
+
+    <string name="radio_stations_count">%1$d zenders</string>
+    <string name="radio_hint_menu">OK afspelen/pauze \u00B7 OK vasthouden opties</string>
+
+    <string name="radio_add_title">Zender toevoegen</string>
+    <string name="radio_edit_title">Zender bewerken</string>
+    <string name="radio_field_name">Zendernaam</string>
+    <string name="radio_field_name_hint">bijv. Jazz FM</string>
+    <string name="radio_field_url">Stream-URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Opslaan</string>
+    <string name="radio_cancel">Annuleren</string>
+    <string name="radio_close">Sluiten</string>
+    <string name="radio_invalid_input">Vul een zendernaam en een geldige http(s):// stream-URL in.</string>
+    <string name="radio_saved_toast">Zender opgeslagen</string>
+    <string name="radio_deleted_toast">Zender verwijderd</string>
+    <string name="radio_imported_toast">%1$d zenders geïmporteerd</string>
+
+    <string name="radio_ctx_play">Afspelen</string>
+    <string name="radio_ctx_stop">Stoppen</string>
+    <string name="radio_ctx_fav_add">Vastmaken aan favorieten</string>
+    <string name="radio_ctx_fav_remove">Verwijderen uit favorieten</string>
+    <string name="radio_ctx_edit">Bewerken</string>
+    <string name="radio_ctx_move_up">Omhoog</string>
+    <string name="radio_ctx_move_down">Omlaag</string>
+    <string name="radio_ctx_delete">Verwijderen</string>
+
+    <string name="radio_qr_title">Zenders beheren vanaf telefoon</string>
+    <string name="radio_qr_hint">Scan de QR-code op hetzelfde wifi-netwerk om streams toe te voegen, zenders te bewerken of CSV- &amp; M3U-lijsten te im-/exporteren.</string>
+    <string name="radio_qr_no_wifi">Verbind de tv met wifi of ethernet om de telefooneditor te gebruiken.</string>
+    <string name="radio_qr_failed">Kan lokale webserver niet starten.</string>
+
+    <string name="radio_search_title">Zoeken in Radio Browser</string>
+    <string name="radio_search_hint">Zendernaam, genre of land\u2026</string>
+    <string name="radio_search_go">Zoeken</string>
+    <string name="radio_search_loading">Zoeken\u2026</string>
+    <string name="radio_search_empty">Geen zenders gevonden. Probeer een ander trefwoord.</string>
+    <string name="radio_search_error">Zoeken mislukt. Controleer de internetverbinding.</string>
+    <string name="radio_search_add">+ Toevoegen</string>
+    <string name="radio_search_added">Opgeslagen</string>
+    <string name="radio_search_preview">Voorbeeld</string>
+    <string name="radio_search_prompt">Typ een naam (bijv. Rock, Jazz, BBC) en druk op Zoeken.</string>
+</resources>

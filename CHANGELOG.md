@@ -4,6 +4,34 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.2.7` — 9th Official Add-on: BYOS Internet Radio, 60 FPS GPU-Accelerated `GlassKit`, Spatial Pill Ambient Glow & Phone QR App Rename Fix
+
+### Highlights
+- **New 9th Official Modular Add-on — Matcher Radio (`com.ryslavy.matcher.radio`, `patches/addons/radio/`, 33 locales):**
+  - Clean Bring-Your-Own-Stream (BYOS) internet radio player with **zero preloaded stations** and zero external runtime dependencies (~198 KB APK, v1+v2+v3 signed).
+  - Three effortless ways to add streams: **Phone QR local web editor** (token-protected ephemeral LAN server with CSV/M3U/M3U8/PLS/ASX playlist import/export and live TV station control), **manual URL entry** on TV, and optional on-demand **Radio Browser API search** (`de1/de2/fi1.api.radio-browser.info`, with *Preview* and 1-click *+ Add*).
+  - Full background playback (`RadioService` foreground service + system `MediaSession` integrated with Matcher's spinning Home vinyl disc, Media Mini-Player, 4K Aerial Screensaver Now Playing card, Sleep Timer, and Headphones), loopback `IcyStreamProxy` for live `StreamTitle` artist/track metadata, `.m3u`/`.pls`/`.asx`/HLS `.m3u8` stream resolution, auto-reconnect, crisp vector media controls (0 emoji), subtle 3-bar live equalizer (`EqualizerIndicatorView`, zero `RECORD_AUDIO`), and glitch-free in-place station row updates.
+  - Wired into `MainActivity.GLASS_ADDON_PACKAGES` for live `SharedMemory` Liquid Glass 2.0 refraction, validated across all **33 locales** (`288/288` add-on locale sets via `validate-addon-locales.py`), and covered by 6 JVM unit tests (`RadioAddonTest`).
+- **60 FPS GPU-Accelerated `GlassKit` Across All 9 Add-ons (`GlassKit.java`):**
+  - Ported Launcher `GlassView`'s pre-baked half-res **`GLOW_CACHE`** (24-entry LRU, `PorterDuff.Mode.CLEAR` interior cutout) to `GlassKit.WobblyRingView` — eliminating 3 live `BlurMaskFilter` passes, `clipOutPath` stencil masking, and `LAYER_TYPE_HARDWARE ↔ NONE` churn on every D-pad focus animation frame.
+  - Added GPU VRAM **`RenderNode` compositing-layer caching** (`setUseCompositingLayer(true, null)`) to `GlassKit.PanelDrawable` (API 33+) so stationary panels blit in ~0.1 ms instead of re-executing `LIQUID_GLASS_PANEL_AGSL` while focus rings glide, lists scroll, clocks tick, or equalizers animate (automatically refreshing on Aerial `SharedMemory` frames, glide motion, or theme changes).
+  - Fixed D-pad focus-trap bug in `GlassKit.installModal(...)` where `backdrop`/`panel` click listeners implicitly made containers focusable on API 26+.
+- **Physically Accurate Spatial Ambient Glow on Top Pills & Dock (`FrostedPillDrawable`, `DockDecoration`, `MainActivity`):**
+  - Sampled the live `ambient` `BitmapDrawable` spatial gradient directly via `BitmapShader` + `PorterDuffColorFilter(SRC_IN)` above the glass fill and AGSL curved rim in both `FrostedPillDrawable` and `DockDecoration`, eliminating washed-out neutral cutouts inside the top-right radial glow hotspot and smoothing pill tint refresh to ~42 FPS.
+- **Fixed Custom App Labels & Hidden Apps from Phone QR Editor (`Config`, `AppAdapter`, `AppLibraryDialog`, `QrConfigServer`, `NewFeaturesTest`):**
+  - Fixed a `:` vs `=` delimiter mismatch in `Config.java` that caused custom app labels saved in the Phone QR editor to be ignored by `Config.packageMap()`.
+  - Propagated custom `app_labels` consistently across Home tiles, folders, module cards, **App Library** (`AppLibraryDialog`), Recents, Media Mini-Player, and Screensaver; made QR-hidden packages override previously pinned Home shortcuts; and upgraded the Phone QR web UI with **+ Add to Rename** / **+ Add to Hidden** buttons, automatic override-checkbox activation on edit, and immediate live Home reload.
+
+### Feature → Files Map (`v1.2.7`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **Matcher Radio Add-on (BYOS + Phone QR + Radio Browser)** | `MainActivity.java` (`GLASS_ADDON_PACKAGES`), `patches/addons/radio/**` | New 9th add-on (`com.ryslavy.matcher.radio`) |
+| **60 FPS `GlassKit` (`GLOW_CACHE`, `RenderNode` FBO, focus fix)** | `patches/addons/*/…/GlassKit.java` | Yes (all 9 add-ons) |
+| **Spatial Ambient Glow on Top Pills & Dock** | `FrostedPillDrawable.java`, `DockDecoration.java`, `MainActivity.java` | No |
+| **Phone QR Custom App Labels & Hidden Apps Fix + Library Labels** | `Config.java`, `AppAdapter.java`, `AppLibraryDialog.java`, `QrConfigServer.java`, `NewFeaturesTest.java` | No |
+
+---
+
 ## `v1.2.6` — Instant Live Wallpaper Sync, Native / 60 Hz Refraction, Skia Video Sampler, Screensaver Refraction Link & Android 9 OTA Signing Fix
 
 ### Highlights

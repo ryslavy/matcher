@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate all 8 Matcher GlassKit add-ons across all 31 supported locales.
+"""Validate all 9 Matcher GlassKit add-ons across all 32 supported locales.
 
 Checks performed for every add-on x locale:
   1. Valid UTF-8 without BOM (0xEF 0xBB 0xBF forbidden).
@@ -31,6 +31,7 @@ ADDONS = [
     "weather",
     "world-clock",
     "capacity-stats",
+    "radio",
 ]
 
 TARGET_LOCALES = [

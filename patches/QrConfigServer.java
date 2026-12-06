@@ -584,6 +584,8 @@ final class QrConfigServer {
             SharedPreferences choices = appCtx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
             choices.edit().putLong(Config.SETTINGS_REVISION_KEY,
                     choices.getLong(Config.SETTINGS_REVISION_KEY, 0L) + 1L).apply();
+            Config.invalidateCache();
+            MainActivity.requestGracefulReload(appCtx, true);
         }
 
         if (f.containsKey("tmdb_key")) {
@@ -762,13 +764,17 @@ final class QrConfigServer {
                 .append("</div>")
 
                 .append("<div class='card'><h2>Custom App Labels &amp; Hidden Apps</h2>")
-                .append("<label>Quick package lookup</label><select id='pkgPick' onchange=\"if(this.value)document.getElementById('lblBox').value+=(document.getElementById('lblBox').value?'\\n':'')+this.value+'=';\">")
-                .append("<option value=''>— Pick installed app to insert package —</option>").append(appCatalogHint).append("</select>")
+                .append("<label>Quick package lookup</label><select id='pkgPick'>")
+                .append("<option value=''>— Pick installed app —</option>").append(appCatalogHint).append("</select>")
+                .append("<div class='row2' style='margin-top:6px'>")
+                .append("<button type='button' class='btn2' onclick=\"var s=document.getElementById('pkgPick').value;if(s){var t=document.getElementById('lblBox');t.value+=(t.value&&!t.value.endsWith('\\n')?'\\n':'')+s+'=';document.getElementById('applyAppOv').checked=true;t.focus();}\">+ Add to Rename</button>")
+                .append("<button type='button' class='btn2' onclick=\"var s=document.getElementById('pkgPick').value;if(s){var t=document.getElementById('hidBox');t.value+=(t.value&&!t.value.endsWith('\\n')?'\\n':'')+s;document.getElementById('applyAppOv').checked=true;t.focus();}\">+ Add to Hidden</button>")
+                .append("</div>")
                 .append("<label>Custom labels (one per line: package=Name)</label>")
-                .append("<textarea id='lblBox' name='app_labels_text'>").append(esc(labelsText.toString())).append("</textarea>")
+                .append("<textarea id='lblBox' name='app_labels_text' oninput=\"document.getElementById('applyAppOv').checked=true\">").append(esc(labelsText.toString())).append("</textarea>")
                 .append("<label>Hidden apps (one package per line)</label>")
-                .append("<textarea name='hidden_apps_text'>").append(esc(hiddenText.toString())).append("</textarea>")
-                .append("<label style='display:flex;align-items:center;gap:8px;margin-top:8px'><input type='checkbox' name='apply_app_overrides' value='1' style='width:auto'> Apply label &amp; hidden-app edits above</label>")
+                .append("<textarea id='hidBox' name='hidden_apps_text' oninput=\"document.getElementById('applyAppOv').checked=true\">").append(esc(hiddenText.toString())).append("</textarea>")
+                .append("<label style='display:flex;align-items:center;gap:8px;margin-top:8px'><input id='applyAppOv' type='checkbox' name='apply_app_overrides' value='1' style='width:auto'> Apply label &amp; hidden-app edits above</label>")
                 .append("</div>")
 
                 .append("<div class='card'><h2>Discover &amp; Streaming (TMDB / Trakt / Plex)</h2>")

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Vaši prilagođeni internet radio strimovi</string>
+    <string name="radio_btn_add">+ Dodaj URL</string>
+    <string name="radio_btn_qr">Telefon QR</string>
+    <string name="radio_btn_search">Pretraga</string>
+
+    <string name="radio_empty_title">Još nema stanica</string>
+    <string name="radio_empty_body">Dodajte svoje MP3, AAC, HLS ili Icecast URL strimove, uvezite CSV / M3U plejlistu sa telefona ili pretražite Radio Browser direktorijum.</string>
+
+    <string name="radio_status_live">UŽIVO</string>
+    <string name="radio_status_buffering">Povezivanje\u2026</string>
+    <string name="radio_status_paused">Pauzirano</string>
+    <string name="radio_status_error">Strim nedostupan</string>
+    <string name="radio_status_reconnecting">Ponovno povezivanje\u2026</string>
+    <string name="radio_notif_channel">Reprodukcija radija</string>
+    <string name="radio_notif_playing">Internet radio se reprodukuje</string>
+
+    <string name="radio_stations_count">%1$d stanica</string>
+    <string name="radio_hint_menu">OK pusti/pauza \u00B7 Zadrži OK opcije</string>
+
+    <string name="radio_add_title">Dodaj stanicu</string>
+    <string name="radio_edit_title">Izmeni stanicu</string>
+    <string name="radio_field_name">Naziv stanice</string>
+    <string name="radio_field_name_hint">npr. Jazz FM</string>
+    <string name="radio_field_url">URL strima</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Sačuvaj</string>
+    <string name="radio_cancel">Otkaži</string>
+    <string name="radio_close">Zatvori</string>
+    <string name="radio_invalid_input">Unesite naziv stanice i važeći http(s):// URL strima.</string>
+    <string name="radio_saved_toast">Stanica sačuvana</string>
+    <string name="radio_deleted_toast">Stanica uklonjena</string>
+    <string name="radio_imported_toast">Uvezeno stanica: %1$d</string>
+
+    <string name="radio_ctx_play">Pusti</string>
+    <string name="radio_ctx_stop">Zaustavi</string>
+    <string name="radio_ctx_fav_add">Zakači u omiljene</string>
+    <string name="radio_ctx_fav_remove">Ukloni iz omiljenih</string>
+    <string name="radio_ctx_edit">Izmeni</string>
+    <string name="radio_ctx_move_up">Pomeri gore</string>
+    <string name="radio_ctx_move_down">Pomeri dole</string>
+    <string name="radio_ctx_delete">Obriši</string>
+
+    <string name="radio_qr_title">Upravljanje stanicama sa telefona</string>
+    <string name="radio_qr_hint">Skenirajte QR kod na istoj Wi-Fi mreži da dodate strimove, izmenite stanice ili uvezete/izvezete CSV &amp; M3U plejliste.</string>
+    <string name="radio_qr_no_wifi">Povežite TV na Wi-Fi ili Ethernet da biste koristili uređivač na telefonu.</string>
+    <string name="radio_qr_failed">Pokretanje lokalnog veb servera nije uspelo.</string>
+
+    <string name="radio_search_title">Pretraga Radio Browser-a</string>
+    <string name="radio_search_hint">Naziv stanice, žanr ili zemlja\u2026</string>
+    <string name="radio_search_go">Traži</string>
+    <string name="radio_search_loading">Pretraga\u2026</string>
+    <string name="radio_search_empty">Nema pronađenih stanica. Probajte drugu reč.</string>
+    <string name="radio_search_error">Pretraga nije uspela. Proverite internet vezu.</string>
+    <string name="radio_search_add">+ Dodaj</string>
+    <string name="radio_search_added">Sačuvano</string>
+    <string name="radio_search_preview">Pregled</string>
+    <string name="radio_search_prompt">Unesite naziv (npr. Rock, Jazz, BBC) i pritisnite Traži.</string>
+</resources>

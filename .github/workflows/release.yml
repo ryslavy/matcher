@@ -131,7 +131,7 @@ jobs:
             cp -rf patches/addons/* cleanyourtv/addons/
           fi
 
-      - name: Validate All 8 Add-on 31-Locale Resources
+      - name: Validate All 9 Add-on 32-Locale Resources
         run: |
           python3 tools/validate-addon-locales.py --merged-only --upstream-addons cleanyourtv/addons
 
@@ -143,7 +143,7 @@ jobs:
             -PmatcherVersion="${{ steps.ver.outputs.version }}" \
             -PmatcherVersionCode="${{ steps.ver.outputs.version_code }}"
 
-      - name: Build Universal Launcher APK & All 8 Add-on APKs
+      - name: Build Universal Launcher APK & All 9 Add-on APKs
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -172,8 +172,8 @@ jobs:
               "dist/matcher-launcher-v${VER}.apk"
           fi
 
-          # 2. All 8 GlassKit Add-ons (sync versionCode/versionName to release tag & sign with same stable key)
-          ADDONS="brightness sleep-timer headphones bluetooth-connect quiet-hours weather world-clock capacity-stats"
+          # 2. All 9 GlassKit Add-ons (sync versionCode/versionName to release tag & sign with same stable key)
+          ADDONS="brightness sleep-timer headphones bluetooth-connect quiet-hours weather world-clock capacity-stats radio"
           for name in $ADDONS; do
             echo "=== Bumping version & building add-on: $name (v${VER}, versionCode ${VCODE}) ==="
             python3 - "$name" "$VER" "$VCODE" << 'PY'
@@ -237,6 +237,7 @@ jobs:
               ("weather", "io.github.sumyabazar1.weather", "Weather"),
               ("world-clock", "io.github.savioronezero.worldclock", "World Clock"),
               ("capacity-stats", "com.lionlev.tv.capacity", "Capacity Stats"),
+              ("radio", "com.ryslavy.matcher.radio", "Radio"),
           ]
 
           launcher_file = f"matcher-launcher-v{ver}.apk"

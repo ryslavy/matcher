@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">วิทยุ</string>
+    <string name="radio_title">วิทยุ</string>
+    <string name="radio_subtitle">สตรีมวิทยุอินเทอร์เน็ตของคุณ</string>
+    <string name="radio_btn_add">+ เพิ่ม URL</string>
+    <string name="radio_btn_qr">QR มือถือ</string>
+    <string name="radio_btn_search">ค้นหา</string>
+
+    <string name="radio_empty_title">ยังไม่มีสถานี</string>
+    <string name="radio_empty_body">เพิ่ม URL สตรีม MP3, AAC, HLS หรือ Icecast ของคุณเอง นำเข้าเพลย์ลิสต์ CSV / M3U จากมือถือ หรือค้นหาใน Radio Browser</string>
+
+    <string name="radio_status_live">สด</string>
+    <string name="radio_status_buffering">กำลังเชื่อมต่อ\u2026</string>
+    <string name="radio_status_paused">หยุดชั่วคราว</string>
+    <string name="radio_status_error">สตรีมไม่พร้อมใช้งาน</string>
+    <string name="radio_status_reconnecting">กำลังเชื่อมต่อใหม่\u2026</string>
+    <string name="radio_notif_channel">การเล่นวิทยุ</string>
+    <string name="radio_notif_playing">กำลังเล่นวิทยุอินเทอร์เน็ต</string>
+
+    <string name="radio_stations_count">%1$d สถานี</string>
+    <string name="radio_hint_menu">OK เล่น/หยุด \u00B7 กด OK ค้าง ตัวเลือก</string>
+
+    <string name="radio_add_title">เพิ่มสถานี</string>
+    <string name="radio_edit_title">แก้ไขสถานี</string>
+    <string name="radio_field_name">ชื่อสถานี</string>
+    <string name="radio_field_name_hint">เช่น Jazz FM</string>
+    <string name="radio_field_url">URL สตรีม</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">บันทึก</string>
+    <string name="radio_cancel">ยกเลิก</string>
+    <string name="radio_close">ปิด</string>
+    <string name="radio_invalid_input">ระบุชื่อสถานีและ URL สตรีม http(s):// ที่ถูกต้อง</string>
+    <string name="radio_saved_toast">บันทึกสถานีแล้ว</string>
+    <string name="radio_deleted_toast">ลบสถานีแล้ว</string>
+    <string name="radio_imported_toast">นำเข้า %1$d สถานีแล้ว</string>
+
+    <string name="radio_ctx_play">เล่น</string>
+    <string name="radio_ctx_stop">หยุด</string>
+    <string name="radio_ctx_fav_add">ปักหมุดในรายการโปรด</string>
+    <string name="radio_ctx_fav_remove">ลบออกจากรายการโปรด</string>
+    <string name="radio_ctx_edit">แก้ไข</string>
+    <string name="radio_ctx_move_up">เลื่อนขึ้น</string>
+    <string name="radio_ctx_move_down">เลื่อนลง</string>
+    <string name="radio_ctx_delete">ลบ</string>
+
+    <string name="radio_qr_title">จัดการสถานีจากมือถือ</string>
+    <string name="radio_qr_hint">สแกนคิวอาร์โค้ดบน Wi-Fi เดียวกันเพื่อเพิ่มสตรีม แก้ไขสถานี หรือนำเข้า/ส่งออกเพลย์ลิสต์ CSV และ M3U</string>
+    <string name="radio_qr_no_wifi">เชื่อมต่อทีวีกับ Wi-Fi หรืออีเทอร์เน็ตเพื่อใช้ตัวแก้ไขบนมือถือ</string>
+    <string name="radio_qr_failed">ไม่สามารถเริ่มเว็บเซิร์ฟเวอร์ภายในได้</string>
+
+    <string name="radio_search_title">ค้นหา Radio Browser</string>
+    <string name="radio_search_hint">ชื่อสถานี แนวเพลง หรือประเทศ\u2026</string>
+    <string name="radio_search_go">ค้นหา</string>
+    <string name="radio_search_loading">กำลังค้นหา\u2026</string>
+    <string name="radio_search_empty">ไม่พบสถานี ลองใช้คำค้นหาอื่น</string>
+    <string name="radio_search_error">ค้นหาล้มเหลว ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต</string>
+    <string name="radio_search_add">+ เพิ่ม</string>
+    <string name="radio_search_added">บันทึกแล้ว</string>
+    <string name="radio_search_preview">ฟังตัวอย่าง</string>
+    <string name="radio_search_prompt">พิมพ์ชื่อ (เช่น Rock, Jazz, BBC) แล้วกด ค้นหา</string>
+</resources>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rádió</string>
+    <string name="radio_title">Rádió</string>
+    <string name="radio_subtitle">Saját internetrádió-adások</string>
+    <string name="radio_btn_add">+ URL hozzáadása</string>
+    <string name="radio_btn_qr">Telefonos QR</string>
+    <string name="radio_btn_search">Keresés</string>
+
+    <string name="radio_empty_title">Még nincs állomás</string>
+    <string name="radio_empty_body">Adj hozzá saját MP3, AAC, HLS vagy Icecast stream URL-t, importálj CSV / M3U listát telefonról, vagy keress a Radio Browser kínálatában.</string>
+
+    <string name="radio_status_live">ÉLŐ</string>
+    <string name="radio_status_buffering">Csatlakozás\u2026</string>
+    <string name="radio_status_paused">Szüneteltetve</string>
+    <string name="radio_status_error">A stream nem érhető el</string>
+    <string name="radio_status_reconnecting">Újracsatlakozás\u2026</string>
+    <string name="radio_notif_channel">Rádió lejátszása</string>
+    <string name="radio_notif_playing">Internetrádió lejátszása</string>
+
+    <string name="radio_stations_count">%1$d állomás</string>
+    <string name="radio_hint_menu">OK lejátszás/szünet \u00B7 Hosszú OK opciók</string>
+
+    <string name="radio_add_title">Állomás hozzáadása</string>
+    <string name="radio_edit_title">Állomás szerkesztése</string>
+    <string name="radio_field_name">Állomás neve</string>
+    <string name="radio_field_name_hint">pl. Jazz FM</string>
+    <string name="radio_field_url">Stream URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Mentés</string>
+    <string name="radio_cancel">Mégse</string>
+    <string name="radio_close">Bezárás</string>
+    <string name="radio_invalid_input">Adj meg egy állomásnevet és egy érvényes http(s):// URL-t.</string>
+    <string name="radio_saved_toast">Állomás mentve</string>
+    <string name="radio_deleted_toast">Állomás eltávolítva</string>
+    <string name="radio_imported_toast">%1$d állomás importálva</string>
+
+    <string name="radio_ctx_play">Lejátszás</string>
+    <string name="radio_ctx_stop">Leállítás</string>
+    <string name="radio_ctx_fav_add">Kitűzés a kedvencekhez</string>
+    <string name="radio_ctx_fav_remove">Eltávolítás a kedvencekből</string>
+    <string name="radio_ctx_edit">Szerkesztés</string>
+    <string name="radio_ctx_move_up">Mozgatás fel</string>
+    <string name="radio_ctx_move_down">Mozgatás le</string>
+    <string name="radio_ctx_delete">Törlés</string>
+
+    <string name="radio_qr_title">Állomások kezelése telefonról</string>
+    <string name="radio_qr_hint">Olvasd be a QR-kódot ugyanazon a Wi-Fi-n streamek hozzáadásához, szerkesztéséhez vagy CSV &amp; M3U listák importálásához/exportálásához.</string>
+    <string name="radio_qr_no_wifi">Csatlakoztasd a TV-t Wi-Fi-hez vagy Ethernethez a telefonos szerkesztőhöz.</string>
+    <string name="radio_qr_failed">A helyi webszerver indítása sikertelen.</string>
+
+    <string name="radio_search_title">Radio Browser keresés</string>
+    <string name="radio_search_hint">Állomásnév, műfaj vagy ország\u2026</string>
+    <string name="radio_search_go">Keresés</string>
+    <string name="radio_search_loading">Keresés\u2026</string>
+    <string name="radio_search_empty">Nem található állomás. Próbálj más kulcsszót.</string>
+    <string name="radio_search_error">Sikertelen keresés. Ellenőrizd az internetkapcsolatot.</string>
+    <string name="radio_search_add">+ Hozzáadás</string>
+    <string name="radio_search_added">Mentve</string>
+    <string name="radio_search_preview">Előnézet</string>
+    <string name="radio_search_prompt">Írj be egy nevet (pl. Rock, Jazz, BBC), majd nyomd meg a Keresés gombot.</string>
+</resources>

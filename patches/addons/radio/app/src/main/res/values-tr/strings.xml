@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radyo</string>
+    <string name="radio_title">Radyo</string>
+    <string name="radio_subtitle">Özel internet radyo yayınlarınız</string>
+    <string name="radio_btn_add">+ URL Ekle</string>
+    <string name="radio_btn_qr">Telefon QR</string>
+    <string name="radio_btn_search">Ara</string>
+
+    <string name="radio_empty_title">Henüz istasyon yok</string>
+    <string name="radio_empty_body">Kendi MP3, AAC, HLS veya Icecast yayın adreslerinizi ekleyin, telefondan CSV / M3U listesi aktarın ya da Radio Browser rehberinde arayın.</string>
+
+    <string name="radio_status_live">CANLI</string>
+    <string name="radio_status_buffering">Bağlanıyor\u2026</string>
+    <string name="radio_status_paused">Duraklatıldı</string>
+    <string name="radio_status_error">Yayın kullanılamıyor</string>
+    <string name="radio_status_reconnecting">Yeniden bağlanıyor\u2026</string>
+    <string name="radio_notif_channel">Radyo oynatma</string>
+    <string name="radio_notif_playing">İnternet radyosu çalıyor</string>
+
+    <string name="radio_stations_count">%1$d istasyon</string>
+    <string name="radio_hint_menu">OK oynat/duraklat \u00B7 Uzun OK seçenekler</string>
+
+    <string name="radio_add_title">İstasyon ekle</string>
+    <string name="radio_edit_title">İstasyonu düzenle</string>
+    <string name="radio_field_name">İstasyon adı</string>
+    <string name="radio_field_name_hint">örn. Jazz FM</string>
+    <string name="radio_field_url">Yayın URL\'si</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Kaydet</string>
+    <string name="radio_cancel">İptal</string>
+    <string name="radio_close">Kapat</string>
+    <string name="radio_invalid_input">Bir istasyon adı ve geçerli bir http(s):// yayın URL\'si girin.</string>
+    <string name="radio_saved_toast">İstasyon kaydedildi</string>
+    <string name="radio_deleted_toast">İstasyon kaldırıldı</string>
+    <string name="radio_imported_toast">%1$d istasyon aktarıldı</string>
+
+    <string name="radio_ctx_play">Oynat</string>
+    <string name="radio_ctx_stop">Durdur</string>
+    <string name="radio_ctx_fav_add">Favorilere sabitle</string>
+    <string name="radio_ctx_fav_remove">Favorilerden kaldır</string>
+    <string name="radio_ctx_edit">Düzenle</string>
+    <string name="radio_ctx_move_up">Yukarı taşı</string>
+    <string name="radio_ctx_move_down">Aşağı taşı</string>
+    <string name="radio_ctx_delete">Sil</string>
+
+    <string name="radio_qr_title">İstasyonları telefondan yönetin</string>
+    <string name="radio_qr_hint">Yayın eklemek, istasyonları düzenlemek veya CSV &amp; M3U listelerini içe/dışa aktarmak için aynı Wi-Fi ağında QR kodu tarayın.</string>
+    <string name="radio_qr_no_wifi">Telefon düzenleyicisi için TV\'yi Wi-Fi veya Ethernet ağına bağlayın.</string>
+    <string name="radio_qr_failed">Yerel web sunucusu başlatılamadı.</string>
+
+    <string name="radio_search_title">Radio Browser\'da Ara</string>
+    <string name="radio_search_hint">İstasyon adı, tür veya ülke\u2026</string>
+    <string name="radio_search_go">Ara</string>
+    <string name="radio_search_loading">Aranıyor\u2026</string>
+    <string name="radio_search_empty">İstasyon bulunamadı. Başka bir kelime deneyin.</string>
+    <string name="radio_search_error">Arama başarısız. İnternet bağlantınızı kontrol edin.</string>
+    <string name="radio_search_add">+ Ekle</string>
+    <string name="radio_search_added">Kaydedildi</string>
+    <string name="radio_search_preview">Ön dinleme</string>
+    <string name="radio_search_prompt">Bir ad yazın (örn. Rock, Jazz, BBC) ve Ara\'ya basın.</string>
+</resources>

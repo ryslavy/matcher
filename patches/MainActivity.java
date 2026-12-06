@@ -818,7 +818,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             dockDecoration = new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames,
                     cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand, singleRow, cfg.dockBandAll, compactDock);
             if (cfg.dockGlass) {
-                dockDecoration.setBackdropSources(root, wallpaperPlayer, heroArt, this::pillAmbientColor);
+                dockDecoration.setBackdropSources(root, wallpaperPlayer, heroArt, ambient, this::pillAmbientColor);
                 dockDecoration.attachBackdropHost(grid);
             }
             grid.addItemDecoration(dockDecoration);
@@ -1159,7 +1159,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // Apply the same live frosted-glass blurred backdrop as the dock to EVERY top-right button.
         for (int i = 0; i < topButtonsBar.getChildCount(); i++) {
             View pill = topButtonsBar.getChildAt(i);
-            pill.setBackground(new FrostedPillDrawable(pill, root, wallpaperPlayer, heroArt, this::pillAmbientColor, density, 21f * density));
+            pill.setBackground(new FrostedPillDrawable(pill, root, wallpaperPlayer, heroArt, ambient, this::pillAmbientColor, density, 21f * density));
         }
         topButtonsBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             invalidateTopButtons();
@@ -2799,7 +2799,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             "io.github.maxhayim.quiethours",
             "io.github.sumyabazar1.weather",
             "io.github.savioronezero.worldclock",
-            "com.lionlev.tv.capacity"
+            "com.lionlev.tv.capacity",
+            "com.ryslavy.matcher.radio"
     };
 
     static boolean isGlassAddon(String pkg) {
@@ -4490,7 +4491,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         long now = SystemClock.uptimeMillis();
-        if (includeTopPillsNow || now - lastSmoothTopPillInvalidationMs >= 48L) {
+        if (includeTopPillsNow || now - lastSmoothTopPillInvalidationMs >= 24L) {
             lastSmoothTopPillInvalidationMs = now;
             invalidateTopButtons();
         }
@@ -4838,7 +4839,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (ambientGlow) ambient.animate().alpha(0f).setDuration(300).start();
             heroArt.animate().alpha(0f).setDuration(300L)
                     .setInterpolator(Motion.easeOutExpo())
-                    .withEndAction(this::invalidateGlassBackdrops).start();
+                    .setUpdateListener(va -> invalidateDockTintSmooth(false))
+                    .withEndAction(() -> invalidateDockTintSmooth(true)).start();
         } else {
             hero.setAlpha(0f);
             ambient.setAlpha(0f);
@@ -5817,7 +5819,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 // An open lock on the plain glass button, or the closed lock outlined in green like the pill (solid
                 // while focused); the words go to talkback.
                 btnVpn.setContentDescription(getString(up ? R.string.vpn : R.string.vpn_off));
-                btnVpn.setBackground(new FrostedPillDrawable(btnVpn, root, wallpaperPlayer, heroArt, this::pillAmbientColor,
+                btnVpn.setBackground(new FrostedPillDrawable(btnVpn, root, wallpaperPlayer, heroArt, ambient, this::pillAmbientColor,
                         density, 21f * density, up ? VpnBadge.GREEN : 0));
                 btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(VpnBadge.iconOnlyLock(up), 0, 0, 0);
                 btnVpn.setCompoundDrawableTintList(up ? ink : plainVpnInk);
@@ -5826,7 +5828,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             btnVpn.setText(up ? R.string.vpn : R.string.vpn_off);
             btnVpn.setTextColor(ink);
-            btnVpn.setBackground(new FrostedPillDrawable(btnVpn, root, wallpaperPlayer, heroArt, this::pillAmbientColor,
+            btnVpn.setBackground(new FrostedPillDrawable(btnVpn, root, wallpaperPlayer, heroArt, ambient, this::pillAmbientColor,
                     density, 21f * density, up ? VpnBadge.GREEN : VpnBadge.RED));
             btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(up ? R.drawable.ic_lock : 0, 0, 0, 0);
             btnVpn.setCompoundDrawableTintList(ink);

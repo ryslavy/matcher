@@ -272,6 +272,11 @@ public class NewFeaturesTest {
         String serMap = FeaturePrefs.serializeStringMap(labels);
         assertEquals(labels, FeaturePrefs.parseStringMap(serMap));
 
+        Map<String, String> merged = Config.packageMap(Arrays.asList(
+                "com.netflix.ninja=Netflix",
+                "com.netflix.ninja=Netflix 4K"));
+        assertEquals("Netflix 4K", merged.get("com.netflix.ninja"));
+
         List<String> hidden = QrConfigServer.parseHiddenAppsText(
                 "com.foo.bar, com.baz.qux\ncom.foo.bar\nnodots\n");
         assertEquals(Arrays.asList("com.foo.bar", "com.baz.qux"), hidden);

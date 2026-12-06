@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Dine egne internetradiostreams</string>
+    <string name="radio_btn_add">+ Tilføj URL</string>
+    <string name="radio_btn_qr">Telefon-QR</string>
+    <string name="radio_btn_search">Søg</string>
+
+    <string name="radio_empty_title">Ingen stationer endnu</string>
+    <string name="radio_empty_body">Tilføj dine egne MP3-, AAC-, HLS- eller Icecast-streams, importér en CSV-/M3U-afspilningsliste fra telefonen, eller søg i Radio Browser.</string>
+
+    <string name="radio_status_live">LIVE</string>
+    <string name="radio_status_buffering">Forbinder\u2026</string>
+    <string name="radio_status_paused">Pauset</string>
+    <string name="radio_status_error">Stream utilgængelig</string>
+    <string name="radio_status_reconnecting">Genopretter forbindelse\u2026</string>
+    <string name="radio_notif_channel">Radioafspilning</string>
+    <string name="radio_notif_playing">Afspiller internetradio</string>
+
+    <string name="radio_stations_count">%1$d stationer</string>
+    <string name="radio_hint_menu">OK afspil/pause \u00B7 Hold OK for valg</string>
+
+    <string name="radio_add_title">Tilføj station</string>
+    <string name="radio_edit_title">Rediger station</string>
+    <string name="radio_field_name">Stationsnavn</string>
+    <string name="radio_field_name_hint">f.eks. Jazz FM</string>
+    <string name="radio_field_url">Stream-URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Gem</string>
+    <string name="radio_cancel">Annuller</string>
+    <string name="radio_close">Luk</string>
+    <string name="radio_invalid_input">Indtast et stationsnavn og en gyldig http(s)://-URL.</string>
+    <string name="radio_saved_toast">Station gemt</string>
+    <string name="radio_deleted_toast">Station fjernet</string>
+    <string name="radio_imported_toast">Importerede %1$d stationer</string>
+
+    <string name="radio_ctx_play">Afspil</string>
+    <string name="radio_ctx_stop">Stop</string>
+    <string name="radio_ctx_fav_add">Føj til favoritter</string>
+    <string name="radio_ctx_fav_remove">Fjern fra favoritter</string>
+    <string name="radio_ctx_edit">Rediger</string>
+    <string name="radio_ctx_move_up">Flyt op</string>
+    <string name="radio_ctx_move_down">Flyt ned</string>
+    <string name="radio_ctx_delete">Slet</string>
+
+    <string name="radio_qr_title">Administrer stationer fra telefon</string>
+    <string name="radio_qr_hint">Scan QR-koden på samme Wi-Fi for at tilføje streams, redigere stationer eller importere/eksportere CSV- &amp; M3U-lister.</string>
+    <string name="radio_qr_no_wifi">Forbind TV\'et til Wi-Fi eller kabel for at bruge telefonredigering.</string>
+    <string name="radio_qr_failed">Kunne ikke starte lokal webserver.</string>
+
+    <string name="radio_search_title">Søg i Radio Browser</string>
+    <string name="radio_search_hint">Stationsnavn, genre eller land\u2026</string>
+    <string name="radio_search_go">Søg</string>
+    <string name="radio_search_loading">Søger\u2026</string>
+    <string name="radio_search_empty">Ingen stationer fundet. Prøv et andet søgeord.</string>
+    <string name="radio_search_error">Søgning mislykkedes. Tjek internetforbindelsen.</string>
+    <string name="radio_search_add">+ Tilføj</string>
+    <string name="radio_search_added">Gemt</string>
+    <string name="radio_search_preview">Prøvelyt</string>
+    <string name="radio_search_prompt">Skriv et navn (f.eks. Rock, Jazz, BBC) og tryk på Søg.</string>
+</resources>

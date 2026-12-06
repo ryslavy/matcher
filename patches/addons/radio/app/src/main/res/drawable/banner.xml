@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="20"
+                android:startY="10"
+                android:endX="300"
+                android:endY="170"
+                android:type="linear">
+                <item android:color="#FF3A132F" android:offset="0" />
+                <item android:color="#FF18142B" android:offset="0.52" />
+                <item android:color="#FF0E213A" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Soft coral & cyan glow blobs -->
+    <path android:fillColor="#30F43F5E" android:pathData="M112,24 A66,66 0 1,1 111.99,24 Z" />
+    <path android:fillColor="#2638BDF8" android:pathData="M210,36 A58,58 0 1,1 209.99,36 Z" />
+    <!-- Outer waves -->
+    <path
+        android:pathData="M115,48 C96,68 96,102 115,122"
+        android:strokeWidth="7"
+        android:strokeColor="#A8FB7185"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M205,48 C224,68 224,102 205,122"
+        android:strokeWidth="7"
+        android:strokeColor="#A838BDF8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Inner waves -->
+    <path
+        android:pathData="M132,62 C120,74 120,96 132,108"
+        android:strokeWidth="7.2"
+        android:strokeColor="#F0FB7185"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M188,62 C200,74 200,96 188,108"
+        android:strokeWidth="7.2"
+        android:strokeColor="#F038BDF8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Mast & transmitter node -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M160,72 A13,13 0 1,1 159.99,72 Z" />
+    <path
+        android:pathData="M160,92 L160,144 M142,144 L178,144 M149,118 L171,118"
+        android:strokeWidth="7.5"
+        android:strokeColor="#F5FFFFFF"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Le tue radio internet personalizzate</string>
+    <string name="radio_btn_add">+ Aggiungi URL</string>
+    <string name="radio_btn_qr">QR telefono</string>
+    <string name="radio_btn_search">Cerca</string>
+
+    <string name="radio_empty_title">Nessuna stazione</string>
+    <string name="radio_empty_body">Aggiungi i tuoi URL di streaming MP3, AAC, HLS o Icecast, importa una playlist CSV / M3U dal telefono o cerca nella directory Radio Browser.</string>
+
+    <string name="radio_status_live">IN DIRETTA</string>
+    <string name="radio_status_buffering">Connessione\u2026</string>
+    <string name="radio_status_paused">In pausa</string>
+    <string name="radio_status_error">Stream non disponibile</string>
+    <string name="radio_status_reconnecting">Riconnessione\u2026</string>
+    <string name="radio_notif_channel">Riproduzione radio</string>
+    <string name="radio_notif_playing">Riproduzione radio internet</string>
+
+    <string name="radio_stations_count">%1$d stazioni</string>
+    <string name="radio_hint_menu">OK riproduci/pausa \u00B7 Tieni OK opzioni</string>
+
+    <string name="radio_add_title">Aggiungi stazione</string>
+    <string name="radio_edit_title">Modifica stazione</string>
+    <string name="radio_field_name">Nome stazione</string>
+    <string name="radio_field_name_hint">es. Jazz FM</string>
+    <string name="radio_field_url">URL stream</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Salva</string>
+    <string name="radio_cancel">Annulla</string>
+    <string name="radio_close">Chiudi</string>
+    <string name="radio_invalid_input">Inserisci un nome stazione e un URL http(s):// valido.</string>
+    <string name="radio_saved_toast">Stazione salvata</string>
+    <string name="radio_deleted_toast">Stazione rimossa</string>
+    <string name="radio_imported_toast">%1$d stazioni importate</string>
+
+    <string name="radio_ctx_play">Riproduci</string>
+    <string name="radio_ctx_stop">Ferma</string>
+    <string name="radio_ctx_fav_add">Aggiungi ai preferiti</string>
+    <string name="radio_ctx_fav_remove">Rimuovi dai preferiti</string>
+    <string name="radio_ctx_edit">Modifica</string>
+    <string name="radio_ctx_move_up">Sposta su</string>
+    <string name="radio_ctx_move_down">Sposta giù</string>
+    <string name="radio_ctx_delete">Elimina</string>
+
+    <string name="radio_qr_title">Gestisci stazioni dal telefono</string>
+    <string name="radio_qr_hint">Scansiona il codice QR sulla stessa rete Wi-Fi per aggiungere stream, modificare stazioni o importare/esportare playlist CSV e M3U.</string>
+    <string name="radio_qr_no_wifi">Collega la TV al Wi-Fi o Ethernet per usare l\'editor da telefono.</string>
+    <string name="radio_qr_failed">Impossibile avviare il server web locale.</string>
+
+    <string name="radio_search_title">Cerca su Radio Browser</string>
+    <string name="radio_search_hint">Nome stazione, genere o paese\u2026</string>
+    <string name="radio_search_go">Cerca</string>
+    <string name="radio_search_loading">Ricerca\u2026</string>
+    <string name="radio_search_empty">Nessuna stazione trovata. Prova un\'altra parola chiave.</string>
+    <string name="radio_search_error">Ricerca non riuscita. Controlla la connessione internet.</string>
+    <string name="radio_search_add">+ Aggiungi</string>
+    <string name="radio_search_added">Salvata</string>
+    <string name="radio_search_preview">Anteprima</string>
+    <string name="radio_search_prompt">Digita un nome (es. Rock, Jazz, BBC) e premi Cerca.</string>
+</resources>

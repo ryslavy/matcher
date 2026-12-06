@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Dina egna webbradioströmmar</string>
+    <string name="radio_btn_add">+ Lägg till URL</string>
+    <string name="radio_btn_qr">Mobil-QR</string>
+    <string name="radio_btn_search">Sök</string>
+
+    <string name="radio_empty_title">Inga kanaler än</string>
+    <string name="radio_empty_body">Lägg till egna MP3-, AAC-, HLS- eller Icecast-strömmar, importera en CSV-/M3U-spellista från mobilen eller sök i Radio Browser.</string>
+
+    <string name="radio_status_live">LIVE</string>
+    <string name="radio_status_buffering">Ansluter\u2026</string>
+    <string name="radio_status_paused">Pausad</string>
+    <string name="radio_status_error">Strömmen är inte tillgänglig</string>
+    <string name="radio_status_reconnecting">Återansluter\u2026</string>
+    <string name="radio_notif_channel">Radiouppspelning</string>
+    <string name="radio_notif_playing">Spelar webbradio</string>
+
+    <string name="radio_stations_count">%1$d kanaler</string>
+    <string name="radio_hint_menu">OK spela/pausa \u00B7 Håll OK för val</string>
+
+    <string name="radio_add_title">Lägg till kanal</string>
+    <string name="radio_edit_title">Redigera kanal</string>
+    <string name="radio_field_name">Kanalnamn</string>
+    <string name="radio_field_name_hint">t.ex. Jazz FM</string>
+    <string name="radio_field_url">Ström-URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Spara</string>
+    <string name="radio_cancel">Avbryt</string>
+    <string name="radio_close">Stäng</string>
+    <string name="radio_invalid_input">Ange ett kanalnamn och en giltig http(s)://-URL.</string>
+    <string name="radio_saved_toast">Kanal sparad</string>
+    <string name="radio_deleted_toast">Kanal borttagen</string>
+    <string name="radio_imported_toast">Importerade %1$d kanaler</string>
+
+    <string name="radio_ctx_play">Spela</string>
+    <string name="radio_ctx_stop">Stoppa</string>
+    <string name="radio_ctx_fav_add">Fäst i favoriter</string>
+    <string name="radio_ctx_fav_remove">Ta bort från favoriter</string>
+    <string name="radio_ctx_edit">Redigera</string>
+    <string name="radio_ctx_move_up">Flytta upp</string>
+    <string name="radio_ctx_move_down">Flytta ned</string>
+    <string name="radio_ctx_delete">Ta bort</string>
+
+    <string name="radio_qr_title">Hantera kanaler från mobilen</string>
+    <string name="radio_qr_hint">Skanna QR-koden på samma Wi-Fi för att lägga till strömmar, redigera kanaler eller importera/exportera CSV- &amp; M3U-listor.</string>
+    <string name="radio_qr_no_wifi">Anslut TV:n till Wi-Fi eller Ethernet för att använda mobilredigeraren.</string>
+    <string name="radio_qr_failed">Kunde inte starta lokal webbserver.</string>
+
+    <string name="radio_search_title">Sök i Radio Browser</string>
+    <string name="radio_search_hint">Kanalnamn, genre eller land\u2026</string>
+    <string name="radio_search_go">Sök</string>
+    <string name="radio_search_loading">Söker\u2026</string>
+    <string name="radio_search_empty">Inga kanaler hittades. Prova ett annat sökord.</string>
+    <string name="radio_search_error">Sökningen misslyckades. Kontrollera internetanslutningen.</string>
+    <string name="radio_search_add">+ Lägg till</string>
+    <string name="radio_search_added">Sparad</string>
+    <string name="radio_search_preview">Förhandslyssna</string>
+    <string name="radio_search_prompt">Skriv ett namn (t.ex. Rock, Jazz, BBC) och tryck på Sök.</string>
+</resources>

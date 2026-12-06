@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Luồng radio internet tùy chỉnh của bạn</string>
+    <string name="radio_btn_add">+ Thêm URL</string>
+    <string name="radio_btn_qr">QR điện thoại</string>
+    <string name="radio_btn_search">Tìm kiếm</string>
+
+    <string name="radio_empty_title">Chưa có đài nào</string>
+    <string name="radio_empty_body">Tự thêm URL luồng MP3, AAC, HLS hoặc Icecast, nhập danh sách phát CSV / M3U từ điện thoại, hoặc tìm trong danh bạ Radio Browser.</string>
+
+    <string name="radio_status_live">TRỰC TIẾP</string>
+    <string name="radio_status_buffering">Đang kết nối\u2026</string>
+    <string name="radio_status_paused">Tạm dừng</string>
+    <string name="radio_status_error">Luồng không khả dụng</string>
+    <string name="radio_status_reconnecting">Đang kết nối lại\u2026</string>
+    <string name="radio_notif_channel">Phát radio</string>
+    <string name="radio_notif_playing">Đang phát radio internet</string>
+
+    <string name="radio_stations_count">%1$d đài</string>
+    <string name="radio_hint_menu">OK phát/tạm dừng \u00B7 Giữ OK tùy chọn</string>
+
+    <string name="radio_add_title">Thêm đài</string>
+    <string name="radio_edit_title">Sửa đài</string>
+    <string name="radio_field_name">Tên đài</string>
+    <string name="radio_field_name_hint">vd. Jazz FM</string>
+    <string name="radio_field_url">URL luồng</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Lưu</string>
+    <string name="radio_cancel">Hủy</string>
+    <string name="radio_close">Đóng</string>
+    <string name="radio_invalid_input">Nhập tên đài và URL luồng http(s):// hợp lệ.</string>
+    <string name="radio_saved_toast">Đã lưu đài</string>
+    <string name="radio_deleted_toast">Đã xóa đài</string>
+    <string name="radio_imported_toast">Đã nhập %1$d đài</string>
+
+    <string name="radio_ctx_play">Phát</string>
+    <string name="radio_ctx_stop">Dừng</string>
+    <string name="radio_ctx_fav_add">Ghim vào yêu thích</string>
+    <string name="radio_ctx_fav_remove">Bỏ khỏi yêu thích</string>
+    <string name="radio_ctx_edit">Sửa</string>
+    <string name="radio_ctx_move_up">Lên trên</string>
+    <string name="radio_ctx_move_down">Xuống dưới</string>
+    <string name="radio_ctx_delete">Xóa</string>
+
+    <string name="radio_qr_title">Quản lý đài từ điện thoại</string>
+    <string name="radio_qr_hint">Quét mã QR trên cùng mạng Wi-Fi để thêm luồng, sửa đài hoặc nhập/xuất danh sách phát CSV &amp; M3U.</string>
+    <string name="radio_qr_no_wifi">Kết nối TV với Wi-Fi hoặc Ethernet để dùng trình sửa trên điện thoại.</string>
+    <string name="radio_qr_failed">Không thể khởi động máy chủ web cục bộ.</string>
+
+    <string name="radio_search_title">Tìm trên Radio Browser</string>
+    <string name="radio_search_hint">Tên đài, thể loại hoặc quốc gia\u2026</string>
+    <string name="radio_search_go">Tìm</string>
+    <string name="radio_search_loading">Đang tìm\u2026</string>
+    <string name="radio_search_empty">Không tìm thấy đài nào. Thử từ khóa khác.</string>
+    <string name="radio_search_error">Tìm kiếm thất bại. Kiểm tra kết nối mạng.</string>
+    <string name="radio_search_add">+ Thêm</string>
+    <string name="radio_search_added">Đã lưu</string>
+    <string name="radio_search_preview">Nghe thử</string>
+    <string name="radio_search_prompt">Nhập tên (vd. Rock, Jazz, BBC) rồi nhấn Tìm.</string>
+</resources>

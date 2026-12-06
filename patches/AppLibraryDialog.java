@@ -577,6 +577,7 @@ final class AppLibraryDialog {
                     if (!pkg.equals(self) && !LibraryApps.excludedFromCatalog(excludedApps, pkg) && !unique.containsKey(pkg)) unique.put(pkg, info);
                 }
             }
+            Map<String, String> customLabels = Config.load(activity).appLabels;
             Map<String, String> names = new HashMap<>();
             Map<String, Long> installed = new HashMap<>();
             Map<String, Long> updatedMap = new HashMap<>();
@@ -596,7 +597,8 @@ final class AppLibraryDialog {
                     known = new Known(updated, loadLabel(pm, entry.getValue()));
                     KNOWN.put(pkg, known);
                 }
-                names.put(pkg, known.label);
+                String custom = customLabels.get(pkg);
+                names.put(pkg, (custom != null && !custom.isEmpty()) ? Cards.cleanLabel(custom, pkg) : known.label);
             }
             KNOWN.keySet().retainAll(unique.keySet());
             final List<String> savedOrder = selectionMode ? null : loadCustomOrder();
@@ -886,7 +888,10 @@ final class AppLibraryDialog {
         String pkg = app.activityInfo.packageName;
         String cached = labels.get(pkg);
         if (cached != null) return cached;
-        String value = loadLabel(activity.getPackageManager(), app);
+        String custom = Config.load(activity).appLabels.get(pkg);
+        String value = (custom != null && !custom.isEmpty())
+                ? Cards.cleanLabel(custom, pkg)
+                : loadLabel(activity.getPackageManager(), app);
         labels.put(pkg, value);
         return value;
     }

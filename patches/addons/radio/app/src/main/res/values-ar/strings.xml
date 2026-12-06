@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">الراديو</string>
+    <string name="radio_title">الراديو</string>
+    <string name="radio_subtitle">محطات بث الراديو الخاصة بك</string>
+    <string name="radio_btn_add">+ إضافة رابط</string>
+    <string name="radio_btn_qr">رمز QR للهاتف</string>
+    <string name="radio_btn_search">بحث</string>
+
+    <string name="radio_empty_title">لا توجد محطات بعد</string>
+    <string name="radio_empty_body">أضف روابط MP3 أو AAC أو HLS أو Icecast الخاصة بك، أو استورد قائمة CSV / M3U من هاتفك، أو ابحث في دليل Radio Browser.</string>
+
+    <string name="radio_status_live">مباشر</string>
+    <string name="radio_status_buffering">جارٍ الاتصال\u2026</string>
+    <string name="radio_status_paused">متوقف مؤقتًا</string>
+    <string name="radio_status_error">البث غير متاح</string>
+    <string name="radio_status_reconnecting">جارٍ إعادة الاتصال\u2026</string>
+    <string name="radio_notif_channel">تشغيل الراديو</string>
+    <string name="radio_notif_playing">يتم تشغيل راديو الإنترنت</string>
+
+    <string name="radio_stations_count">%1$d محطة</string>
+    <string name="radio_hint_menu">OK تشغيل/إيقاف \u00B7 ضغط مطوّل على OK للخيارات</string>
+
+    <string name="radio_add_title">إضافة محطة</string>
+    <string name="radio_edit_title">تعديل المحطة</string>
+    <string name="radio_field_name">اسم المحطة</string>
+    <string name="radio_field_name_hint">مثال: Jazz FM</string>
+    <string name="radio_field_url">رابط البث</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">حفظ</string>
+    <string name="radio_cancel">إلغاء</string>
+    <string name="radio_close">إغلاق</string>
+    <string name="radio_invalid_input">أدخل اسم المحطة ورابط بث صالحًا يبدأ بـ http(s)://.</string>
+    <string name="radio_saved_toast">تم حفظ المحطة</string>
+    <string name="radio_deleted_toast">تمت إزالة المحطة</string>
+    <string name="radio_imported_toast">تم استيراد %1$d محطة</string>
+
+    <string name="radio_ctx_play">تشغيل</string>
+    <string name="radio_ctx_stop">إيقاف</string>
+    <string name="radio_ctx_fav_add">تثبيت في المفضلة</string>
+    <string name="radio_ctx_fav_remove">إزالة من المفضلة</string>
+    <string name="radio_ctx_edit">تعديل</string>
+    <string name="radio_ctx_move_up">تحريك لأعلى</string>
+    <string name="radio_ctx_move_down">تحريك لأسفل</string>
+    <string name="radio_ctx_delete">حذف</string>
+
+    <string name="radio_qr_title">إدارة المحطات من الهاتف</string>
+    <string name="radio_qr_hint">امسح رمز QR على نفس شبكة Wi-Fi لإضافة البث أو تعديل المحطات أو استيراد وتصدير قوائم CSV &amp; M3U.</string>
+    <string name="radio_qr_no_wifi">صِل التلفاز بشبكة Wi-Fi أو Ethernet لاستخدام محرر الهاتف.</string>
+    <string name="radio_qr_failed">تعذر بدء تشغيل خادم الويب المحلي.</string>
+
+    <string name="radio_search_title">البحث في Radio Browser</string>
+    <string name="radio_search_hint">اسم المحطة أو النوع أو البلد\u2026</string>
+    <string name="radio_search_go">بحث</string>
+    <string name="radio_search_loading">جارٍ البحث\u2026</string>
+    <string name="radio_search_empty">لم يتم العثور على محطات. جرّب كلمة أخرى.</string>
+    <string name="radio_search_error">فشل البحث. تحقّق من الاتصال بالإنترنت.</string>
+    <string name="radio_search_add">+ إضافة</string>
+    <string name="radio_search_added">تم الحفظ</string>
+    <string name="radio_search_preview">معاينة</string>
+    <string name="radio_search_prompt">اكتب اسمًا (مثل Rock أو Jazz أو BBC) واضغط على بحث.</string>
+</resources>

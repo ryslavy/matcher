@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Streaming radio internet Anda</string>
+    <string name="radio_btn_add">+ Tambah URL</string>
+    <string name="radio_btn_qr">QR Ponsel</string>
+    <string name="radio_btn_search">Cari</string>
+
+    <string name="radio_empty_title">Belum ada stasiun</string>
+    <string name="radio_empty_body">Tambahkan URL stream MP3, AAC, HLS, atau Icecast Anda sendiri, impor daftar putar CSV / M3U dari ponsel, atau cari di direktori Radio Browser.</string>
+
+    <string name="radio_status_live">LANGSUNG</string>
+    <string name="radio_status_buffering">Menghubungkan\u2026</string>
+    <string name="radio_status_paused">Dijeda</string>
+    <string name="radio_status_error">Stream tidak tersedia</string>
+    <string name="radio_status_reconnecting">Menghubungkan ulang\u2026</string>
+    <string name="radio_notif_channel">Pemutaran radio</string>
+    <string name="radio_notif_playing">Memutar radio internet</string>
+
+    <string name="radio_stations_count">%1$d stasiun</string>
+    <string name="radio_hint_menu">OK putar/jeda \u00B7 Tahan OK opsi</string>
+
+    <string name="radio_add_title">Tambah stasiun</string>
+    <string name="radio_edit_title">Edit stasiun</string>
+    <string name="radio_field_name">Nama stasiun</string>
+    <string name="radio_field_name_hint">mis. Jazz FM</string>
+    <string name="radio_field_url">URL stream</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Simpan</string>
+    <string name="radio_cancel">Batal</string>
+    <string name="radio_close">Tutup</string>
+    <string name="radio_invalid_input">Masukkan nama stasiun dan URL stream http(s):// yang valid.</string>
+    <string name="radio_saved_toast">Stasiun disimpan</string>
+    <string name="radio_deleted_toast">Stasiun dihapus</string>
+    <string name="radio_imported_toast">%1$d stasiun diimpor</string>
+
+    <string name="radio_ctx_play">Putar</string>
+    <string name="radio_ctx_stop">Hentikan</string>
+    <string name="radio_ctx_fav_add">Sematkan ke favorit</string>
+    <string name="radio_ctx_fav_remove">Hapus dari favorit</string>
+    <string name="radio_ctx_edit">Edit</string>
+    <string name="radio_ctx_move_up">Naikkan</string>
+    <string name="radio_ctx_move_down">Turunkan</string>
+    <string name="radio_ctx_delete">Hapus</string>
+
+    <string name="radio_qr_title">Kelola stasiun dari ponsel</string>
+    <string name="radio_qr_hint">Pindai kode QR di Wi-Fi yang sama untuk menambah stream, mengedit stasiun, atau mengimpor/mengekspor daftar putar CSV &amp; M3U.</string>
+    <string name="radio_qr_no_wifi">Hubungkan TV ke Wi-Fi atau Ethernet untuk menggunakan editor ponsel.</string>
+    <string name="radio_qr_failed">Tidak dapat memulai server web lokal.</string>
+
+    <string name="radio_search_title">Cari Radio Browser</string>
+    <string name="radio_search_hint">Nama stasiun, genre, atau negara\u2026</string>
+    <string name="radio_search_go">Cari</string>
+    <string name="radio_search_loading">Mencari\u2026</string>
+    <string name="radio_search_empty">Stasiun tidak ditemukan. Coba kata kunci lain.</string>
+    <string name="radio_search_error">Pencarian gagal. Periksa koneksi internet.</string>
+    <string name="radio_search_add">+ Tambah</string>
+    <string name="radio_search_added">Tersimpan</string>
+    <string name="radio_search_preview">Pratinjau</string>
+    <string name="radio_search_prompt">Ketik nama (mis. Rock, Jazz, BBC) lalu tekan Cari.</string>
+</resources>

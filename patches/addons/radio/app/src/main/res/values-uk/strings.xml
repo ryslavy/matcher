@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Радіо</string>
+    <string name="radio_title">Радіо</string>
+    <string name="radio_subtitle">Ваші власні потоки інтернет-радіо</string>
+    <string name="radio_btn_add">+ Додати URL</string>
+    <string name="radio_btn_qr">QR телефон</string>
+    <string name="radio_btn_search">Пошук</string>
+
+    <string name="radio_empty_title">Станцій ще немає</string>
+    <string name="radio_empty_body">Додайте власні URL-потоки MP3, AAC, HLS чи Icecast, імпортуйте список CSV / M3U з телефону або знайдіть у каталозі Radio Browser.</string>
+
+    <string name="radio_status_live">НАЖИВО</string>
+    <string name="radio_status_buffering">Підключення\u2026</string>
+    <string name="radio_status_paused">Пауза</string>
+    <string name="radio_status_error">Потік недоступний</string>
+    <string name="radio_status_reconnecting">Повторне підключення\u2026</string>
+    <string name="radio_notif_channel">Відтворення радіо</string>
+    <string name="radio_notif_playing">Грає інтернет-радіо</string>
+
+    <string name="radio_stations_count">Станцій: %1$d</string>
+    <string name="radio_hint_menu">OK пуск/пауза \u00B7 Утрим. OK опції</string>
+
+    <string name="radio_add_title">Додати станцію</string>
+    <string name="radio_edit_title">Редагувати станцію</string>
+    <string name="radio_field_name">Назва станції</string>
+    <string name="radio_field_name_hint">напр. Jazz FM</string>
+    <string name="radio_field_url">URL потоку</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Зберегти</string>
+    <string name="radio_cancel">Скасувати</string>
+    <string name="radio_close">Закрити</string>
+    <string name="radio_invalid_input">Введіть назву станції та дійсний URL потоку http(s)://.</string>
+    <string name="radio_saved_toast">Станцію збережено</string>
+    <string name="radio_deleted_toast">Станцію видалено</string>
+    <string name="radio_imported_toast">Імпортовано станцій: %1$d</string>
+
+    <string name="radio_ctx_play">Відтворити</string>
+    <string name="radio_ctx_stop">Зупинити</string>
+    <string name="radio_ctx_fav_add">Закріпити в обраному</string>
+    <string name="radio_ctx_fav_remove">Прибрати з обраного</string>
+    <string name="radio_ctx_edit">Редагувати</string>
+    <string name="radio_ctx_move_up">Перемістити вгору</string>
+    <string name="radio_ctx_move_down">Перемістити вниз</string>
+    <string name="radio_ctx_delete">Видалити</string>
+
+    <string name="radio_qr_title">Керування станціями з телефону</string>
+    <string name="radio_qr_hint">Відскануйте QR-код у тій самій мережі Wi-Fi, щоб додавати потоки, редагувати станції або імпортувати/експортувати списки CSV &amp; M3U.</string>
+    <string name="radio_qr_no_wifi">Підключіть ТБ до Wi-Fi або Ethernet для редактора на телефоні.</string>
+    <string name="radio_qr_failed">Не вдалося запустити локальний вебсервер.</string>
+
+    <string name="radio_search_title">Пошук у Radio Browser</string>
+    <string name="radio_search_hint">Назва станції, жанр або країна\u2026</string>
+    <string name="radio_search_go">Знайти</string>
+    <string name="radio_search_loading">Пошук\u2026</string>
+    <string name="radio_search_empty">Станцій не знайдено. Спробуйте інше слово.</string>
+    <string name="radio_search_error">Помилка пошуку. Перевірте інтернет-з\'єднання.</string>
+    <string name="radio_search_add">+ Додати</string>
+    <string name="radio_search_added">Збережено</string>
+    <string name="radio_search_preview">Прослухати</string>
+    <string name="radio_search_prompt">Введіть назву (напр. Rock, Jazz, BBC) і натисніть Знайти.</string>
+</resources>

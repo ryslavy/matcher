@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">רדיו</string>
+    <string name="radio_title">רדיו</string>
+    <string name="radio_subtitle">שידורי הרדיו המותאמים שלך</string>
+    <string name="radio_btn_add">+ הוסף כתובת</string>
+    <string name="radio_btn_qr">QR לטלפון</string>
+    <string name="radio_btn_search">חיפוש</string>
+
+    <string name="radio_empty_title">אין תחנות עדיין</string>
+    <string name="radio_empty_body">הוסף כתובות MP3, AAC, HLS או Icecast משלך, ייבא רשימת CSV / M3U מהטלפון, או חפש במדריך Radio Browser.</string>
+
+    <string name="radio_status_live">שידור חי</string>
+    <string name="radio_status_buffering">מתחבר\u2026</string>
+    <string name="radio_status_paused">מושהה</string>
+    <string name="radio_status_error">השידור אינו זמין</string>
+    <string name="radio_status_reconnecting">מתחבר מחדש\u2026</string>
+    <string name="radio_notif_channel">השמעת רדיו</string>
+    <string name="radio_notif_playing">מנגן רדיו אינטרנט</string>
+
+    <string name="radio_stations_count">%1$d תחנות</string>
+    <string name="radio_hint_menu">OK הפעלה/השהיה \u00B7 לחיצה ארוכה על OK לאפשרויות</string>
+
+    <string name="radio_add_title">הוספת תחנה</string>
+    <string name="radio_edit_title">עריכת תחנה</string>
+    <string name="radio_field_name">שם התחנה</string>
+    <string name="radio_field_name_hint">למשל Jazz FM</string>
+    <string name="radio_field_url">כתובת השידור</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">שמירה</string>
+    <string name="radio_cancel">ביטול</string>
+    <string name="radio_close">סגירה</string>
+    <string name="radio_invalid_input">הזן שם תחנה וכתובת http(s):// תקינה.</string>
+    <string name="radio_saved_toast">התחנה נשמרה</string>
+    <string name="radio_deleted_toast">התחנה הוסרה</string>
+    <string name="radio_imported_toast">יובאו %1$d תחנות</string>
+
+    <string name="radio_ctx_play">נגן</string>
+    <string name="radio_ctx_stop">עצור</string>
+    <string name="radio_ctx_fav_add">הצמד למועדפים</string>
+    <string name="radio_ctx_fav_remove">הסר מהמועדפים</string>
+    <string name="radio_ctx_edit">עריכה</string>
+    <string name="radio_ctx_move_up">הזז למעלה</string>
+    <string name="radio_ctx_move_down">הזז למטה</string>
+    <string name="radio_ctx_delete">מחיקה</string>
+
+    <string name="radio_qr_title">ניהול תחנות מהטלפון</string>
+    <string name="radio_qr_hint">סרוק את קוד ה-QR באותה רשת Wi-Fi כדי להוסיף שידורים, לערוך תחנות או לייבא/לייצא רשימות CSV &amp; M3U.</string>
+    <string name="radio_qr_no_wifi">חבר את הטלוויזיה ל-Wi-Fi או לכבל רשת כדי להשתמש בעורך בטלפון.</string>
+    <string name="radio_qr_failed">הפעלת שרת האינטרנט המקומי נכשלה.</string>
+
+    <string name="radio_search_title">חיפוש ב-Radio Browser</string>
+    <string name="radio_search_hint">שם תחנה, ז\'אנר או מדינה\u2026</string>
+    <string name="radio_search_go">חפש</string>
+    <string name="radio_search_loading">מחפש\u2026</string>
+    <string name="radio_search_empty">לא נמצאו תחנות. נסה מילת חיפוש אחרת.</string>
+    <string name="radio_search_error">החיפוש נכשל. בדוק את החיבור לאינטרנט.</string>
+    <string name="radio_search_add">+ הוסף</string>
+    <string name="radio_search_added">נשמר</string>
+    <string name="radio_search_preview">האזנה</string>
+    <string name="radio_search_prompt">הקלד שם (למשל Rock, Jazz, BBC) ולחץ על חפש.</string>
+</resources>

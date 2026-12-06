@@ -143,7 +143,7 @@ if (Test-Path $localesRoot) {
 powershell -ExecutionPolicy Bypass -File (Join-Path $cyt 'launcher\build-and-install.ps1') -TvHost $TvHost -HomeKeyService -RestoreKeyServices
 if ($LASTEXITCODE -ne 0) { throw 'Launcher build/install failed.' }
 
-# 7. Patch, build, and install all 8 Liquid Glass add-ons (including EN + CS locales)
+# 7. Patch, build, and install all 9 Liquid Glass add-ons (including 33 locales)
 if (-not $SkipAddons) {
     $addonsRoot = Join-Path $cyt 'addons'
     $addonPatches = Join-Path $root 'patches\addons'
@@ -155,11 +155,11 @@ if (-not $SkipAddons) {
             Copy-Item $_.FullName $dest -Force
         }
     }
-    $allAddons = @('headphones', 'bluetooth-connect', 'quiet-hours', 'brightness', 'weather', 'world-clock', 'capacity-stats', 'sleep-timer')
+    $allAddons = @('headphones', 'bluetooth-connect', 'quiet-hours', 'brightness', 'weather', 'world-clock', 'capacity-stats', 'radio', 'sleep-timer')
     foreach ($name in $allAddons) {
         "sdk.dir=$($sdkDir -replace '\\', '/')" | Out-File -Encoding ascii (Join-Path $addonsRoot "$name\local.properties")
     }
-    $stdAddons = @('headphones', 'bluetooth-connect', 'quiet-hours', 'brightness', 'weather', 'world-clock', 'capacity-stats')
+    $stdAddons = @('headphones', 'bluetooth-connect', 'quiet-hours', 'brightness', 'weather', 'world-clock', 'capacity-stats', 'radio')
     foreach ($name in $stdAddons) {
         Write-Host "Building add-on: $name..."
         Push-Location (Join-Path $addonsRoot $name)
@@ -183,6 +183,7 @@ if (-not $SkipAddons) {
     & $adb -s $dev shell "cmd appops set io.github.maxhayim.quiethours APP_AUTO_START allow 2>/dev/null; true"
     & $adb -s $dev shell "appops set io.github.maxhayim.brightness SYSTEM_ALERT_WINDOW allow"
     & $adb -s $dev shell "cmd appops set io.github.maxhayim.brightness APP_AUTO_START allow 2>/dev/null; true"
+    & $adb -s $dev shell "cmd appops set com.ryslavy.matcher.radio APP_AUTO_START allow 2>/dev/null; true"
     & $adb -s $dev shell "cmd notification allow_listener com.gathin.tvhome/.GuardRevival"
     & $adb -s $dev shell "cmd appops set com.gathin.tvhome GET_USAGE_STATS allow"
     & $adb -s $dev shell "pm grant com.gathin.tvhome android.permission.READ_TV_LISTINGS 2>/dev/null; true"

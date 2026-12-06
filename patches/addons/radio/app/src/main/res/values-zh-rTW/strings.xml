@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">廣播電台</string>
+    <string name="radio_title">廣播電台</string>
+    <string name="radio_subtitle">您的自訂網路廣播串流</string>
+    <string name="radio_btn_add">+ 新增 URL</string>
+    <string name="radio_btn_qr">手機 QR</string>
+    <string name="radio_btn_search">搜尋</string>
+
+    <string name="radio_empty_title">尚無電台</string>
+    <string name="radio_empty_body">新增您自己的 MP3、AAC、HLS 或 Icecast 串流網址，從手機匯入 CSV / M3U 播放清單，或在 Radio Browser 目錄中搜尋。</string>
+
+    <string name="radio_status_live">直播</string>
+    <string name="radio_status_buffering">連線中\u2026</string>
+    <string name="radio_status_paused">已暫停</string>
+    <string name="radio_status_error">串流無法使用</string>
+    <string name="radio_status_reconnecting">重新連線中\u2026</string>
+    <string name="radio_notif_channel">電台播放</string>
+    <string name="radio_notif_playing">正在播放網路電台</string>
+
+    <string name="radio_stations_count">%1$d 個電台</string>
+    <string name="radio_hint_menu">確認鍵 播放/暫停 \u00B7 長按確認鍵 選項</string>
+
+    <string name="radio_add_title">新增電台</string>
+    <string name="radio_edit_title">編輯電台</string>
+    <string name="radio_field_name">電台名稱</string>
+    <string name="radio_field_name_hint">例如 Jazz FM</string>
+    <string name="radio_field_url">串流網址</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">儲存</string>
+    <string name="radio_cancel">取消</string>
+    <string name="radio_close">關閉</string>
+    <string name="radio_invalid_input">請輸入電台名稱與有效的 http(s):// 串流網址。</string>
+    <string name="radio_saved_toast">已儲存電台</string>
+    <string name="radio_deleted_toast">已移除電台</string>
+    <string name="radio_imported_toast">已匯入 %1$d 個電台</string>
+
+    <string name="radio_ctx_play">播放</string>
+    <string name="radio_ctx_stop">停止</string>
+    <string name="radio_ctx_fav_add">釘選至最愛</string>
+    <string name="radio_ctx_fav_remove">從最愛移除</string>
+    <string name="radio_ctx_edit">編輯</string>
+    <string name="radio_ctx_move_up">上移</string>
+    <string name="radio_ctx_move_down">下移</string>
+    <string name="radio_ctx_delete">刪除</string>
+
+    <string name="radio_qr_title">用手機管理電台</string>
+    <string name="radio_qr_hint">在同一 Wi-Fi 下掃描 QR Code，即可新增串流、編輯電台或匯入/匯出 CSV 與 M3U 播放清單。</string>
+    <string name="radio_qr_no_wifi">請將電視連線至 Wi-Fi 或乙太網路以使用手機編輯器。</string>
+    <string name="radio_qr_failed">無法啟動本機 Web 伺服器。</string>
+
+    <string name="radio_search_title">搜尋 Radio Browser</string>
+    <string name="radio_search_hint">電台名稱、類型或國家/地區\u2026</string>
+    <string name="radio_search_go">搜尋</string>
+    <string name="radio_search_loading">搜尋中\u2026</string>
+    <string name="radio_search_empty">找不到電台，請嘗試其他關鍵字。</string>
+    <string name="radio_search_error">搜尋失敗，請檢查網路連線。</string>
+    <string name="radio_search_add">+ 新增</string>
+    <string name="radio_search_added">已儲存</string>
+    <string name="radio_search_preview">試聽</string>
+    <string name="radio_search_prompt">輸入名稱（例如 Rock、Jazz、BBC）並按「搜尋」。</string>
+</resources>

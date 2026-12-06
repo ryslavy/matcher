@@ -25,6 +25,8 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RecordingCanvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -75,6 +77,7 @@ import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -3128,6 +3131,8 @@ final class GlassKit {
         panel.setClipChildren(false);
         panel.setClipToPadding(false);
         panel.setOnClickListener(v -> { /* consume inside taps */ });
+        panel.setFocusable(false);
+        panel.setFocusableInTouchMode(false);
         applyPanelSurface(panel, d, 26f, smoked, false, seedRgb, overSharpHome, overSharpHome);
 
         FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(
@@ -3146,6 +3151,8 @@ final class GlassKit {
         Modal modal = new Modal(activity, backdrop, backdropView, overHome, overSharpHome, inheritBackdrop, seedRgb, panelStage, panel, ring);
         holder[0] = modal;
         backdrop.setOnClickListener(v -> modal.dismiss());
+        backdrop.setFocusable(false);
+        backdrop.setFocusableInTouchMode(false);
         return modal;
     }
 
@@ -3524,6 +3531,14 @@ final class GlassKit {
         private final Paint basicBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Matrix basicBlurMatrix = new Matrix();
         private final float[] transformOut = new float[4];
+        private final RectF localCacheRect = new RectF();
+        private RenderNode panelCacheNode;
+        private boolean cacheNodeReady;
+        private int cacheW = -1, cacheH = -1, cacheRadKey = -1, cacheBgVer = -2;
+        private int cacheTx = Integer.MIN_VALUE, cacheTy = Integer.MIN_VALUE;
+        private int cacheSx = -1, cacheSy = -1, cacheStateBits = -1, cacheSeed = -1;
+        private int prevFrameTx = Integer.MIN_VALUE, prevFrameTy = Integer.MIN_VALUE;
+        private int prevFrameSx = -1, prevFrameSy = -1;
         boolean useRestingCoords;
         boolean suppressDraw;
 
@@ -3556,6 +3571,10 @@ final class GlassKit {
                             boundBackdropVersion = -1;
                             liquidPaint.setShader(null);
                             recycleLiquidShader(s);
+                        }
+                        if (panelCacheNode != null) {
+                            panelCacheNode.discardDisplayList();
+                            cacheNodeReady = false;
                         }
                     }
                 });
@@ -3813,16 +3832,94 @@ final class GlassKit {
             rect.set(b);
             float rad = effectiveRadiusPx(Math.min(cornerRadiusPx, Math.min(rect.width(), rect.height()) * 0.5f));
 
-            // Unified with Launcher: respect glassFrostedFillEnabled, global glassOpacity (30..100%),
-            // liquidOpticsEnabled (zero-AGSL 0.1ms blur blit in basic mode), and sharpCornersEnabled!
             View host = hostRef != null ? hostRef.get() : null;
             RefractionBackdrop resolvedBg = resolveBackdrop(host);
+
+            int w = b.width();
+            int h = b.height();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()
+                    && w > 0 && h > 0 && w <= 4096 && h <= 4096) {
+                int bgVer = resolvedBg != null ? resolvedBg.version : -1;
+                int txKey = 0, tyKey = 0, sxKey = 1000, syKey = 1000;
+                if (host != null && resolvedBg != null) {
+                    computeScreenTransform(host, resolvedBg, transformOut);
+                    txKey = Math.round(transformOut[0] * 4f);
+                    tyKey = Math.round(transformOut[1] * 4f);
+                    sxKey = Math.round(transformOut[2] * 1000f);
+                    syKey = Math.round(transformOut[3] * 1000f);
+                }
+                boolean settled = (txKey == prevFrameTx && tyKey == prevFrameTy
+                        && sxKey == prevFrameSx && syKey == prevFrameSy);
+                prevFrameTx = txKey;
+                prevFrameTy = tyKey;
+                prevFrameSx = sxKey;
+                prevFrameSy = syKey;
+
+                if (settled) {
+                    boolean isNestedOverSharp = resolvedBg != null && resolvedBg == nestedBackdrop && !nestedMenuBlurEnabled;
+                    int radKey = Math.round(rad * 4f);
+                    int seedKey = effectivePanelSeed(this.seedRgb);
+                    int stateBits = (activeGlassStyle & 0xF)
+                            | ((glassOpacity & 0xFF) << 4)
+                            | (glassFrostedFillEnabled ? (1 << 12) : 0)
+                            | (sharpCornersEnabled ? (1 << 13) : 0)
+                            | (liquidOpticsEnabled ? (1 << 14) : 0)
+                            | (nestedMenuBlurEnabled ? (1 << 15) : 0)
+                            | (overSharpBackdrop ? (1 << 16) : 0)
+                            | (isNestedOverSharp ? (1 << 17) : 0)
+                            | (smoked ? (1 << 18) : 0)
+                            | (richInteriorTint ? (1 << 19) : 0)
+                            | ((liquidAlpha & 0xFF) << 20);
+                    boolean hit = cacheNodeReady && panelCacheNode != null
+                            && panelCacheNode.hasDisplayList()
+                            && w == cacheW && h == cacheH && radKey == cacheRadKey && bgVer == cacheBgVer
+                            && txKey == cacheTx && tyKey == cacheTy && sxKey == cacheSx && syKey == cacheSy
+                            && stateBits == cacheStateBits && seedKey == cacheSeed;
+                    if (!hit) {
+                        if (panelCacheNode == null) {
+                            panelCacheNode = new RenderNode("glasskit-panel-cache");
+                        }
+                        panelCacheNode.setPosition(0, 0, w, h);
+                        panelCacheNode.setUseCompositingLayer(true, null);
+                        localCacheRect.set(0f, 0f, w, h);
+                        RecordingCanvas rc = panelCacheNode.beginRecording(w, h);
+                        drawDirect(rc, localCacheRect, rad, host, resolvedBg);
+                        panelCacheNode.endRecording();
+                        cacheW = w;
+                        cacheH = h;
+                        cacheRadKey = radKey;
+                        cacheBgVer = bgVer;
+                        cacheTx = txKey;
+                        cacheTy = tyKey;
+                        cacheSx = sxKey;
+                        cacheSy = syKey;
+                        cacheStateBits = stateBits;
+                        cacheSeed = seedKey;
+                        cacheNodeReady = true;
+                    }
+                    if (b.left != 0 || b.top != 0) {
+                        int save = canvas.save();
+                        canvas.translate(b.left, b.top);
+                        canvas.drawRenderNode(panelCacheNode);
+                        canvas.restoreToCount(save);
+                    } else {
+                        canvas.drawRenderNode(panelCacheNode);
+                    }
+                    return;
+                }
+            }
+            drawDirect(canvas, rect, rad, host, resolvedBg);
+        }
+
+        private void drawDirect(Canvas canvas, RectF drawRect, float rad, View host, RefractionBackdrop resolvedBg) {
+            // Unified with Launcher: respect glassFrostedFillEnabled, global glassOpacity (30..100%),
+            // liquidOpticsEnabled (zero-AGSL 0.1ms blur blit in basic mode), and sharpCornersEnabled!
             boolean frostedFill = glassFrostedFillEnabled;
             boolean isNestedOverSharp = resolvedBg != null && resolvedBg == nestedBackdrop && !nestedMenuBlurEnabled;
             boolean needInteriorBlur = frostedFill && (overSharpBackdrop || isNestedOverSharp);
             boolean drewInteriorBlur = false;
             if (needInteriorBlur) {
-                drewInteriorBlur = drawLiquidGlass(canvas, rect, rad, true);
+                drewInteriorBlur = drawLiquidGlass(canvas, drawRect, rad, true);
                 if (!drewInteriorBlur && host != null && resolvedBg != null && !resolvedBg.blur.isRecycled()) {
                     computeScreenTransform(host, resolvedBg, transformOut);
                     float sx = resolvedBg.screenW / (float) Math.max(1, resolvedBg.blur.getWidth());
@@ -3835,7 +3932,7 @@ final class GlassKit {
                     basicBlurPaint.setShader(resolvedBg.blurShader);
                     int bAlpha = Math.round(backdropAlphaForOpacity(glassOpacity) * (liquidAlpha / 255f));
                     basicBlurPaint.setAlpha(Math.max(0, Math.min(255, bAlpha)));
-                    canvas.drawRoundRect(rect, rad, rad, basicBlurPaint);
+                    canvas.drawRoundRect(drawRect, rad, rad, basicBlurPaint);
                     basicBlurMatrix.reset();
                     basicBlurMatrix.setScale(sx, sy);
                     resolvedBg.blurShader.setLocalMatrix(basicBlurMatrix);
@@ -3847,18 +3944,18 @@ final class GlassKit {
             int fillMode = (smoked || !frostedFill || (!liquidOpticsEnabled && !drewInteriorBlur)
                     || (needInteriorBlur && !drewInteriorBlur))
                     ? 2 : ((richInteriorTint || isNestedOverSharp) ? 1 : 0);
-            ensureShaders(rect, fillMode);
-            canvas.drawRoundRect(rect, rad, rad, fillPaint);
+            ensureShaders(drawRect, fillMode);
+            canvas.drawRoundRect(drawRect, rad, rad, fillPaint);
 
             // Layer 2: Real-time Liquid Glass rim refraction + chromatic dispersion + Fresnel specular!
-            if (drawLiquidGlass(canvas, rect, rad, false)) return;
+            if (drawLiquidGlass(canvas, drawRect, rad, false)) return;
 
             float halfOuter = outerShadowBorder.getStrokeWidth() * 0.5f;
-            insetRect.set(rect.left + halfOuter, rect.top + halfOuter, rect.right - halfOuter, rect.bottom - halfOuter);
+            insetRect.set(drawRect.left + halfOuter, drawRect.top + halfOuter, drawRect.right - halfOuter, drawRect.bottom - halfOuter);
             canvas.drawRoundRect(insetRect, Math.max(0f, rad - halfOuter), Math.max(0f, rad - halfOuter), outerShadowBorder);
 
             float halfRim = rimPaint.getStrokeWidth() * 0.5f + halfOuter;
-            insetRect.set(rect.left + halfRim, rect.top + halfRim, rect.right - halfRim, rect.bottom - halfRim);
+            insetRect.set(drawRect.left + halfRim, drawRect.top + halfRim, drawRect.right - halfRim, drawRect.bottom - halfRim);
             canvas.drawRoundRect(insetRect, Math.max(0f, rad - halfRim), Math.max(0f, rad - halfRim), rimPaint);
         }
 
@@ -4197,12 +4294,22 @@ final class GlassKit {
         }
     }
 
-    /** Exact optical Fresnel liquid-glass ring matching the launcher's GlassView. */
+    /** Exact optical Fresnel liquid-glass ring matching the launcher's GlassView (with pre-baked half-res GLOW_CACHE). */
     private static final class WobblyRingView extends View {
+        private static final LinkedHashMap<String, Bitmap> GLOW_CACHE =
+                new LinkedHashMap<String, Bitmap>(24, 0.75f, true) {
+                    @Override
+                    protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) {
+                        return size() > 24;
+                    }
+                };
+
         private final Paint flightFill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint auraPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint clearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint glowBmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint contrastRim = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint innerCaustic = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -4220,6 +4327,10 @@ final class GlassKit {
         private int auraBaseAlpha = 0x5A;
         private int haloBaseAlpha = 0x42;
         private boolean shadersDirty = true;
+
+        private Bitmap currentGlowBmp;
+        private int cachedGlowW = -1, cachedGlowH = -1, cachedGlowR = -1;
+        private int cachedGlowP, cachedGlowS, cachedGlowStyle;
 
         private boolean animActive;
         private float rawVx, rawVy, smoothVx, smoothVy;
@@ -4246,6 +4357,9 @@ final class GlassKit {
             haloPaint.setStrokeWidth(2.6f * density);
             haloPaint.setMaskFilter(new BlurMaskFilter(3.6f * density, BlurMaskFilter.Blur.NORMAL));
 
+            clearPaint.setStyle(Paint.Style.FILL);
+            clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+
             contrastRim.setStyle(Paint.Style.STROKE);
             contrastRim.setStrokeWidth(0.8f * density);
             contrastRim.setColor(0x2E000000);
@@ -4256,8 +4370,6 @@ final class GlassKit {
 
             innerCaustic.setStyle(Paint.Style.STROKE);
             innerCaustic.setStrokeWidth(0.9f * density);
-
-            setLayerType(LAYER_TYPE_HARDWARE, null);
         }
 
         void setVelocity(float vx, float vy) {
@@ -4282,7 +4394,6 @@ final class GlassKit {
             rawVx = rawVy = smoothVx = smoothVy = wobX = wobY = wobVx = wobVy = energy = 0f;
             if (animActive) {
                 animActive = false;
-                setLayerType(LAYER_TYPE_HARDWARE, null);
                 invalidate();
             }
         }
@@ -4291,7 +4402,6 @@ final class GlassKit {
             if (!animActive) {
                 animActive = true;
                 lastFrameNs = System.nanoTime();
-                setLayerType(LAYER_TYPE_NONE, null);
                 postInvalidateOnAnimation();
             }
         }
@@ -4347,12 +4457,14 @@ final class GlassKit {
             auraBaseAlpha = nextA;
             haloBaseAlpha = nextH;
             shadersDirty = true;
+            cachedGlowW = -1;
             invalidate();
         }
 
         void setRadius(float px) {
             if (Math.abs(radius - px) < 0.05f) return;
             radius = px;
+            cachedGlowW = -1;
             invalidate();
         }
 
@@ -4360,6 +4472,7 @@ final class GlassKit {
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
             shadersDirty = true;
+            cachedGlowW = -1;
         }
 
         private void rebuildShaders(RectF r) {
@@ -4434,10 +4547,66 @@ final class GlassKit {
             if (energy < 0.006f && Math.abs(rawVx) < 6f && Math.abs(rawVy) < 6f) {
                 rawVx = rawVy = smoothVx = smoothVy = wobX = wobY = wobVx = wobVy = energy = 0f;
                 animActive = false;
-                post(() -> { if (!animActive) setLayerType(LAYER_TYPE_HARDWARE, null); });
             } else {
                 postInvalidateOnAnimation();
             }
+        }
+
+        /** Returns a cached half-res pre-blurred outer glow + lift shadow bitmap with 100% transparent interior. */
+        private Bitmap getOrBuildGlowBitmap(int w, int h, RectF base, float effRadius) {
+            int rKey = Math.round(effRadius * 2f);
+            int styleBits = (accented ? 4 : 0) | (lightSurface ? 8 : 0);
+            if (currentGlowBmp != null && !currentGlowBmp.isRecycled()
+                    && w == cachedGlowW && h == cachedGlowH && rKey == cachedGlowR
+                    && primaryRgb == cachedGlowP && secondaryRgb == cachedGlowS && styleBits == cachedGlowStyle) {
+                return currentGlowBmp;
+            }
+            String key = w + "x" + h + ":" + rKey + ":" + primaryRgb + ":" + secondaryRgb + ":" + styleBits;
+            Bitmap cached = GLOW_CACHE.get(key);
+            if (cached != null && !cached.isRecycled()) {
+                cachedGlowW = w;
+                cachedGlowH = h;
+                cachedGlowR = rKey;
+                cachedGlowP = primaryRgb;
+                cachedGlowS = secondaryRgb;
+                cachedGlowStyle = styleBits;
+                currentGlowBmp = cached;
+                return cached;
+            }
+            int bw = Math.max(2, (w + 1) / 2);
+            int bh = Math.max(2, (h + 1) / 2);
+            Bitmap bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bmp);
+            c.scale(bw / (float) w, bh / (float) h);
+
+            workRect.set(base.left - density, base.top + 2.5f * density,
+                    base.right + density, base.bottom + 5.5f * density);
+            float shadowR = effRadius <= 0.5f ? 0f : effRadius + density;
+            shadowPaint.setAlpha(0x36);
+            c.drawRoundRect(workRect, shadowR, shadowR, shadowPaint);
+
+            float out = 2.0f * density;
+            auraPaint.setAlpha(Math.min(255, auraBaseAlpha));
+            workRect.set(base.left - out, base.top - out, base.right + out, base.bottom + out);
+            float auraR = effRadius <= 0.5f ? 0f : effRadius + out;
+            c.drawRoundRect(workRect, auraR, auraR, auraPaint);
+
+            haloPaint.setAlpha(Math.min(255, haloBaseAlpha));
+            c.drawRoundRect(base, effRadius, effRadius, haloPaint);
+
+            // Cleanly punch out the interior so icons/text stay 100% sharp with zero glow haze.
+            c.drawRoundRect(base, effRadius, effRadius, clearPaint);
+            bmp.prepareToDraw();
+
+            GLOW_CACHE.put(key, bmp);
+            cachedGlowW = w;
+            cachedGlowH = h;
+            cachedGlowR = rKey;
+            cachedGlowP = primaryRgb;
+            cachedGlowS = secondaryRgb;
+            cachedGlowStyle = styleBits;
+            currentGlowBmp = bmp;
+            return bmp;
         }
 
         private void prepareBlobFrame(RectF base) {
@@ -4503,8 +4672,9 @@ final class GlassKit {
         @Override
         protected void onDraw(Canvas canvas) {
             if (animActive) stepPhysics();
+            int w = getWidth(), h = getHeight();
             float inset = INSET_DP * density;
-            rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
+            rect.set(inset, inset, w - inset, h - inset);
             if (rect.width() <= 1f || rect.height() <= 1f) return;
             if (shadersDirty) rebuildShaders(rect);
 
@@ -4513,50 +4683,34 @@ final class GlassKit {
             float settle = 1f - clamp(e * 4.5f, 0f, 1f);
             float effRadius = effectiveRadiusPx(radius);
 
-            float out = 2.0f * density;
-            float glowHw, glowHh, glowCx, glowCy, glowR;
+            float glowL, glowT, glowR, glowB;
             if (moving) {
                 prepareBlobFrame(rect);
                 buildBlobPath(cardPath, rect, effRadius, 0f);
                 float maxExtra = (INSET_DP - 6f) * density;
-                glowHw = Math.min(rect.width() * 0.5f + maxExtra, rect.width() * 0.5f * (1f + frameSx));
-                glowHh = Math.min(rect.height() * 0.5f + maxExtra, rect.height() * 0.5f * (1f + frameSy));
-                glowCx = frameCx;
-                glowCy = frameCy;
-                float fullR = Math.min(glowHw, glowHh);
-                boolean sharp = effRadius <= 0.5f;
-                float flightTargetR = sharp ? 0f : Math.max(effRadius, fullR * 0.80f);
-                glowR = sharp ? 0f : clamp(effRadius + (flightTargetR - effRadius) * Math.min(1f, frameE * 0.50f), 4f, fullR);
+                float hw = Math.min(rect.width() * 0.5f + maxExtra, rect.width() * 0.5f * (1f + frameSx));
+                float hh = Math.min(rect.height() * 0.5f + maxExtra, rect.height() * 0.5f * (1f + frameSy));
+                glowL = frameCx - hw;
+                glowT = frameCy - hh;
+                glowR = frameCx + hw;
+                glowB = frameCy + hh;
             } else {
-                cardPath.reset();
-                cardPath.addRoundRect(rect, effRadius, effRadius, Path.Direction.CW);
-                glowHw = rect.width() * 0.5f;
-                glowHh = rect.height() * 0.5f;
-                glowCx = rect.centerX();
-                glowCy = rect.centerY();
-                glowR = effRadius;
+                glowL = rect.left;
+                glowT = rect.top;
+                glowR = rect.right;
+                glowB = rect.bottom;
             }
 
-            // Draw blurred aura/halo as RoundRects so Skia hits analytic GPU GrRRectBlurEffect (zero CPU blur).
-            int save = canvas.save();
-            canvas.clipOutPath(cardPath);
-            if (settle > 0.02f) {
-                shadowPaint.setAlpha(Math.round(0x36 * settle));
-                workRect.set(rect.left - density, rect.top + 2.5f * density,
-                        rect.right + density, rect.bottom + 5.5f * density);
-                float shadowR = radius <= 0.5f ? 0f : radius + density;
-                canvas.drawRoundRect(workRect, shadowR, shadowR, shadowPaint);
+            // 1. Pre-baked 2-stage Gaussian bloom + lift shadow (single GPU texture blit, 0 BlurMaskFilter, 0 stencil).
+            Bitmap glowBmp = getOrBuildGlowBitmap(w, h, rect, effRadius);
+            if (moving) {
+                float kx = (glowR - glowL) / rect.width();
+                float ky = (glowB - glowT) / rect.height();
+                workRect.set(glowL - inset * kx, glowT - inset * ky, glowR + inset * kx, glowB + inset * ky);
+            } else {
+                workRect.set(0f, 0f, w, h);
             }
-            float bloom = 1.0f + 0.14f * e;
-            auraPaint.setAlpha(Math.min(255, Math.round(auraBaseAlpha * bloom)));
-            workRect.set(glowCx - glowHw - out, glowCy - glowHh - out,
-                    glowCx + glowHw + out, glowCy + glowHh + out);
-            float auraR = glowR <= 0.5f ? 0f : glowR + out;
-            canvas.drawRoundRect(workRect, auraR, auraR, auraPaint);
-            haloPaint.setAlpha(Math.min(255, Math.round(haloBaseAlpha * bloom)));
-            workRect.set(glowCx - glowHw, glowCy - glowHh, glowCx + glowHw, glowCy + glowHh);
-            canvas.drawRoundRect(workRect, glowR, glowR, haloPaint);
-            canvas.restoreToCount(save);
+            canvas.drawBitmap(glowBmp, null, workRect, glowBmpPaint);
 
             if (e > 0.03f) {
                 flightFill.setAlpha(Math.round(e * 175f));
@@ -4573,7 +4727,11 @@ final class GlassKit {
                         outerR, outerR, contrastRim);
             }
 
-            canvas.drawPath(cardPath, rim);
+            if (moving) {
+                canvas.drawPath(cardPath, rim);
+            } else {
+                canvas.drawRoundRect(rect, effRadius, effRadius, rim);
+            }
 
             if (fineSettle > 0.02f) {
                 innerCaustic.setAlpha(Math.round(255f * fineSettle));

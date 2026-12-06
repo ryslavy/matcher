@@ -105,7 +105,7 @@ FONT_FILES = [
 
 STD_ADDONS = [
     "headphones", "bluetooth-connect", "quiet-hours", "brightness",
-    "weather", "world-clock", "capacity-stats",
+    "weather", "world-clock", "capacity-stats", "radio",
 ]
 ALL_ADDONS = STD_ADDONS + ["sleep-timer"]
 

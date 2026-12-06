@@ -8,6 +8,8 @@ import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RuntimeShader;
@@ -36,12 +38,16 @@ final class FrostedPillDrawable extends Drawable {
     private static BitmapShader sharedBackdropShader;
     private static Bitmap sharedHeroBmp;
     private static BitmapShader sharedHeroShader;
+    private static Bitmap sharedAmbientBmp;
+    private static BitmapShader sharedAmbientShader;
 
     static void clearSharedShaders() {
         sharedBackdropBmp = null;
         sharedBackdropShader = null;
         sharedHeroBmp = null;
         sharedHeroShader = null;
+        sharedAmbientBmp = null;
+        sharedAmbientShader = null;
     }
 
     private final View host;
@@ -50,6 +56,8 @@ final class FrostedPillDrawable extends Drawable {
     @Nullable
     private final ImageView heroArt;
     @Nullable
+    private final View ambientView;
+    @Nullable
     private final IntSupplier ambientColorSupplier;
     private final float density;
     private final float cornerRadiusPx;
@@ -57,7 +65,10 @@ final class FrostedPillDrawable extends Drawable {
 
     private final Paint backdropPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint heroPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint ambientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ambientPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private int cachedAmbientFilterRgb = -1;
+    @Nullable
+    private PorterDuffColorFilter cachedAmbientFilter;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -98,18 +109,21 @@ final class FrostedPillDrawable extends Drawable {
     private int shaderStyle = -1;
 
     FrostedPillDrawable(View host, FrameLayout root, WallpaperPlayer wallpaperPlayer,
-                        @Nullable ImageView heroArt, @Nullable IntSupplier ambientColorSupplier,
+                        @Nullable ImageView heroArt, @Nullable View ambientView,
+                        @Nullable IntSupplier ambientColorSupplier,
                         float density, float cornerRadiusPx) {
-        this(host, root, wallpaperPlayer, heroArt, ambientColorSupplier, density, cornerRadiusPx, 0);
+        this(host, root, wallpaperPlayer, heroArt, ambientView, ambientColorSupplier, density, cornerRadiusPx, 0);
     }
 
     FrostedPillDrawable(View host, FrameLayout root, WallpaperPlayer wallpaperPlayer,
-                        @Nullable ImageView heroArt, @Nullable IntSupplier ambientColorSupplier,
+                        @Nullable ImageView heroArt, @Nullable View ambientView,
+                        @Nullable IntSupplier ambientColorSupplier,
                         float density, float cornerRadiusPx, int accentColor) {
         this.host = host;
         this.root = root;
         this.wallpaperPlayer = wallpaperPlayer;
         this.heroArt = heroArt;
+        this.ambientView = ambientView;
         this.ambientColorSupplier = ambientColorSupplier;
         this.density = density;
         this.cornerRadiusPx = cornerRadiusPx;
@@ -228,42 +242,6 @@ final class FrostedPillDrawable extends Drawable {
             backdropPaint.setAlpha(ExpressiveGlass.dockBackdropAlpha(glassOp));
             c.drawRoundRect(rect, r, r, backdropPaint);
         }
-        if (located) {
-            float zoom = ExpressiveGlass.REFRACTION_ZOOM;
-            // Composite cinematic heroArt (already softly blurred) so glass tint matches the live screen behind it.
-            if (heroArt != null && heroArt.getVisibility() == View.VISIBLE && heroArt.getAlpha() > 0f
-                    && heroArt.getDrawable() instanceof BitmapDrawable) {
-                Bitmap heroBmp = ((BitmapDrawable) heroArt.getDrawable()).getBitmap();
-                if (heroBmp != null && !heroBmp.isRecycled() && heroBmp.getWidth() > 0 && heroBmp.getHeight() > 0) {
-                    if (heroBmp != sharedHeroBmp || sharedHeroShader == null) {
-                        sharedHeroBmp = heroBmp;
-                        sharedHeroShader = new BitmapShader(heroBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            sharedHeroShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
-                        }
-                    }
-                    heroPaint.setDither(true);
-                    if (heroPaint.getShader() != sharedHeroShader) {
-                        heroPaint.setShader(sharedHeroShader);
-                    }
-                    shaderMatrix.reset();
-                    shaderMatrix.setScale(root.getWidth() / (float) heroBmp.getWidth(),
-                            root.getHeight() / (float) heroBmp.getHeight());
-                    shaderMatrix.postTranslate(-rootPos[0], -rootPos[1]);
-                    shaderMatrix.postScale(zoom, zoom, rect.centerX(), rect.centerY());
-                    sharedHeroShader.setLocalMatrix(shaderMatrix);
-                    heroPaint.setAlpha(Math.round(heroArt.getAlpha() * 255));
-                    c.drawRoundRect(rect, r, r, heroPaint);
-                }
-            }
-            if (ambientColorSupplier != null) {
-                int ambientArgb = ambientColorSupplier.getAsInt();
-                if (ambientArgb != 0) {
-                    ambientPaint.setColor(ambientArgb);
-                    c.drawRoundRect(rect, r, r, ambientPaint);
-                }
-            }
-        }
 
         if (activated) {
             c.drawRoundRect(rect, r, r, activatedFill);
@@ -342,13 +320,20 @@ final class FrostedPillDrawable extends Drawable {
         }
 
         c.drawRoundRect(rect, r, r, fill);
-        if (focused) {
-            c.drawRoundRect(rect, r, r, focusedFill);
-        }
 
         // Layer 2: Real-time Liquid Glass curved rim refraction + chromatic dispersion + Fresnel specular!
         int rimTintRgb = accentColor != 0 ? (accentColor & 0x00FFFFFF) : ExpressiveGlass.tonalRimTint(seed);
         boolean liquidDrawn = drawLiquidRim(c, r, rimTintRgb);
+
+        // Layer 3 (matching DockDecoration's DockTintOverlayView): composite heroArt + ambient glow ABOVE
+        // fill and AGSL bezel so top pills tint in full harmony with the Dock when focus glides across apps.
+        if (located) {
+            drawHeroAndAmbientWash(c, r);
+        }
+
+        if (focused) {
+            c.drawRoundRect(rect, r, r, focusedFill);
+        }
 
         if (!focused) {
             if (accentColor != 0) {
@@ -358,6 +343,91 @@ final class FrostedPillDrawable extends Drawable {
             } else if (!liquidDrawn) {
                 c.drawRoundRect(rect, r, r, outerContrast);
                 c.drawRoundRect(rect, r, r, rim);
+            }
+        }
+    }
+
+    private void drawHeroAndAmbientWash(Canvas c, float r) {
+        float zoom = ExpressiveGlass.REFRACTION_ZOOM;
+        float alphaScale = liquidAlpha / 255f;
+        if (heroArt != null && heroArt.getVisibility() == View.VISIBLE && heroArt.getAlpha() > 0f
+                && heroArt.getDrawable() instanceof BitmapDrawable) {
+            Bitmap heroBmp = ((BitmapDrawable) heroArt.getDrawable()).getBitmap();
+            if (heroBmp != null && !heroBmp.isRecycled() && heroBmp.getWidth() > 0 && heroBmp.getHeight() > 0) {
+                if (heroBmp != sharedHeroBmp || sharedHeroShader == null) {
+                    sharedHeroBmp = heroBmp;
+                    sharedHeroShader = new BitmapShader(heroBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        sharedHeroShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                    }
+                }
+                heroPaint.setDither(true);
+                if (heroPaint.getShader() != sharedHeroShader) {
+                    heroPaint.setShader(sharedHeroShader);
+                }
+                shaderMatrix.reset();
+                shaderMatrix.setScale(root.getWidth() / (float) heroBmp.getWidth(),
+                        root.getHeight() / (float) heroBmp.getHeight());
+                shaderMatrix.postTranslate(-rootPos[0], -rootPos[1]);
+                shaderMatrix.postScale(zoom, zoom, rect.centerX(), rect.centerY());
+                sharedHeroShader.setLocalMatrix(shaderMatrix);
+                int heroA = Math.round(Math.min(180, Math.round(heroArt.getAlpha() * 210)) * alphaScale);
+                if (heroA > 0) {
+                    heroPaint.setAlpha(heroA);
+                    c.drawRoundRect(rect, r, r, heroPaint);
+                }
+            }
+        }
+        if (ambientColorSupplier != null) {
+            int ambientArgb = ambientColorSupplier.getAsInt();
+            if (ambientArgb != 0) {
+                int rgb = ambientArgb & 0x00FFFFFF;
+                float lightScale = ExpressiveGlass.isLightGlass() ? 0.55f : 0.90f;
+                // Sample the real spatial ambient glow BitmapDrawable (exact radial/horizon falloff at this pill's
+                // exact screen coordinates!) so pills match the real glow intensity behind them instead of cutting
+                // dull gray holes out of the sky.
+                if (ambientView != null && ambientView.getVisibility() == View.VISIBLE && ambientView.getAlpha() > 0f
+                        && ambientView.getBackground() instanceof BitmapDrawable) {
+                    Bitmap ambBmp = ((BitmapDrawable) ambientView.getBackground()).getBitmap();
+                    if (ambBmp != null && !ambBmp.isRecycled() && ambBmp.getWidth() > 0 && ambBmp.getHeight() > 0) {
+                        if (ambBmp != sharedAmbientBmp || sharedAmbientShader == null) {
+                            sharedAmbientBmp = ambBmp;
+                            sharedAmbientShader = new BitmapShader(ambBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                sharedAmbientShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                            }
+                        }
+                        if (cachedAmbientFilter == null || cachedAmbientFilterRgb != rgb) {
+                            cachedAmbientFilterRgb = rgb;
+                            cachedAmbientFilter = new PorterDuffColorFilter(0xFF000000 | rgb, PorterDuff.Mode.SRC_IN);
+                        }
+                        ambientPaint.setDither(true);
+                        if (ambientPaint.getShader() != sharedAmbientShader) {
+                            ambientPaint.setShader(sharedAmbientShader);
+                        }
+                        ambientPaint.setColorFilter(cachedAmbientFilter);
+                        shaderMatrix.reset();
+                        shaderMatrix.setScale(root.getWidth() / (float) ambBmp.getWidth(),
+                                root.getHeight() / (float) ambBmp.getHeight());
+                        shaderMatrix.postTranslate(-rootPos[0], -rootPos[1]);
+                        shaderMatrix.postScale(zoom, zoom, rect.centerX(), rect.centerY());
+                        sharedAmbientShader.setLocalMatrix(shaderMatrix);
+                        int ambA = Math.min(255, Math.round(ambientView.getAlpha() * 255f * lightScale * alphaScale));
+                        if (ambA > 0) {
+                            ambientPaint.setAlpha(ambA);
+                            c.drawRoundRect(rect, r, r, ambientPaint);
+                        }
+                        return;
+                    }
+                }
+                ambientPaint.setShader(null);
+                ambientPaint.setColorFilter(null);
+                int baseA = (ambientArgb >>> 24) & 0xFF;
+                int scaledA = Math.round(baseA * alphaScale);
+                if (scaledA > 0) {
+                    ambientPaint.setColor((scaledA << 24) | rgb);
+                    c.drawRoundRect(rect, r, r, ambientPaint);
+                }
             }
         }
     }

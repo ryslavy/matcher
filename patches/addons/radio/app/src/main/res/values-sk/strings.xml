@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rádio</string>
+    <string name="radio_title">Rádio</string>
+    <string name="radio_subtitle">Vaše vlastné internetové rozhlasové streamy</string>
+    <string name="radio_btn_add">+ Pridať URL</string>
+    <string name="radio_btn_qr">QR telefón</string>
+    <string name="radio_btn_search">Hľadať</string>
+
+    <string name="radio_empty_title">Zatiaľ žiadne stanice</string>
+    <string name="radio_empty_body">Pridajte vlastné URL streamy MP3, AAC, HLS alebo Icecast, importujte zoznam CSV / M3U z telefónu alebo vyhľadajte v katalógu Radio Browser.</string>
+
+    <string name="radio_status_live">NAŽIVO</string>
+    <string name="radio_status_buffering">Pripájanie\u2026</string>
+    <string name="radio_status_paused">Pozastavené</string>
+    <string name="radio_status_error">Stream nedostupný</string>
+    <string name="radio_status_reconnecting">Opätovné pripájanie\u2026</string>
+    <string name="radio_notif_channel">Prehrávanie rádia</string>
+    <string name="radio_notif_playing">Prehráva sa internetové rádio</string>
+
+    <string name="radio_stations_count">Staníc: %1$d</string>
+    <string name="radio_hint_menu">OK prehrať/pozastaviť \u00B7 Podržať OK možnosti</string>
+
+    <string name="radio_add_title">Pridať stanicu</string>
+    <string name="radio_edit_title">Upraviť stanicu</string>
+    <string name="radio_field_name">Názov stanice</string>
+    <string name="radio_field_name_hint">napr. Jazz FM</string>
+    <string name="radio_field_url">URL streamu</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Uložiť</string>
+    <string name="radio_cancel">Zrušiť</string>
+    <string name="radio_close">Zavrieť</string>
+    <string name="radio_invalid_input">Zadajte názov stanice a platnú URL streamu http(s)://.</string>
+    <string name="radio_saved_toast">Stanica uložená</string>
+    <string name="radio_deleted_toast">Stanica odstránená</string>
+    <string name="radio_imported_toast">Importovaných staníc: %1$d</string>
+
+    <string name="radio_ctx_play">Prehrať</string>
+    <string name="radio_ctx_stop">Zastaviť</string>
+    <string name="radio_ctx_fav_add">Pripnúť k obľúbeným</string>
+    <string name="radio_ctx_fav_remove">Odstrániť z obľúbených</string>
+    <string name="radio_ctx_edit">Upraviť</string>
+    <string name="radio_ctx_move_up">Posunúť nahor</string>
+    <string name="radio_ctx_move_down">Posunúť nadol</string>
+    <string name="radio_ctx_delete">Vymazať</string>
+
+    <string name="radio_qr_title">Správa staníc z telefónu</string>
+    <string name="radio_qr_hint">Naskenujte QR kód na rovnakej Wi-Fi pre pridanie streamov, úpravu staníc alebo import/export zoznamov CSV &amp; M3U.</string>
+    <string name="radio_qr_no_wifi">Pre editor v telefóne pripojte TV k Wi-Fi alebo Ethernetu.</string>
+    <string name="radio_qr_failed">Nepodarilo sa spustiť lokálny webový server.</string>
+
+    <string name="radio_search_title">Hľadať v Radio Browser</string>
+    <string name="radio_search_hint">Názov stanice, žáner alebo krajina\u2026</string>
+    <string name="radio_search_go">Hľadať</string>
+    <string name="radio_search_loading">Hľadanie\u2026</string>
+    <string name="radio_search_empty">Nenašli sa žiadne stanice. Skúste iné kľúčové slovo.</string>
+    <string name="radio_search_error">Vyhľadávanie zlyhalo. Skontrolujte internetové pripojenie.</string>
+    <string name="radio_search_add">+ Pridať</string>
+    <string name="radio_search_added">Uložené</string>
+    <string name="radio_search_preview">Ukážka</string>
+    <string name="radio_search_prompt">Zadajte názov (napr. Rock, Jazz, BBC) a stlačte Hľadať.</string>
+</resources>

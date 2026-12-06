@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Deine eigenen Internetradio-Streams</string>
+    <string name="radio_btn_add">+ URL hinzufügen</string>
+    <string name="radio_btn_qr">Handy-QR</string>
+    <string name="radio_btn_search">Suche</string>
+
+    <string name="radio_empty_title">Noch keine Sender</string>
+    <string name="radio_empty_body">Füge eigene MP3-, AAC-, HLS- oder Icecast-Streams hinzu, importiere eine CSV- / M3U-Playlist vom Handy oder durchsuche Radio Browser.</string>
+
+    <string name="radio_status_live">LIVE</string>
+    <string name="radio_status_buffering">Verbinde\u2026</string>
+    <string name="radio_status_paused">Pausiert</string>
+    <string name="radio_status_error">Stream nicht verfügbar</string>
+    <string name="radio_status_reconnecting">Neuverbindung\u2026</string>
+    <string name="radio_notif_channel">Radiowiedergabe</string>
+    <string name="radio_notif_playing">Internetradio läuft</string>
+
+    <string name="radio_stations_count">%1$d Sender</string>
+    <string name="radio_hint_menu">OK Start/Pause \u00B7 OK halten Optionen</string>
+
+    <string name="radio_add_title">Sender hinzufügen</string>
+    <string name="radio_edit_title">Sender bearbeiten</string>
+    <string name="radio_field_name">Sendername</string>
+    <string name="radio_field_name_hint">z. B. Jazz FM</string>
+    <string name="radio_field_url">Stream-URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Speichern</string>
+    <string name="radio_cancel">Abbrechen</string>
+    <string name="radio_close">Schließen</string>
+    <string name="radio_invalid_input">Bitte Sendernamen und gültige http(s)://-Stream-URL eingeben.</string>
+    <string name="radio_saved_toast">Sender gespeichert</string>
+    <string name="radio_deleted_toast">Sender entfernt</string>
+    <string name="radio_imported_toast">%1$d Sender importiert</string>
+
+    <string name="radio_ctx_play">Abspielen</string>
+    <string name="radio_ctx_stop">Stoppen</string>
+    <string name="radio_ctx_fav_add">Zu Favoriten anheften</string>
+    <string name="radio_ctx_fav_remove">Aus Favoriten entfernen</string>
+    <string name="radio_ctx_edit">Bearbeiten</string>
+    <string name="radio_ctx_move_up">Nach oben</string>
+    <string name="radio_ctx_move_down">Nach unten</string>
+    <string name="radio_ctx_delete">Löschen</string>
+
+    <string name="radio_qr_title">Sender per Handy verwalten</string>
+    <string name="radio_qr_hint">Scanne den QR-Code im selben WLAN, um Streams hinzuzufügen, Sender zu bearbeiten oder CSV- &amp; M3U-Listen zu im-/exportieren.</string>
+    <string name="radio_qr_no_wifi">Verbinde den TV mit WLAN oder LAN, um den Handy-Editor zu nutzen.</string>
+    <string name="radio_qr_failed">Lokaler Webserver konnte nicht gestartet werden.</string>
+
+    <string name="radio_search_title">Radio Browser durchsuchen</string>
+    <string name="radio_search_hint">Sendername, Genre oder Land\u2026</string>
+    <string name="radio_search_go">Suchen</string>
+    <string name="radio_search_loading">Suche\u2026</string>
+    <string name="radio_search_empty">Keine Sender gefunden. Anderes Stichwort versuchen.</string>
+    <string name="radio_search_error">Suche fehlgeschlagen. Internetverbindung prüfen.</string>
+    <string name="radio_search_add">+ Hinzufügen</string>
+    <string name="radio_search_added">Gespeichert</string>
+    <string name="radio_search_preview">Vorschau</string>
+    <string name="radio_search_prompt">Namen eingeben (z. B. Rock, Jazz, BBC) und Suchen wählen.</string>
+</resources>

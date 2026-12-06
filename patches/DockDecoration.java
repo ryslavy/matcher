@@ -8,6 +8,8 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RuntimeShader;
@@ -34,7 +36,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final float density;
     private final Paint backdropPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint heroPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint ambientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ambientPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -53,6 +55,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     @Nullable
     private ImageView heroArt;
     @Nullable
+    private View ambientView;
+    @Nullable
     private IntSupplier ambientColorSupplier;
     @Nullable
     private Bitmap cachedBackdropBmp;
@@ -62,6 +66,13 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private Bitmap cachedHeroBmp;
     @Nullable
     private BitmapShader cachedHeroShader;
+    @Nullable
+    private Bitmap cachedAmbientBmp;
+    @Nullable
+    private BitmapShader cachedAmbientShader;
+    private int cachedAmbientFilterRgb = -1;
+    @Nullable
+    private PorterDuffColorFilter cachedAmbientFilter;
     @Nullable
     private RuntimeShader dockLiquidShader;
     private boolean dockLiquidFailed;
@@ -149,12 +160,14 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         edge.setColor(lightGlass ? 0x38FFFFFF : translucent ? 0x26FFFFFF : 0x1FFFFFFF);
     }
 
-    /** Wires the live blurred wallpaper + hero artwork + ambient tint drawn via zero-clipPath BitmapShaders. */
+    /** Wires the live blurred wallpaper + hero artwork + spatial ambient glow drawn via zero-clipPath BitmapShaders. */
     void setBackdropSources(FrameLayout root, WallpaperPlayer wallpaperPlayer,
-                            @Nullable ImageView heroArt, @Nullable IntSupplier ambientColorSupplier) {
+                            @Nullable ImageView heroArt, @Nullable View ambientView,
+                            @Nullable IntSupplier ambientColorSupplier) {
         this.root = root;
         this.wallpaperPlayer = wallpaperPlayer;
         this.heroArt = heroArt;
+        this.ambientView = ambientView;
         this.ambientColorSupplier = ambientColorSupplier;
     }
 
@@ -283,6 +296,10 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         cachedBackdropShader = null;
         cachedHeroBmp = null;
         cachedHeroShader = null;
+        cachedAmbientBmp = null;
+        cachedAmbientShader = null;
+        cachedAmbientFilterRgb = -1;
+        cachedAmbientFilter = null;
         cachedDockW = cachedDockH = cachedBgVersion = cachedDockSeed = cachedDockStyle = cachedDockOpacity = -1;
         cachedBlurRef = null;
         if (backdropView != null) {
@@ -886,6 +903,42 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         if (ambientColorSupplier != null) {
             int ambientTint = ambientColorSupplier.getAsInt();
             if (ambientTint != 0) {
+                int rgb = ambientTint & 0x00FFFFFF;
+                float lightScale = ExpressiveGlass.isLightGlass() ? 0.55f : 0.90f;
+                if (ambientView != null && ambientView.getVisibility() == View.VISIBLE && ambientView.getAlpha() > 0f
+                        && ambientView.getBackground() instanceof BitmapDrawable) {
+                    Bitmap ambBmp = ((BitmapDrawable) ambientView.getBackground()).getBitmap();
+                    if (ambBmp != null && !ambBmp.isRecycled() && ambBmp.getWidth() > 0 && ambBmp.getHeight() > 0) {
+                        if (ambBmp != cachedAmbientBmp || cachedAmbientShader == null) {
+                            cachedAmbientBmp = ambBmp;
+                            cachedAmbientShader = new BitmapShader(ambBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                cachedAmbientShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                            }
+                            ambientPaint.setDither(true);
+                            ambientPaint.setShader(cachedAmbientShader);
+                        }
+                        if (cachedAmbientFilter == null || cachedAmbientFilterRgb != rgb) {
+                            cachedAmbientFilterRgb = rgb;
+                            cachedAmbientFilter = new PorterDuffColorFilter(0xFF000000 | rgb, PorterDuff.Mode.SRC_IN);
+                        }
+                        ambientPaint.setColorFilter(cachedAmbientFilter);
+                        float zoom = ExpressiveGlass.REFRACTION_ZOOM;
+                        shaderMatrix.reset();
+                        shaderMatrix.setScale(rootW / (float) ambBmp.getWidth(), rootH / (float) ambBmp.getHeight());
+                        shaderMatrix.postTranslate(-offX, -offY);
+                        shaderMatrix.postScale(zoom, zoom, targetRect.centerX(), targetRect.centerY());
+                        cachedAmbientShader.setLocalMatrix(shaderMatrix);
+                        int ambA = Math.min(255, Math.round(ambientView.getAlpha() * 255f * lightScale));
+                        if (ambA > 0) {
+                            ambientPaint.setAlpha(ambA);
+                            c.drawRoundRect(targetRect, radius, radius, ambientPaint);
+                        }
+                        return;
+                    }
+                }
+                ambientPaint.setShader(null);
+                ambientPaint.setColorFilter(null);
                 ambientPaint.setColor(ambientTint);
                 c.drawRoundRect(targetRect, radius, radius, ambientPaint);
             }

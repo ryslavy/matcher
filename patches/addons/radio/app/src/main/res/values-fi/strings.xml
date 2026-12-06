@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Omat nettiradiokanavasi</string>
+    <string name="radio_btn_add">+ Lisää URL</string>
+    <string name="radio_btn_qr">Puhelin-QR</string>
+    <string name="radio_btn_search">Haku</string>
+
+    <string name="radio_empty_title">Ei vielä kanavia</string>
+    <string name="radio_empty_body">Lisää omia MP3-, AAC-, HLS- tai Icecast-lähetysosoitteita, tuo CSV / M3U -soittolista puhelimesta tai hae Radio Browser -hakemistosta.</string>
+
+    <string name="radio_status_live">LIVE</string>
+    <string name="radio_status_buffering">Yhdistetään\u2026</string>
+    <string name="radio_status_paused">Keskeytetty</string>
+    <string name="radio_status_error">Lähetys ei ole käytettävissä</string>
+    <string name="radio_status_reconnecting">Yhdistetään uudelleen\u2026</string>
+    <string name="radio_notif_channel">Radion toisto</string>
+    <string name="radio_notif_playing">Toistetaan nettiradiota</string>
+
+    <string name="radio_stations_count">%1$d kanavaa</string>
+    <string name="radio_hint_menu">OK toisto/tauko \u00B7 Pitkä OK valikko</string>
+
+    <string name="radio_add_title">Lisää kanava</string>
+    <string name="radio_edit_title">Muokkaa kanavaa</string>
+    <string name="radio_field_name">Kanavan nimi</string>
+    <string name="radio_field_name_hint">esim. Jazz FM</string>
+    <string name="radio_field_url">Lähetyksen URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Tallenna</string>
+    <string name="radio_cancel">Peruuta</string>
+    <string name="radio_close">Sulje</string>
+    <string name="radio_invalid_input">Anna kanavan nimi ja kelvollinen http(s)://-osoite.</string>
+    <string name="radio_saved_toast">Kanava tallennettu</string>
+    <string name="radio_deleted_toast">Kanava poistettu</string>
+    <string name="radio_imported_toast">Tuotiin %1$d kanavaa</string>
+
+    <string name="radio_ctx_play">Toista</string>
+    <string name="radio_ctx_stop">Pysäytä</string>
+    <string name="radio_ctx_fav_add">Kiinnitä suosikkeihin</string>
+    <string name="radio_ctx_fav_remove">Poista suosikeista</string>
+    <string name="radio_ctx_edit">Muokkaa</string>
+    <string name="radio_ctx_move_up">Siirrä ylös</string>
+    <string name="radio_ctx_move_down">Siirrä alas</string>
+    <string name="radio_ctx_delete">Poista</string>
+
+    <string name="radio_qr_title">Hallitse kanavia puhelimella</string>
+    <string name="radio_qr_hint">Skannaa QR-koodi samassa Wi-Fi-verkossa lisätäksesi lähetyksiä, muokataksesi kanavia tai tuodaksesi/viedäksesi CSV- &amp; M3U-listoja.</string>
+    <string name="radio_qr_no_wifi">Yhdistä TV Wi-Fiin tai Ethernetiin käyttääksesi puhelinmuokkainta.</string>
+    <string name="radio_qr_failed">Paikallista verkkopalvelinta ei voitu käynnistää.</string>
+
+    <string name="radio_search_title">Hae Radio Browserista</string>
+    <string name="radio_search_hint">Kanavan nimi, tyylilaji tai maa\u2026</string>
+    <string name="radio_search_go">Hae</string>
+    <string name="radio_search_loading">Haetaan\u2026</string>
+    <string name="radio_search_empty">Kanavia ei löytynyt. Kokeile toista hakusanaa.</string>
+    <string name="radio_search_error">Haku epäonnistui. Tarkista verkkoyhteys.</string>
+    <string name="radio_search_add">+ Lisää</string>
+    <string name="radio_search_added">Tallennettu</string>
+    <string name="radio_search_preview">Esikuuntele</string>
+    <string name="radio_search_prompt">Kirjoita nimi (esim. Rock, Jazz, BBC) ja paina Hae.</string>
+</resources>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">라디오</string>
+    <string name="radio_title">라디오</string>
+    <string name="radio_subtitle">나만의 인터넷 라디오 스트림</string>
+    <string name="radio_btn_add">+ URL 추가</string>
+    <string name="radio_btn_qr">휴대폰 QR</string>
+    <string name="radio_btn_search">검색</string>
+
+    <string name="radio_empty_title">등록된 방송국 없음</string>
+    <string name="radio_empty_body">MP3, AAC, HLS 또는 Icecast 스트림 URL을 직접 추가하거나, 휴대폰에서 CSV / M3U 재생목록을 가져오거나, Radio Browser 디렉터리에서 검색하세요.</string>
+
+    <string name="radio_status_live">LIVE</string>
+    <string name="radio_status_buffering">연결 중\u2026</string>
+    <string name="radio_status_paused">일시정지됨</string>
+    <string name="radio_status_error">스트림을 재생할 수 없음</string>
+    <string name="radio_status_reconnecting">다시 연결 중\u2026</string>
+    <string name="radio_notif_channel">라디오 재생</string>
+    <string name="radio_notif_playing">인터넷 라디오 재생 중</string>
+
+    <string name="radio_stations_count">방송국 %1$d개</string>
+    <string name="radio_hint_menu">OK 재생/일시정지 \u00B7 OK 길게 누르기 옵션</string>
+
+    <string name="radio_add_title">방송국 추가</string>
+    <string name="radio_edit_title">방송국 편집</string>
+    <string name="radio_field_name">방송국 이름</string>
+    <string name="radio_field_name_hint">예: Jazz FM</string>
+    <string name="radio_field_url">스트림 URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">저장</string>
+    <string name="radio_cancel">취소</string>
+    <string name="radio_close">닫기</string>
+    <string name="radio_invalid_input">방송국 이름과 올바른 http(s):// 스트림 URL을 입력하세요.</string>
+    <string name="radio_saved_toast">방송국 저장됨</string>
+    <string name="radio_deleted_toast">방송국 삭제됨</string>
+    <string name="radio_imported_toast">방송국 %1$d개 가져옴</string>
+
+    <string name="radio_ctx_play">재생</string>
+    <string name="radio_ctx_stop">중지</string>
+    <string name="radio_ctx_fav_add">즐겨찾기에 고정</string>
+    <string name="radio_ctx_fav_remove">즐겨찾기에서 제거</string>
+    <string name="radio_ctx_edit">편집</string>
+    <string name="radio_ctx_move_up">위로 이동</string>
+    <string name="radio_ctx_move_down">아래로 이동</string>
+    <string name="radio_ctx_delete">삭제</string>
+
+    <string name="radio_qr_title">휴대폰으로 방송국 관리</string>
+    <string name="radio_qr_hint">같은 Wi-Fi에서 QR 코드를 스캔하여 스트림을 추가하고, 방송국을 편집하거나, CSV 및 M3U 재생목록을 가져오기/내보내기하세요.</string>
+    <string name="radio_qr_no_wifi">휴대폰 편집기를 사용하려면 TV를 Wi-Fi 또는 이더넷에 연결하세요.</string>
+    <string name="radio_qr_failed">로컬 웹 서버를 시작할 수 없습니다.</string>
+
+    <string name="radio_search_title">Radio Browser 검색</string>
+    <string name="radio_search_hint">방송국 이름, 장르 또는 국가\u2026</string>
+    <string name="radio_search_go">검색</string>
+    <string name="radio_search_loading">검색 중\u2026</string>
+    <string name="radio_search_empty">방송국을 찾을 수 없습니다. 다른 검색어를 입력하세요.</string>
+    <string name="radio_search_error">검색 실패. 인터넷 연결을 확인하세요.</string>
+    <string name="radio_search_add">+ 추가</string>
+    <string name="radio_search_added">저장됨</string>
+    <string name="radio_search_preview">미리 듣기</string>
+    <string name="radio_search_prompt">이름(예: Rock, Jazz, BBC)을 입력하고 검색을 누르세요.</string>
+</resources>

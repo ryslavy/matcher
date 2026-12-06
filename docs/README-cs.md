@@ -4,7 +4,7 @@
 
 # Matcher — Uživatelský návod pro Android TV / Google TV (CZ)
 
-Tato příručka shrnuje ovládání, nové funkce, úpravy vzhledu i bezpečný návrat do původního stavu pro launcher **Matcher** (postavený na [CleanYourTV](https://github.com/Gathin23/cleanyourtv) s 3D optickým Liquid Glass, 7 styly skla a 8 lokalizovanými modulárními doplňky).
+Tato příručka shrnuje ovládání, nové funkce, úpravy vzhledu i bezpečný návrat do původního stavu pro launcher **Matcher** (postavený na [CleanYourTV](https://github.com/Gathin23/cleanyourtv) s 3D optickým Liquid Glass, 7 styly skla a 9 lokalizovanými modulárními doplňky).
 
 > 📸 **[Kompletní fotogalerie release `v1.2.5` (4 nové snímky *Ostrých hran* & *Čistého tekutého skla* + `v1.2.2` + `v1.1.2` + 43 snímků `v1.1.1`) → `GALLERY.md`](GALLERY.md)**
 
@@ -39,7 +39,8 @@ Výchozí mapa pro **Xiaomi TV Box S 3rd Gen** (upravíš v [`my-theme/config.js
 
 ## 2. Hlavní funkce na TV
 
-### Vzhled, 7 stylů skla, Ostré hrany, živé Aerial pozadí a 60 FPS engine (`v1.2.0` – `v1.2.6`)
+### Vzhled, 7 stylů skla, Ostré hrany, živé Aerial pozadí a 60 FPS engine (`v1.2.0` – `v1.2.7`)
+- **Novinky `v1.2.7`:** Nový 9. oficiální doplněk **Rádio** (`com.ryslavy.matcher.radio` — čistý BYOS internetový přehrávač bez přednahraných stanic, QR webový editor z mobilu s importem/exportem CSV/M3U/PLS/ASX, volitelné vyhledávání Radio Browser, přehrávání na pozadí s živými ICY názvy skladeb a `MediaSession`, 33 jazyků); **60 FPS GPU zrychlení `GlassKit`** napříč všemi 9 doplňky (`GLOW_CACHE` bez živých `BlurMaskFilter`ů + GPU `RenderNode` FBO cache pro AGSL panel + oprava D-pad fokusu na backdropu); **skutečná prostorová barevná záře i na horních pilulkách** (1:1 s dockem přes `BitmapShader`); a oprava přejmenování/skrytí aplikací v QR web editoru (propisování i do Knihovny aplikací a karet modulů + tlačítka *+ Add to Rename / + Add to Hidden* + okamžitý reload).
 - **Novinky `v1.2.6`:** Okamžitá živá aktualizace tapety do všech otevřených oken, Media Mini-Playeru, složek, Nastavení i otevřených doplňků bez nutnosti zavřít a znovu otevřít; rozšířené slidery *Kvality živé refrakce* až po **`Nativní (1920×1080)`** a **`60 Hz`** s rychlým nativním Skia vzorkováním (nulové full-res Java `int[]` kopie) a přímým propojením i se spořičem (vč. automatického fallbacku na fotku z Home / Picsum / Immich, když video neběží); plus oprava ověřování podpisu APK v updateru pro Android TV 9 (Xiaomi Mi Box S) a jednotné **v1+v2+v3** podepisování všech 9 APK.
 - **Novinky `v1.2.5`:** Živé 4K/1080p **Aerial video jako tapeta na Home** s živou refrakcí v reálném čase, **4 slidery Kvality živé refrakce** (rozlišení `240×135`–`Nativní` + nezávislé Hz až do `60 Hz`), globální přepínač **Ostré hrany (`0 dp`)** napříč celým launcherem i všemi 8 doplňky (vč. wobbly rámečku), přepínač **Mléčné vyplnění**, sjednocené **Krytí skla (30–100 %)** a odstraněný diagonální odlesk i u mini lišt Jasu a Časovače spánku, podpora **výchozího systémového spořiče Android TV (`DreamService`)** a automatická detekce pozemního tuneru **Anténa / TNT** ve Vstupech.
 - **7 předvoleb materiálu skla (`GlassStyle`):** Přímo v *Nastavení launcheru → Styl skla* lze živě přepínat mezi **Tónované sklo**, **Čistě černé (OLED)**, **Světlé mléčné** (plná inverze do světlého skla s tmavým grafitovým textem, ikonami a tmavým Fresnel focus ringem), **Křišťálově čiré**, **Čisté tekuté sklo** *(novinka `v1.2.2` — průzračné křišťálové sklo po celé ploše Docku i pilulek s jemným odleskem, lehčím rozostřením a malinko širšími Liquid Glass hranami všude)*, **Barevné (Material You)** a **Auto (Den / Noc)** — synchronizovaně pro Home, Dock, horní pilulky, všechny modály i všech 8 doplňků (`GlassKit`).

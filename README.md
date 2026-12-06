@@ -40,7 +40,8 @@ Designed to run smoothly even on 2 GB RAM streaming boxes (reference device: **X
 
 ## Highlights & Features
 
-### 1. Real-Time Liquid Glass 2.0, 7-Style Glass Material System, Sharp Corners & Live Video Glass (`v1.2.0` – `v1.2.6`)
+### 1. Real-Time Liquid Glass 2.0, 7-Style Glass Material System, Sharp Corners & Live Video Glass (`v1.2.0` – `v1.2.7`)
+- **9th Official Add-on (BYOS Internet Radio), 60 FPS `GlassKit`, Spatial Pill Glow & Phone QR App Rename Fix (`v1.2.7`):** Added **Matcher Radio** (`com.ryslavy.matcher.radio` — zero preloaded stations, Phone QR CSV/M3U/PLS/ASX web editor, optional Radio Browser search, background `MediaSession` + live ICY track metadata, crisp vector media controls, 33 locales); ported Launcher's pre-baked `GLOW_CACHE` and GPU `RenderNode` FBO panel caching to all 9 `GlassKit` add-ons for locked 60 FPS D-pad navigation; unified spatial ambient glow sampling across both top status pills and Dock; and fixed Phone QR custom app labels (propagated everywhere including App Library & module cards) + hidden app overrides with instant reload.
 - **Live Home & Screensaver Aerial Video Glass, Native / 60 Hz Refraction Sliders & Instant Wallpaper Sync (`v1.2.5` – `v1.2.6`):** Play Apple TV 4K HEVC / 1080p slow-motion Aerials live behind Home and the Screensaver with real-time Skia-accelerated blurred + sharp video refraction across Dock, top pills, modals, Media Mini-Player, Screensaver Now Playing card, and all 8 add-ons (over zero-copy Android `SharedMemory`), plus 4 D-pad sliders in *Settings → Appearance → Live refraction quality* scaling from `240×135` up to **`Native (1920×1080)`** and **`60 Hz`** (with safe `320×180 · 12/5/8 Hz` defaults for 2 GB boxes), live wallpaper updates across all open popups/add-ons without reopening, photo/Picsum fallback in the Screensaver when video is off, and universal **v1+v2+v3** signed APKs with Android 9 (Mi Box S) OTA/add-on installer compatibility.
 - **Sharp Corners Mode, Frosted Fill Toggle & Unified Add-on Glass (`v1.2.5`):** Toggle **Sharp corners** (`0 dp` 90° edges everywhere — tiles, folders, Dock, pills, modals, living focus ring & all 8 add-ons), toggle **Frosted glass fill** vs clean transparent/solid glass, and adjust unified **Glass opacity (`30%–100%`)** across the entire launcher and every `GlassKit` add-on (with diagonal corner glare eliminated on all modals & floating QuickBars).
 - **Android TV Default Screensaver (`DreamService`) & Antenna / TNT Inputs (`v1.2.5`):** Register Matcher directly in Android TV's *Screen Saver* picker (with 1-click Google TV setter/restore via `WRITE_SECURE_SETTINGS` or loopback ADB) and automatically discover hardware broadcast tuners (*Antenne TNT* / DVB-T / ATSC / Cable / Satellite) in the Inputs menu (with an optional *Always show Antenna / TNT in Inputs* toggle).
@@ -76,8 +77,8 @@ Designed to run smoothly even on 2 GB RAM streaming boxes (reference device: **X
 - **Soft UI Click Sounds, Auto-Fading Captions & Air-Mouse / Pointer Support** across every screen, popup, and dialog (plus sRGB wallpaper decoding for zero per-frame GPU color conversion on Mali/Android TV).
 - **Crash-Loop Recovery Watchdog** (`CrashWatchdog`), **1-Click Default Home Setup & Restore** via loopback ADB (`LocalAdbClient`, with Android 14 `setupwraith` Wi-Fi safety guard & automatic rollback), and **On-TV Accessibility Home Redirect** for locked TV boxes that block disabling the stock launcher.
 
-### 5. Modular Glass Add-ons (8 Included by Default, 40+ Available Upstream)
-All 8 default add-ons ship with **all 31 locales** (matching the launcher) and share [`GlassKit.java`](patches/addons/brightness/app/src/main/java/io/github/maxhayim/brightness/GlassKit.java) (`Theme.GlassOverlay` + Liquid Glass 2.0 AGSL + 7 Glass Styles incl. *Liquid Clear* + 2-`RenderNode` Material 3 Expressive nested blur + living Fresnel focus ring):
+### 5. Modular Glass Add-ons (9 Included by Default, 40+ Available Upstream)
+All 9 default add-ons ship with **all 33 locales** (matching the launcher) and share GPU-accelerated [`GlassKit.java`](patches/addons/brightness/app/src/main/java/io/github/maxhayim/brightness/GlassKit.java) (`Theme.GlassOverlay` + `RenderNode`-cached Liquid Glass 2.0 AGSL + 7 Glass Styles incl. *Liquid Clear* + 2-`RenderNode` Material 3 Expressive nested blur + `GLOW_CACHE` living Fresnel focus ring):
 1. **Brightness** — Dim screen below TV hardware minimum + warm night filter + floating quick bar.
 2. **Sleep Timer** — 15–120 min timer, weekly wake/sleep schedule, exclusion dates, HDMI-CEC standby + quick bar.
 3. **Headphones** — Battery level + auto-pause & mute TV speakers when Bluetooth headphones disconnect.
@@ -86,8 +87,9 @@ All 8 default add-ons ship with **all 31 locales** (matching the launcher) and s
 6. **Weather** — 3-day Open-Meteo forecast & air quality index.
 7. **World Clock** — Up to 6 world clocks + optional screensaver.
 8. **Capacity Stats** — Live RAM and storage breakdown.
+9. **Radio** — Clean BYOS internet radio player (zero preloaded streams, Phone QR CSV/M3U/PLS/ASX manager, optional Radio Browser search, live ICY metadata & background `MediaSession`).
 
-> **Fully Modular — Add or Remove Anything You Want:** You do **not** have to install all 8 add-ons. Pass `-SkipAddons` to `apply-setup.ps1`, hide/uninstall any add-on you don't need, or pick **any of the 40+ community add-ons** from [`Gathin23/cleanyourtv/tree/main/addons`](https://github.com/Gathin23/cleanyourtv/tree/main/addons) (such as **Ad Blocking** for Pi-hole/AdGuard Home, **TV Hub** IPTV/HDHomeRun, **Frigate Glance**, **Game Day**, **Remote Access**, **Scoreboard**, **Files card**, **Floating Clock**, **Winter Cabin**, **Koi Pond**, **Neon Dream**, **News screensaver**, etc.). Any newly added add-on can be styled to match Matcher's Liquid Glass 2.0 aesthetic automatically using `GlassKit.java` — see [`SKILL.md`](SKILL.md#playbook-4--adding-visually-matching-glasskit-or-removing-modular-add-ons).
+> **Fully Modular — Add or Remove Anything You Want:** You do **not** have to install all 9 add-ons. Pass `-SkipAddons` to `apply-setup.ps1`, hide/uninstall any add-on you don't need, or pick **any of the 40+ community add-ons** from [`Gathin23/cleanyourtv/tree/main/addons`](https://github.com/Gathin23/cleanyourtv/tree/main/addons) (such as **Ad Blocking** for Pi-hole/AdGuard Home, **TV Hub** IPTV/HDHomeRun, **Frigate Glance**, **Game Day**, **Remote Access**, **Scoreboard**, **Files card**, **Floating Clock**, **Winter Cabin**, **Koi Pond**, **Neon Dream**, **News screensaver**, etc.). Any newly added add-on can be styled to match Matcher's Liquid Glass 2.0 aesthetic automatically using `GlassKit.java` — see [`SKILL.md`](SKILL.md#playbook-4--adding-visually-matching-glasskit-or-removing-modular-add-ons).
 
 ---
 
@@ -96,7 +98,7 @@ All 8 default add-ons ship with **all 31 locales** (matching the launcher) and s
 | Component | Languages Included | Notes |
 |---|---|---|
 | **Launcher (`com.gathin.tvhome`)** | **All 32 locales** (`en`, `cs`, `sk`, `pl`, `hu`, `de`, `es`, `es-419`, `fr`, `it`, `pt`, `pt-PT`, `nl`, `ru`, `uk`, `tr`, `ar`, `iw`, `ko`, `zh-CN`, `zh-TW`, `da`, `sv`, `nb`, `fi`, `ca`, `ast`, `sr-Latn`, `th`, `vi`, `in`, `bn`, `uz`) | Clean `strings_matcher.xml` overlays beside upstream `strings.xml`, guarded by `LocaleIntegrityTest` (valid XML + 100% placeholder parity). Community translation refinements welcome via PR! |
-| **8 Modular Add-ons** | **All 32 locales** (`en` + same 31 languages + `sk` across `brightness`, `sleep-timer`, `headphones`, `bluetooth-connect`, `quiet-hours`, `weather`, `world-clock`, `capacity-stats`) | 100% localized add-on UIs (including all 81 upstream strings extracted in `brightness`, `quiet-hours`, and `bluetooth-connect` + runtime locale forwarding); validated by [`tools/validate-addon-locales.py`](tools/validate-addon-locales.py) (`256/256` checks). Native-speaker refinements welcome via [`CONTRIBUTING.md`](CONTRIBUTING.md#3-adding-or-improving-translations)! |
+| **9 Modular Add-ons** | **All 33 locales** (`en` + same 32 languages across `brightness`, `sleep-timer`, `headphones`, `bluetooth-connect`, `quiet-hours`, `weather`, `world-clock`, `capacity-stats`, `radio`) | 100% localized add-on UIs (including all 81 upstream strings extracted in `brightness`, `quiet-hours`, and `bluetooth-connect` + runtime locale forwarding); validated by [`tools/validate-addon-locales.py`](tools/validate-addon-locales.py) (`288/288` checks). Native-speaker refinements welcome via [`CONTRIBUTING.md`](CONTRIBUTING.md#3-adding-or-improving-translations)! |
 
 ---
 
@@ -104,7 +106,7 @@ All 8 default add-ons ship with **all 31 locales** (matching the launcher) and s
 
 Already have Matcher installed? See [`UPDATE.md`](UPDATE.md) and [`CHANGELOG.md`](CHANGELOG.md):
 - **On TV (OTA, no PC):** *Launcher Settings → Updates (GitHub Releases)* (for signed Release APKs `v1.2.0+`, automatically restores `HomeKeyService` after upgrade; also compatible with **Obtainium** matching `matcher-launcher-*.apk`).
-- **Fast binary install/update via ADB (no JDK / SDK):** `python3 update.py <TV_IP>` (Linux / macOS / Windows — add `--install-addons` to also install all 8 signed add-ons!), `./update.sh <TV_IP>` (macOS / Linux), or `powershell -ExecutionPolicy Bypass -File .\update.ps1 -TvHost <TV_IP>` (Windows).
+- **Fast binary install/update via ADB (no JDK / SDK):** `python3 update.py <TV_IP>` (Linux / macOS / Windows — add `--install-addons` to also install all 9 signed add-ons!), `./update.sh <TV_IP>` (macOS / Linux), or `powershell -ExecutionPolicy Bypass -File .\update.ps1 -TvHost <TV_IP>` (Windows).
 - **AI Agent source update / single-feature cherry-pick:** Tell your agent *"Read `UPDATE.md` and `CHANGELOG.md` from `ryslavy/matcher` and update my launcher (or apply only feature X) without touching debloat or `my-theme/config.json`."*
 
 ---

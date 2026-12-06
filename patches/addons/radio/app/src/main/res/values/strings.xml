@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Your custom internet radio streams</string>
+    <string name="radio_btn_add">+ Add URL</string>
+    <string name="radio_btn_qr">Phone QR</string>
+    <string name="radio_btn_search">Search</string>
+
+    <string name="radio_empty_title">No stations yet</string>
+    <string name="radio_empty_body">Add your own MP3, AAC, HLS, or Icecast stream URLs, import a CSV / M3U playlist from your phone, or search the Radio Browser directory.</string>
+
+    <string name="radio_status_live">LIVE</string>
+    <string name="radio_status_buffering">Connecting\u2026</string>
+    <string name="radio_status_paused">Paused</string>
+    <string name="radio_status_error">Stream unavailable</string>
+    <string name="radio_status_reconnecting">Reconnecting\u2026</string>
+    <string name="radio_notif_channel">Radio playback</string>
+    <string name="radio_notif_playing">Playing internet radio</string>
+
+    <string name="radio_stations_count">%1$d stations</string>
+    <string name="radio_hint_menu">OK play/pause \u00B7 Hold OK options</string>
+
+    <string name="radio_add_title">Add station</string>
+    <string name="radio_edit_title">Edit station</string>
+    <string name="radio_field_name">Station name</string>
+    <string name="radio_field_name_hint">e.g. Jazz FM</string>
+    <string name="radio_field_url">Stream URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Save</string>
+    <string name="radio_cancel">Cancel</string>
+    <string name="radio_close">Close</string>
+    <string name="radio_invalid_input">Enter a station name and a valid http(s):// stream URL.</string>
+    <string name="radio_saved_toast">Station saved</string>
+    <string name="radio_deleted_toast">Station removed</string>
+    <string name="radio_imported_toast">Imported %1$d stations</string>
+
+    <string name="radio_ctx_play">Play</string>
+    <string name="radio_ctx_stop">Stop</string>
+    <string name="radio_ctx_fav_add">Pin to favorites</string>
+    <string name="radio_ctx_fav_remove">Remove from favorites</string>
+    <string name="radio_ctx_edit">Edit</string>
+    <string name="radio_ctx_move_up">Move up</string>
+    <string name="radio_ctx_move_down">Move down</string>
+    <string name="radio_ctx_delete">Delete</string>
+
+    <string name="radio_qr_title">Manage stations from phone</string>
+    <string name="radio_qr_hint">Scan the QR code on the same Wi-Fi to add streams, edit stations, or import/export CSV &amp; M3U playlists.</string>
+    <string name="radio_qr_no_wifi">Connect the TV to Wi-Fi or Ethernet to use the phone editor.</string>
+    <string name="radio_qr_failed">Could not start local web server.</string>
+
+    <string name="radio_search_title">Search Radio Browser</string>
+    <string name="radio_search_hint">Station name, genre, or country\u2026</string>
+    <string name="radio_search_go">Search</string>
+    <string name="radio_search_loading">Searching\u2026</string>
+    <string name="radio_search_empty">No stations found. Try another keyword.</string>
+    <string name="radio_search_error">Search failed. Check internet connection.</string>
+    <string name="radio_search_add">+ Add</string>
+    <string name="radio_search_added">Saved</string>
+    <string name="radio_search_preview">Preview</string>
+    <string name="radio_search_prompt">Type a name (e.g. Rock, Jazz, BBC) and press Search.</string>
+</resources>

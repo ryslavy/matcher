@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio</string>
+    <string name="radio_title">Radio</string>
+    <string name="radio_subtitle">Maxsus internet-radio oqimlaringiz</string>
+    <string name="radio_btn_add">+ URL qo\'shish</string>
+    <string name="radio_btn_qr">Telefon QR</string>
+    <string name="radio_btn_search">Qidirish</string>
+
+    <string name="radio_empty_title">Hali stansiyalar yo\'q</string>
+    <string name="radio_empty_body">O\'z MP3, AAC, HLS yoki Icecast oqim manzillaringizni qo\'shing, telefondan CSV / M3U ro\'yxat import qiling yoki Radio Browser katalogidan qidiring.</string>
+
+    <string name="radio_status_live">JONLI</string>
+    <string name="radio_status_buffering">Ulanmoqda\u2026</string>
+    <string name="radio_status_paused">To\'xtatilgan</string>
+    <string name="radio_status_error">Oqim mavjud emas</string>
+    <string name="radio_status_reconnecting">Qayta ulanmoqda\u2026</string>
+    <string name="radio_notif_channel">Radio ijrosi</string>
+    <string name="radio_notif_playing">Internet-radio ijro etilmoqda</string>
+
+    <string name="radio_stations_count">%1$d ta stansiya</string>
+    <string name="radio_hint_menu">OK ijro/pauza \u00B7 OK bosib turing: menyu</string>
+
+    <string name="radio_add_title">Stansiya qo\'shish</string>
+    <string name="radio_edit_title">Stansiyani tahrirlash</string>
+    <string name="radio_field_name">Stansiya nomi</string>
+    <string name="radio_field_name_hint">masalan, Jazz FM</string>
+    <string name="radio_field_url">Oqim URL manzili</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Saqlash</string>
+    <string name="radio_cancel">Bekor qilish</string>
+    <string name="radio_close">Yopish</string>
+    <string name="radio_invalid_input">Stansiya nomini va to\'g\'ri http(s):// oqim URL manzilini kiriting.</string>
+    <string name="radio_saved_toast">Stansiya saqlandi</string>
+    <string name="radio_deleted_toast">Stansiya olib tashlandi</string>
+    <string name="radio_imported_toast">%1$d ta stansiya import qilindi</string>
+
+    <string name="radio_ctx_play">Ijro etish</string>
+    <string name="radio_ctx_stop">To\'xtatish</string>
+    <string name="radio_ctx_fav_add">Sevimlilarga mahkamlash</string>
+    <string name="radio_ctx_fav_remove">Sevimlilardan olib tashlash</string>
+    <string name="radio_ctx_edit">Tahrirlash</string>
+    <string name="radio_ctx_move_up">Yuqoriga ko\'tarish</string>
+    <string name="radio_ctx_move_down">Pastga tushirish</string>
+    <string name="radio_ctx_delete">O\'chirish</string>
+
+    <string name="radio_qr_title">Stansiyalarni telefondan boshqarish</string>
+    <string name="radio_qr_hint">Oqim qo\'shish, stansiyalarni tahrirlash yoki CSV &amp; M3U ro\'yxatlarni import/eksport qilish uchun bir xil Wi-Fi da QR-kodni skanerlang.</string>
+    <string name="radio_qr_no_wifi">Telefon muharriridan foydalanish uchun TV ni Wi-Fi yoki Ethernet ga ulang.</string>
+    <string name="radio_qr_failed">Mahalliy veb-serverni ishga tushirib bo\'lmadi.</string>
+
+    <string name="radio_search_title">Radio Browser dan qidirish</string>
+    <string name="radio_search_hint">Stansiya nomi, janr yoki davlat\u2026</string>
+    <string name="radio_search_go">Qidirish</string>
+    <string name="radio_search_loading">Qidirilmoqda\u2026</string>
+    <string name="radio_search_empty">Stansiyalar topilmadi. Boshqa so\'z bilan urinib ko\'ring.</string>
+    <string name="radio_search_error">Qidiruv amalga oshmadi. Internet ulanishini tekshiring.</string>
+    <string name="radio_search_add">+ Qo\'shish</string>
+    <string name="radio_search_added">Saqlandi</string>
+    <string name="radio_search_preview">Tinglab ko\'rish</string>
+    <string name="radio_search_prompt">Nom yozing (masalan, Rock, Jazz, BBC) va Qidirish tugmasini bosing.</string>
+</resources>

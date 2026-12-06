@@ -717,7 +717,7 @@ final class Config {
         if (!userLabels.isEmpty()) {
             appLabels = new ArrayList<>(appLabels);
             for (Map.Entry<String, String> e : userLabels.entrySet()) {
-                appLabels.add(e.getKey() + ":" + e.getValue());
+                appLabels.add(e.getKey() + "=" + e.getValue());
             }
         }
         List<String> userHidden = FeaturePrefs.customHiddenApps(ctx);

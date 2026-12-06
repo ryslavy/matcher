@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ràdio</string>
+    <string name="radio_title">Ràdio</string>
+    <string name="radio_subtitle">Les teves ràdios per internet</string>
+    <string name="radio_btn_add">+ Afegeix URL</string>
+    <string name="radio_btn_qr">QR mòbil</string>
+    <string name="radio_btn_search">Cerca</string>
+
+    <string name="radio_empty_title">Encara no hi ha emissores</string>
+    <string name="radio_empty_body">Afegeix URL d\'emissió MP3, AAC, HLS o Icecast, importa una llista CSV / M3U des del mòbil o cerca al directori Radio Browser.</string>
+
+    <string name="radio_status_live">EN DIRECTE</string>
+    <string name="radio_status_buffering">Connectant\u2026</string>
+    <string name="radio_status_paused">En pausa</string>
+    <string name="radio_status_error">Emissió no disponible</string>
+    <string name="radio_status_reconnecting">Reconnectant\u2026</string>
+    <string name="radio_notif_channel">Reproducció de ràdio</string>
+    <string name="radio_notif_playing">Reproduint ràdio per internet</string>
+
+    <string name="radio_stations_count">%1$d emissores</string>
+    <string name="radio_hint_menu">OK reprodueix/pausa \u00B7 Mantén OK opcions</string>
+
+    <string name="radio_add_title">Afegeix emissora</string>
+    <string name="radio_edit_title">Edita l\'emissora</string>
+    <string name="radio_field_name">Nom de l\'emissora</string>
+    <string name="radio_field_name_hint">p. ex. Jazz FM</string>
+    <string name="radio_field_url">URL d\'emissió</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Desa</string>
+    <string name="radio_cancel">Cancel·la</string>
+    <string name="radio_close">Tanca</string>
+    <string name="radio_invalid_input">Introdueix un nom d\'emissora i un URL http(s):// vàlid.</string>
+    <string name="radio_saved_toast">Emissora desada</string>
+    <string name="radio_deleted_toast">Emissora suprimida</string>
+    <string name="radio_imported_toast">%1$d emissores importades</string>
+
+    <string name="radio_ctx_play">Reprodueix</string>
+    <string name="radio_ctx_stop">Atura</string>
+    <string name="radio_ctx_fav_add">Fixa als preferits</string>
+    <string name="radio_ctx_fav_remove">Treu dels preferits</string>
+    <string name="radio_ctx_edit">Edita</string>
+    <string name="radio_ctx_move_up">Mou amunt</string>
+    <string name="radio_ctx_move_down">Mou avall</string>
+    <string name="radio_ctx_delete">Suprimeix</string>
+
+    <string name="radio_qr_title">Gestiona emissores des del mòbil</string>
+    <string name="radio_qr_hint">Escaneja el codi QR a la mateixa Wi-Fi per afegir emissions, editar emissores o importar/exportar llistes CSV i M3U.</string>
+    <string name="radio_qr_no_wifi">Connecta el televisor a la Wi-Fi o Ethernet per fer servir l\'editor del mòbil.</string>
+    <string name="radio_qr_failed">No s\'ha pogut iniciar el servidor web local.</string>
+
+    <string name="radio_search_title">Cerca a Radio Browser</string>
+    <string name="radio_search_hint">Emissora, gènere o país\u2026</string>
+    <string name="radio_search_go">Cerca</string>
+    <string name="radio_search_loading">Cercant\u2026</string>
+    <string name="radio_search_empty">No s\'ha trobat cap emissora. Prova una altra paraula.</string>
+    <string name="radio_search_error">Error en cercar. Comprova la connexió a internet.</string>
+    <string name="radio_search_add">+ Afegeix</string>
+    <string name="radio_search_added">Desada</string>
+    <string name="radio_search_preview">Previsualitza</string>
+    <string name="radio_search_prompt">Escriu un nom (p. ex. Rock, Jazz, BBC) i prem Cerca.</string>
+</resources>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">রেডিও</string>
+    <string name="radio_title">রেডিও</string>
+    <string name="radio_subtitle">আপনার নিজস্ব ইন্টারনেট রেডিও স্ট্রিম</string>
+    <string name="radio_btn_add">+ URL যোগ করুন</string>
+    <string name="radio_btn_qr">ফোন QR</string>
+    <string name="radio_btn_search">খুঁজুন</string>
+
+    <string name="radio_empty_title">এখনো কোনো স্টেশন নেই</string>
+    <string name="radio_empty_body">আপনার নিজস্ব MP3, AAC, HLS বা Icecast স্ট্রিম URL যোগ করুন, ফোন থেকে CSV / M3U প্লেলিস্ট ইমপোর্ট করুন, অথবা Radio Browser ডিরেক্টরিতে খুঁজুন।</string>
+
+    <string name="radio_status_live">লাইভ</string>
+    <string name="radio_status_buffering">সংযুক্ত হচ্ছে\u2026</string>
+    <string name="radio_status_paused">বিরতি</string>
+    <string name="radio_status_error">স্ট্রিম অনুপলব্ধ</string>
+    <string name="radio_status_reconnecting">পুনঃসংযোগ হচ্ছে\u2026</string>
+    <string name="radio_notif_channel">রেডিও প্লেব্যাক</string>
+    <string name="radio_notif_playing">ইন্টারনেট রেডিও চলছে</string>
+
+    <string name="radio_stations_count">%1$dটি স্টেশন</string>
+    <string name="radio_hint_menu">OK চালান/বিরতি \u00B7 OK ধরে রাখুন বিকল্প</string>
+
+    <string name="radio_add_title">স্টেশন যোগ করুন</string>
+    <string name="radio_edit_title">স্টেশন সম্পাদনা</string>
+    <string name="radio_field_name">স্টেশনের নাম</string>
+    <string name="radio_field_name_hint">যেমন: Jazz FM</string>
+    <string name="radio_field_url">স্ট্রিম URL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">সংরক্ষণ</string>
+    <string name="radio_cancel">বাতিল</string>
+    <string name="radio_close">বন্ধ করুন</string>
+    <string name="radio_invalid_input">স্টেশনের নাম এবং একটি বৈধ http(s):// স্ট্রিম URL দিন।</string>
+    <string name="radio_saved_toast">স্টেশন সংরক্ষিত</string>
+    <string name="radio_deleted_toast">স্টেশন সরানো হয়েছে</string>
+    <string name="radio_imported_toast">%1$dটি স্টেশন ইমপোর্ট হয়েছে</string>
+
+    <string name="radio_ctx_play">চালান</string>
+    <string name="radio_ctx_stop">থামান</string>
+    <string name="radio_ctx_fav_add">প্রিয় তালিকায় পিন করুন</string>
+    <string name="radio_ctx_fav_remove">প্রিয় থেকে সরান</string>
+    <string name="radio_ctx_edit">সম্পাদনা</string>
+    <string name="radio_ctx_move_up">উপরে নিন</string>
+    <string name="radio_ctx_move_down">নিচে নিন</string>
+    <string name="radio_ctx_delete">মুছুন</string>
+
+    <string name="radio_qr_title">ফোন থেকে স্টেশন পরিচালনা</string>
+    <string name="radio_qr_hint">স্ট্রিম যোগ করতে, স্টেশন সম্পাদনা করতে বা CSV ও M3U প্লেলিস্ট ইমপোর্ট/এক্সপোর্ট করতে একই Wi-Fi-এ QR কোড স্ক্যান করুন।</string>
+    <string name="radio_qr_no_wifi">ফোন এডিটর ব্যবহার করতে টিভিটি Wi-Fi বা ইথারনেটে সংযুক্ত করুন।</string>
+    <string name="radio_qr_failed">স্থানীয় ওয়েব সার্ভার চালু করা যায়নি।</string>
+
+    <string name="radio_search_title">Radio Browser খুঁজুন</string>
+    <string name="radio_search_hint">স্টেশনের নাম, ধরন বা দেশ\u2026</string>
+    <string name="radio_search_go">খুঁজুন</string>
+    <string name="radio_search_loading">খোঁজা হচ্ছে\u2026</string>
+    <string name="radio_search_empty">কোনো স্টেশন পাওয়া যায়নি। অন্য শব্দ দিয়ে চেষ্টা করুন।</string>
+    <string name="radio_search_error">খোঁজা ব্যর্থ হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন।</string>
+    <string name="radio_search_add">+ যোগ করুন</string>
+    <string name="radio_search_added">সংরক্ষিত</string>
+    <string name="radio_search_preview">প্রিভিউ</string>
+    <string name="radio_search_prompt">একটি নাম লিখুন (যেমন: Rock, Jazz, BBC) এবং খুঁজুন চাপুন।</string>
+</resources>

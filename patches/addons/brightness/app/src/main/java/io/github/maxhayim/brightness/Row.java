@@ -78,19 +78,19 @@ final class Row extends LinearLayout {
             track.setOrientation(HORIZONTAL);
             GradientDrawable trackBg = new GradientDrawable();
             trackBg.setColor(GlassKit.isLightGlass() ? 0x260F172A : 0x2EFFFFFF);
-            trackBg.setCornerRadius(4f * density);
+            trackBg.setCornerRadius(GlassKit.effectiveRadiusPx(4f * density));
             track.setBackground(trackBg);
             track.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 4f * density);
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), GlassKit.effectiveRadiusPx(4f * density));
                 }
             });
             track.setClipToOutline(true);
             fill = new View(context);
             GradientDrawable fillBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{0xFFF5A524, 0xFFFDE047});
-            fillBg.setCornerRadius(4f * density);
+            fillBg.setCornerRadius(GlassKit.effectiveRadiusPx(4f * density));
             fill.setBackground(fillBg);
             rest = new View(context);
             track.addView(fill, new LayoutParams(0, LayoutParams.MATCH_PARENT, 0f));

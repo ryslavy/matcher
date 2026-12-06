@@ -919,7 +919,7 @@ final class FolderDialog {
                         if (!dismissingMenu[0] && m != null && m.isShowing()) {
                             dismissingMenu[0] = true;
                             setPanelContentBlur(false);
-                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion, m::dismiss);
+                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion || !animations, m::dismiss);
                         }
                     }
                     return true;
@@ -1013,7 +1013,7 @@ final class FolderDialog {
                         if (!dismissingMenu[0] && m != null && m.isShowing()) {
                             dismissingMenu[0] = true;
                             setPanelContentBlur(false);
-                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion, m::dismiss);
+                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion || !animations, m::dismiss);
                         }
                     }
                     return true;
@@ -1100,7 +1100,7 @@ final class FolderDialog {
         row.findViewById(R.id.dot).setVisibility(View.GONE);
         row.findViewById(R.id.status).setVisibility(View.GONE);
         row.setOnClickListener(v -> action.run());
-        Motion.attachRowFocus(row, density, reducedMotion);
+        Motion.attachRowFocus(row, density, reducedMotion || !animations);
         ExpressiveGlass.applyAdaptiveContentTheme(row);
         rows.addView(row);
         row.setOnKeyListener((v, key, event) -> {
@@ -1147,7 +1147,7 @@ final class FolderDialog {
             card.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(14));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(14)));
                 }
             });
             card.setClipToOutline(true);

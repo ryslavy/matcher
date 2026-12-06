@@ -98,7 +98,7 @@ final class FocusRingController {
     private final FrameLayout host;
     private final View scope;
     private final float density;
-    private final boolean animations;
+    private boolean animations;
     private final boolean reducedMotion;
     private final GlassView glass;
     private final SpringAnimation springX;
@@ -291,9 +291,28 @@ final class FocusRingController {
         }
     }
 
+    void setAnimationsEnabled(boolean enabled) {
+        if (this.animations == enabled) return;
+        this.animations = enabled;
+        glass.setLiquidEnabled(enabled && !reducedMotion);
+        for (SpringAnimation s : new SpringAnimation[]{springX, springY}) {
+            if (reducedMotion || !enabled) {
+                Motion.reduce(s);
+            } else {
+                s.setSpring(new SpringForce().setStiffness(310f).setDampingRatio(0.68f));
+            }
+        }
+        refreshStyle();
+    }
+
     void refreshStyle() {
         glass.setLightSurface(ExpressiveGlass.isLightGlass());
-        glass.invalidate();
+        View f = scope.findFocus();
+        if (f != null && f != glass && isDescendantOf(f, scope)) {
+            moveTo(f, false);
+        } else {
+            glass.invalidate();
+        }
     }
 
     void hide() {
@@ -413,6 +432,7 @@ final class FocusRingController {
     }
 
     static float resolveRadiusPx(View target, Spec spec, float effectiveScale, float scaledW, float scaledH, float density) {
+        if (ExpressiveGlass.isSharpCornersEnabled()) return 0f;
         float halfMin = Math.min(scaledW, scaledH) * 0.5f;
         if (spec.radiusDp >= 0f) {
             return Math.min(halfMin, spec.radiusDp * density * effectiveScale);

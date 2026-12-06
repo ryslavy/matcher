@@ -86,6 +86,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private int shaderSeed = -1;
     private int shaderStyle = -1;
     private int shaderOpacity = -1;
+    private boolean cachedFrostedFill = true;
     private int opacity = 100;
     private float cachedRadius = -1f;
     private LinearGradient bandShader, sheenShader, edgeShader;
@@ -391,7 +392,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             rect.right = Math.min(rect.right, parent.getWidth() - density);
         }
         rect.bottom += namesRoom;
-        return radius;
+        return ExpressiveGlass.effectiveRadiusPx(radius);
     }
 
     /**
@@ -688,7 +689,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         int style = ExpressiveGlass.glassStyle();
         if (overlayCache != null && !overlayCache.isRecycled()
                 && rw == shaderW && rh == shaderH && seed == shaderSeed && style == shaderStyle
-                && opacity == shaderOpacity && Math.abs(radius - cachedRadius) < 0.25f) {
+                && opacity == shaderOpacity && cachedFrostedFill == ExpressiveGlass.isGlassFrostedFillEnabled()
+                && Math.abs(radius - cachedRadius) < 0.25f) {
             return overlayCache;
         }
         int pad = Math.max(4, Math.round(8f * density));
@@ -698,7 +700,9 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             Bitmap bmp = Bitmap.createBitmap(fullW, fullH, Bitmap.Config.ARGB_8888);
             Canvas oc = new Canvas(bmp);
 
-            int[] glassCols = ExpressiveGlass.dockGlassColors(style, seed, opacity);
+            int[] glassCols = ExpressiveGlass.isGlassFrostedFillEnabled()
+                    ? ExpressiveGlass.dockGlassColors(style, seed, opacity)
+                    : ExpressiveGlass.solidOrClearSurfaceColors(style, seed, opacity);
             float shadowScale = 0.55f + 0.45f * ((Math.max(30, Math.min(100, opacity)) - 30f) / 70f);
             int bounce = ExpressiveGlass.tonalRimTint(seed);
             int caustic = style == ExpressiveGlass.STYLE_OBSIDIAN ? 0x0C
@@ -752,6 +756,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             shaderSeed = seed;
             shaderStyle = style;
             shaderOpacity = opacity;
+            cachedFrostedFill = ExpressiveGlass.isGlassFrostedFillEnabled();
             cachedRadius = radius;
             return bmp;
         } catch (OutOfMemoryError ignored) {
@@ -788,6 +793,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
 
     private void drawFrostedWallpaperOnly(Canvas c, @Nullable RecyclerView parent, RectF targetRect, float radius,
                                           float originOffsetX, float originOffsetY, boolean useExplicitOrigin) {
+        if (!ExpressiveGlass.isGlassFrostedFillEnabled()) return;
         if (root == null || wallpaperPlayer == null) return;
         Bitmap blurred = wallpaperPlayer.blurred();
         if (blurred == null || blurred.isRecycled()) return;

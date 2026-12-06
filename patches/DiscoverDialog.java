@@ -373,7 +373,7 @@ final class DiscoverDialog {
         card.setClickable(true);
         card.setClipToOutline(true);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(16f * density);
+        bg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(16f * density));
         bg.setColor(0x28182230);
         bg.setStroke(Math.max(1, dp(1)), 0x38FFFFFF);
         card.setBackground(bg);
@@ -489,7 +489,7 @@ final class DiscoverDialog {
         card.setClickable(true);
         card.setClipToOutline(true);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(16f * density);
+        bg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(16f * density));
         bg.setColor(0x2C182230);
         bg.setStroke(Math.max(1, dp(1)), 0x38FFFFFF);
         card.setBackground(bg);
@@ -518,7 +518,7 @@ final class DiscoverDialog {
             badge.setTypeface(UiFont.family(badge.getContext(), "sans-serif-medium", R.string.font_medium));
             badge.setPadding(dp(8), dp(3), dp(8), dp(3));
             GradientDrawable bBg = new GradientDrawable();
-            bBg.setCornerRadius(10f * density);
+            bBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(10f * density));
             bBg.setColor(0xB80E1522);
             badge.setBackground(bBg);
             FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);

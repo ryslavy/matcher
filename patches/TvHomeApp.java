@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import android.app.Activity;
 import android.app.Application;
+import android.content.Context;
 import android.os.Bundle;
 
 /**
@@ -10,14 +11,32 @@ import android.os.Bundle;
  */
 public final class TvHomeApp extends Application {
 
+    private static volatile Context appCtx;
+
+    @androidx.annotation.Nullable
+    static Context appContext() {
+        return appCtx;
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        appCtx = getApplicationContext();
         CrashWatchdog.install(this);
         UiClickSound.init(this);
         boolean safeMode = CrashWatchdog.isSafeModeActive(this);
+        ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(this));
+        ExpressiveGlass.setGlassOpacity(Config.load(this).dockOpacity);
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
+        ExpressiveGlass.setHomeBackdropBlurEnabled(FeaturePrefs.isHomeBackdropBlurEnabled(this));
+        ExpressiveGlass.setNestedMenuBlurEnabled(FeaturePrefs.isNestedMenuBlurEnabled(this));
+        ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
+        ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
         ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
+        ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(this));
+        ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(this));
+        ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(this));
+        ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(this));
         ImmichSyncManager.scheduleIfEnabled(this);
         SelfUpdater.scheduleWeeklyIfEnabled(this);
         registerActivityLifecycleCallbacks(new FontHook());

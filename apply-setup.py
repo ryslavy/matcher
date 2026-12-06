@@ -57,6 +57,7 @@ JAVA_FILES = [
     "WatchNextRepository.java", "TraktClient.java", "PlexClient.java",
     "TrendingPicksRepository.java", "DiscoverDialog.java", "SelfUpdater.java",
     "LauncherFeatureSettings.java", "UiFont.java", "SystemDiagnostics.java", "BackupManager.java",
+    "TvTunerInputs.java",
 ]
 
 TEST_FILES = [
@@ -64,6 +65,7 @@ TEST_FILES = [
     "RecentAppsTest.java", "AmbientScreensaverTest.java", "TvOsFeaturesTest.java",
     "WallpaperMoodTest.java", "NewFeaturesTest.java", "RemoteKeysTest.java",
     "LocaleIntegrityTest.java", "TileFitTest.java", "UiFontTest.java", "ReliabilityAndBackupTest.java",
+    "TvTunerInputsTest.java",
 ]
 
 ANIM_FILES = [
@@ -403,7 +405,7 @@ def apply_launcher_patches(root: Path, cyt: Path, sdk_dir: Path) -> None:
     copy_file(patches / "launcher-config.xml", res / "values" / "config.xml")
     copy_file(patches / "AndroidManifest.xml", cyt / "launcher" / "app" / "src" / "main" / "AndroidManifest.xml")
 
-    for name in ("network_security_config.xml", "home_key_service.xml", "locales_config.xml"):
+    for name in ("network_security_config.xml", "home_key_service.xml", "locales_config.xml", "dream_matcher.xml"):
         copy_file(patches / name, res / "xml" / name)
     for name in COLOR_FILES:
         copy_file(patches / name, res / "color" / name)

@@ -11,37 +11,40 @@ Designed to run smoothly even on 2 GB RAM streaming boxes (reference device: **X
 > **Documentation hub:**
 > - **Incremental Updates (Users & AI Agents — Skip Debloat!):** [`UPDATE.md`](UPDATE.md) & [`CHANGELOG.md`](CHANGELOG.md)
 > - **Amazon Fire TV (experimental, redirect-only):** [`docs/amazon-fire-tv.md`](docs/amazon-fire-tv.md)
-> - **Visual Gallery (`v1.2.2` — 7 Liquid Clear shots + `v1.1.2` + 43 `v1.1.1` full-UI shots):** [`docs/GALLERY.md`](docs/GALLERY.md)
+> - **Visual Gallery (`v1.2.5` — Sharp Corners & Liquid Clear + `v1.2.2` + `v1.1.2` + 43 `v1.1.1` full-UI shots):** [`docs/GALLERY.md`](docs/GALLERY.md)
 > - **Users (Czech guide):** [`docs/README-cs.md`](docs/README-cs.md)
 > - **Contributors & Translators:** [`CONTRIBUTING.md`](CONTRIBUTING.md)
 > - **AI Coding Agents:** [`AGENTS.md`](AGENTS.md) and [`SKILL.md`](SKILL.md)
 
 ---
 
-## Visual Showcase (`v1.2.2` — *Liquid Clear* & New UI)
+## Visual Showcase (`v1.2.5` — *Sharp Corners*, Glare-Free *Liquid Clear* & Live Refraction)
 
-[![Gallery Release](https://img.shields.io/badge/Gallery-v1.2.2_(54_Screenshots)-38BDF8?style=flat-square)](docs/GALLERY.md)
+[![Gallery Release](https://img.shields.io/badge/Gallery-v1.2.5_(58_Screenshots)-38BDF8?style=flat-square)](docs/GALLERY.md)
 
-| New in `v1.2.2` — *Liquid Clear* Home, Dock & Right-Aligned Dots | New in `v1.2.2` — *Liquid Clear* Open Folder Over Sharp Home |
+| New in `v1.2.5` — Sharp Corners *Liquid Clear* Home & Dock | New in `v1.2.5` — Sharp Corners Recents App Switcher |
 |---|---|
-| ![Liquid Clear Home Screen](docs/gallery/v1.2.2/01-home-liquid-clear.jpg) | ![Liquid Clear Folder Modal](docs/gallery/v1.2.2/02-folder-liquid-clear.jpg) |
+| ![v1.2.5 Home Screen](docs/gallery/v1.2.5/01-home-sharp-liquid-clear.jpg) | ![v1.2.5 Recents Switcher](docs/gallery/v1.2.5/02-recents-sharp-liquid-clear.jpg) |
 
-| New in `v1.2.2` — *Liquid Clear* Control Center & Media Player | New in `v1.2.2` — 7-Style Glass Picker (Nested Crystal Over Settings) |
+| New in `v1.2.5` — Sharp Corners App Library | New in `v1.2.5` — Floating Layer-3 Tile Context Menu |
+|---|---|
+| ![v1.2.5 App Library](docs/gallery/v1.2.5/03-app-library-sharp-liquid-clear.jpg) | ![v1.2.5 Context Menu](docs/gallery/v1.2.5/04-context-menu-sharp-liquid-clear.jpg) |
+
+| *Liquid Clear* Control Center & Media Player | 7-Style Glass Picker (Nested Crystal Over Settings) |
 |---|---|
 | ![Liquid Clear Control Center](docs/gallery/v1.2.2/03-control-center-liquid-clear.jpg) | ![7-Style Glass Picker](docs/gallery/v1.2.2/07-glass-style-picker.jpg) |
 
-| New in `v1.2.2` — Clean Recents Switcher (Add-ons Filtered) | 4K Aerial Ambient Screensaver |
-|---|---|
-| ![Clean Recents Switcher](docs/gallery/v1.2.2/04-recents-clean.jpg) | ![Ambient Aerial Screensaver](docs/gallery/v1.1.1/20-ambient-aerial-screensaver.jpg) |
-
-👉 **[Explore the full `v1.2.2` Photo Gallery (all 54 screens, submenus, quick bars & add-ons) → `docs/GALLERY.md`](docs/GALLERY.md)**
+👉 **[Explore the full `v1.2.5` Photo Gallery (all 58 screens, submenus, quick bars & add-ons) → `docs/GALLERY.md`](docs/GALLERY.md)**
 
 ---
 
 ## Highlights & Features
 
-### 1. Real-Time Liquid Glass 2.0, 7-Style Glass Material System & 60 FPS Engine
-- **7-Preset Glass Material Design System (`v1.2.0` – `v1.2.2`):** Switch live in *Launcher Settings → Glass style* between **Frosted Tonal**, **Pure Black (OLED)**, **Frost White** (full light-glass inversion with dark graphite text, dark icons & dark Fresnel focus ring), **Clear Crystal**, **Liquid Clear** *(new in `v1.2.2` — full-surface crystal glass with 4-tap RGSS optical transparency on Dock & pills, softer blur balance, and curved edge refraction across every modal & add-on)*, **Chromatic Tint (Material You)**, and **Auto (Day / Night)** — synchronized live across Home, Dock, top circular pills, all overlays/menus, and all 8 modular add-ons (`GlassKit`), with live **Dock bar opacity (`30%–100%`)**, **3-mode Dock ambient glow** (*Full / Glow only / Off* controlling both radial glow and blurred tile/folder artwork wash), and **theme UI fonts** (`outfit` / `manrope` / `system`).
+### 1. Real-Time Liquid Glass 2.0, 7-Style Glass Material System, Sharp Corners & Live Video Glass (`v1.2.0` – `v1.2.5`)
+- **Live Home Aerial Video Glass & Configurable Refraction Quality Sliders (`v1.2.5`):** Play Apple TV 4K HEVC / 1080p slow-motion Aerials live behind Home with real-time blurred + sharp video refraction across Dock, top pills, modals, and all 8 add-ons (over zero-copy Android `SharedMemory`), plus 4 D-pad sliders in *Settings → Appearance → Live refraction quality* to independently tune sampling resolution (`240×135` – `640×360`) and refresh rates (Hz) for Dock/pills, windows/menus/add-ons, and basic mode.
+- **Sharp Corners Mode, Frosted Fill Toggle & Unified Add-on Glass (`v1.2.5`):** Toggle **Sharp corners** (`0 dp` 90° edges everywhere — tiles, folders, Dock, pills, modals, living focus ring & all 8 add-ons), toggle **Frosted glass fill** vs clean transparent/solid glass, and adjust unified **Glass opacity (`30%–100%`)** across the entire launcher and every `GlassKit` add-on (with diagonal corner glare eliminated on all modals & floating QuickBars).
+- **Android TV Default Screensaver (`DreamService`) & Antenna / TNT Inputs (`v1.2.5`):** Register Matcher directly in Android TV's *Screen Saver* picker (with 1-click Google TV setter/restore via `WRITE_SECURE_SETTINGS` or loopback ADB) and automatically discover hardware broadcast tuners (*Antenne TNT* / DVB-T / ATSC / Cable / Satellite) in the Inputs menu (with an optional *Always show Antenna / TNT in Inputs* toggle).
+- **7-Preset Glass Material Design System (`v1.2.0` – `v1.2.5`):** Switch live in *Launcher Settings → Glass style* between **Frosted Tonal**, **Pure Black (OLED)**, **Frost White** (full light-glass inversion with dark graphite text, dark icons & dark Fresnel focus ring), **Clear Crystal**, **Liquid Clear** *(full-surface crystal glass with 4-tap RGSS optical transparency on Dock & pills, GPU `RenderEffect` title drop shadows, and curved edge refraction across every modal & add-on)*, **Chromatic Tint (Material You)**, and **Auto (Day / Night)** — synchronized live across Home, Dock, top circular pills, all overlays/menus, and all 8 modular add-ons (`GlassKit`), with **3-mode Dock ambient glow** (*Full / Glow only / Off*) and **theme UI fonts** (`outfit` / `manrope` / `system`).
 - **4-Layer Optical Refraction & Locked 60 FPS Dock (`v1.2.0` + `v1.2.1`):** Custom Android 13/14 AGSL `RuntimeShader` (`ExpressiveGlass`) renders curved meniscus refraction with 5-tap corner-weighted RGB prism dispersion, dark-TV highlight protection, and directional Fresnel speculars across all 4 tiers: Wallpaper/HeroArt (Layer 0) → Hardware-cached `DockBackdropView` + dedicated `DockTintOverlayView` (`420 ms` cubic S-curve color glides & scroll-clipped `TopFade` sync), Top Pills & Clock (Layer 1) → Modals, Overlays & Add-ons (Layer 2) → Nested Context Menus & Pickers (Layer 3 via `nestedRefraction`). Asynchronous `O(W·H)` `HeroArt` blur + `LAYER_TYPE_HARDWARE` Dock caching keep D-pad focus glides locked at **60 FPS (0.00% jank)** on 2 GB RAM Mali-G31 TV boxes.
 - **Optional Sharp Home Mode, Nested Menu Blur Toggle & Global Liquid Glass Optics (`v1.1.2` + `v1.2.1`):** Toggle **Home backdrop blur** off in *Launcher Settings* to keep Home 100% razor-sharp (0% dim), and independently toggle **Nested menu blur** (`nested_menu_blur`) to keep parent modals 100% sharp behind Layer-3 context menus and sub-dialogs. Floating panels and nested popups automatically engage **GPU `RenderNode`-cached opaque frosted interior blur** (`uInteriorFill = 1.0f` — locked 60 FPS, zero bleed-through) paired with **untouched crisp `960×540` / `640×360` optical rim refraction** across modals, Dock, top-right pills, beveled clock, and all 8 glass add-ons. The renamed **Liquid Glass optics** toggle now applies globally across the launcher, all 8 add-ons, and Brightness / Sleep Timer floating quick bars.
 - **Random Web Wallpapers (`picsum.photos`), 3-Tier Seamless Reload & Full 16-Grid Layout Fit (`v1.2.1`):** Pick **Random web photo (Picsum)** right in *Launcher Settings → Wallpaper* (or Phone QR Web Editor) for automatic hourly 1920×1080 CC0/Unsplash photography with offline Frame-0 caching, and zero stale refraction when switching to *No wallpaper*. Settings and wallpaper changes hot-reload in place with zero black flicker (Tier 1), layout changes crossfade seamlessly preserving exact tile focus (Tier 2), all **16** `4–7 cols × 0–3 rows below dock` layouts fit 1080p cleanly without clipping, *Module Cards* cleanly hide add-on icons across both Home and App Library, Control Center *Settings* collapses symmetrically, and post-OTA `ServiceRepair` automatically re-binds Accessibility services on Android 14.

@@ -301,7 +301,12 @@ final class ClockScene {
         this.rootView = root;
         this.appCtx = root.getContext().getApplicationContext();
         this.density = root.getResources().getDisplayMetrics().density;
+        boolean safeMode = CrashWatchdog.isSafeModeActive(appCtx);
         ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(appCtx));
+        ExpressiveGlass.setGlassOpacity(Config.load(appCtx).dockOpacity);
+        ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(appCtx));
+        ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(appCtx));
+        ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(appCtx));
         content = root.findViewById(R.id.dreamContent);
         View rawClk = root.findViewById(R.id.dreamClock);
         liquidClockView = rawClk instanceof LiquidClockView ? (LiquidClockView) rawClk : null;
@@ -389,7 +394,7 @@ final class ClockScene {
         mediaStatusDot.setBackground(statusDotDrawable);
         boolean lightGlass = ExpressiveGlass.isLightGlass();
         GradientDrawable rim = new GradientDrawable();
-        rim.setCornerRadius(dp(18));
+        rim.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(18)));
         rim.setStroke(Math.max(1, Math.round(1.1f * density)), lightGlass ? 0x260F172A : 0x45FFFFFF);
         artRim.setBackground(rim);
 
@@ -400,24 +405,24 @@ final class ClockScene {
         applyRoundedOutline(progressTrack, dp(2));
         GradientDrawable trackBg = new GradientDrawable();
         trackBg.setColor(lightGlass ? 0x260F172A : 0x2EFFFFFF);
-        trackBg.setCornerRadius(dp(2));
+        trackBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(2)));
         progressTrack.setBackground(trackBg);
 
         GradientDrawable fillBg = new GradientDrawable();
         fillBg.setColor(lightGlass ? 0xE60F172A : 0xF0FFFFFF);
-        fillBg.setCornerRadius(dp(2));
+        fillBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(2)));
         progressFill.setBackground(fillBg);
         ExpressiveGlass.applyAdaptiveContentTheme(mediaCard);
 
         GradientDrawable audioBg = new GradientDrawable();
         audioBg.setColor(0x28FFFFFF);
-        audioBg.setCornerRadius(dp(13));
+        audioBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(13)));
         audioBg.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
         audioChip.setBackground(audioBg);
 
         GradientDrawable vpnBg = new GradientDrawable();
         vpnBg.setColor(0x241B4D2E);
-        vpnBg.setCornerRadius(dp(13));
+        vpnBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(13)));
         vpnBg.setStroke(Math.max(1, dp(1)), 0x6634C759);
         vpnChip.setBackground(vpnBg);
 
@@ -428,7 +433,7 @@ final class ClockScene {
         if (aerialLocationBox != null) {
             GradientDrawable locBg = new GradientDrawable();
             locBg.setColor(0x33000000);
-            locBg.setCornerRadius(dp(14));
+            locBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(14)));
             locBg.setStroke(Math.max(1, dp(1)), 0x30FFFFFF);
             aerialLocationBox.setBackground(locBg);
         }
@@ -1286,7 +1291,7 @@ final class ClockScene {
                 int accent = AppAdapter.vividColor(icon);
                 GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                         new int[]{blendColor(accent, 0xFF1E2636, 0.55f), blendColor(accent, 0xFF101520, 0.78f)});
-                bg.setCornerRadius(dp(18));
+                bg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(18)));
                 artFrame.setBackground(bg);
                 artImage.setImageBitmap(null);
                 artImage.setVisibility(View.GONE);
@@ -1722,7 +1727,8 @@ final class ClockScene {
         v.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        ExpressiveGlass.effectiveRadiusPx(radiusPx));
             }
         });
         v.setClipToOutline(true);

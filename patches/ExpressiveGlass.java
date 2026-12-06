@@ -191,18 +191,9 @@ final class ExpressiveGlass {
                     + "                float2 magPos = centerScreen + (screenPos - centerScreen) * 0.978;\n"
                     + "                crystal = sampleCrystalSharp(magPos);\n"
                     + "            } else {\n"
-                    + "                crystal = mix(sampleBlur(screenPos), sampleSharpSmooth(screenPos), half(0.54));\n"
+                    + "                crystal = mix(sampleBlur(screenPos), sampleSharpSmooth(screenPos), half(0.10));\n"
                     + "            }\n"
-                    + "            crystal = applyVibrancyAndAdapt(crystal * half(uInteriorDim), half(0.32), dither);\n"
-                    + "            float nx = clamp(fragCoord.x / max(1.0, uPanelSize.x), 0.0, 1.0);\n"
-                    + "            float ny = clamp(fragCoord.y / max(1.0, uPanelSize.y), 0.0, 1.0);\n"
-                    + "            float diag = clamp(1.0 - (nx * 0.38 + ny * 0.72), 0.0, 1.0);\n"
-                    + "            float sheen = pow(diag, 2.15) * 0.13;\n"
-                    + "            half lumC = dot(crystal, half3(0.2126, 0.7152, 0.0722));\n"
-                    + "            half headroom = half(1.0) - smoothstep(half(0.82), half(1.0), lumC);\n"
-                    + "            half3 sheenTint = mix(half3(1.0), half3(uRimTint), half(0.22));\n"
-                    + "            half3 lit = sheenTint * half(sheen) * headroom;\n"
-                    + "            crystal = clamp(crystal + lit - crystal * lit, half3(0.0), half3(1.0));\n"
+                    + "            crystal = applyVibrancyAndAdapt(crystal * half(uInteriorDim), half(0.28), dither);\n"
                     + "            return half4(crystal * half(mask), half(mask));\n"
                     + "        }\n"
                     + "        half3 baseBlur = sampleBlur(screenPos);\n"
@@ -359,6 +350,11 @@ final class ExpressiveGlass {
     static final String EXTRA_WALLPAPER_SEED = "com.gathin.tvhome.WALLPAPER_SEED";
     static final String EXTRA_SEAMLESS_HANDOFF = "com.gathin.tvhome.SEAMLESS_HANDOFF";
     static final String EXTRA_LIVE_MOTION_REFRACTION = "com.gathin.tvhome.LIVE_MOTION_REFRACTION";
+    static final String EXTRA_GLASS_OPACITY = "com.gathin.tvhome.GLASS_OPACITY";
+    static final String EXTRA_GLASS_FROSTED_FILL = "com.gathin.tvhome.GLASS_FROSTED_FILL";
+    static final String EXTRA_SHARP_CORNERS = "com.gathin.tvhome.SHARP_CORNERS";
+    static final String EXTRA_ANIMATIONS = "com.gathin.tvhome.ANIMATIONS";
+    static final String EXTRA_FONT = "com.gathin.tvhome.FONT";
     static final String EXTRA_LIVE_SHM_BUNDLE = "com.gathin.tvhome.LIVE_SHM_BUNDLE";
     static final String EXTRA_LIVE_SHM_BINDER = "com.gathin.tvhome.LIVE_SHM_BINDER";
     static final String EXTRA_LIVE_SHM_SESSION = "com.gathin.tvhome.LIVE_SHM_SESSION";
@@ -399,6 +395,8 @@ final class ExpressiveGlass {
     static volatile boolean homeLiquidOpticsEnabled = true;
     static volatile boolean homeBackdropBlurEnabled = true;
     static volatile boolean nestedMenuBlurEnabled = true;
+    static volatile boolean glassFrostedFillEnabled = true;
+    static volatile int glassOpacity = 70;
     static volatile int glassStyle = STYLE_TONAL;
 
     static final class RefractionBackdrop {
@@ -778,17 +776,166 @@ final class ExpressiveGlass {
     }
 
     /**
-     * Decides whether a gliding/scaling glass panel should render live per-frame AGSL refraction
-     * instead of freezing into a static hardware layer during enter/exit animations:
-     * - Compact menus (tile context menus, dropdowns, mini-player): always live when enabled & optics active.
-     * - Large modals (Settings, All Apps, Folder, Control Center, Recents): live when Home backdrop blur is OFF
-     *   (sharp Home with zero competing 1080p blur veil) OR when live Home Aerial video is playing!
+     * Compact menus/submenus/dropdowns/mini-player run true 1:1 60 Hz live optical refraction during motion
+     * (zero sawtooth jitter on Mali-G310). Larger sliding modals (Recents, Folders, Control Center, Settings,
+     * All Apps) animate as a locked 60 FPS GPU layer with pre-solved resting coordinates + smooth 180 ms
+     * GPU RenderNode crossfade whenever live Home UI captures settle behind the glass.
      */
     static boolean shouldUseLiveMotionRefraction(boolean featureEnabled, boolean liquidOpticsEnabled,
                                                  boolean homeBlurEnabled, boolean isCompactPanel,
                                                  boolean aerialActive) {
-        if (!featureEnabled || !liquidOpticsEnabled) return false;
-        return isCompactPanel || !homeBlurEnabled || aerialActive;
+        return featureEnabled && liquidOpticsEnabled && isCompactPanel;
+    }
+
+    /**
+     * Logical per-surface live refraction cadence (ms) based on window footprint so Dock/Pills & small
+     * menus run at higher Hz while large modals stay locked at 60 FPS motion on Mali-G310:
+     * - Tier 1 (compact menus, submenus, dropdowns, mini-player, <=14% screen area): 16 ms (~60 Hz)
+     * - Tier 2 (medium panels: Control Center, Folders, Recents, add-on modals, <=42%): 33 ms (~30 Hz)
+     * - Tier 3 (large full-screen windows: Settings, All Apps, Discover, >42%): 50 ms (~20 Hz)
+     */
+    static long liveMotionRefractionIntervalMs(int panelW, int panelH, int screenW, int screenH,
+                                               boolean isCompactHint) {
+        if (isCompactHint) return 16L;
+        if (panelW <= 0 || panelH <= 0 || screenW <= 0 || screenH <= 0) return 33L;
+        float areaRatio = ((float) panelW * (float) panelH) / ((float) screenW * (float) screenH);
+        if (areaRatio <= 0.14f) return 16L;
+        if (areaRatio <= 0.42f) return 33L;
+        return 50L;
+    }
+
+    static final int[] REFRACT_RES_W = {240, 320, 480, 640};
+    static final int[] REFRACT_RES_H = {135, 180, 270, 360};
+    static final int[] REFRACT_BLUR_R = {8, 10, 14, 18};
+    static final int[] REFRACT_HZ_HOME_STEPS = {2, 4, 8, 12, 15, 20};
+    static final int[] REFRACT_HZ_MODALS_STEPS = {1, 2, 4, 5, 8, 12};
+    static final int[] REFRACT_HZ_BASIC_STEPS = {1, 3, 5, 8, 12};
+
+    private static volatile boolean sharpCornersEnabled = false;
+    private static volatile int refractResolutionTier = 1;
+    private static volatile int refractHomeHz = 12;
+    private static volatile int refractModalHz = 5;
+    private static volatile int refractBasicHz = 8;
+
+    static boolean isSharpCornersEnabled() {
+        return sharpCornersEnabled;
+    }
+
+    static void setSharpCornersEnabled(boolean enabled) {
+        if (sharpCornersEnabled == enabled) return;
+        sharpCornersEnabled = enabled;
+        GlassView.clearGlowCache();
+    }
+
+    static float effectiveRadiusPx(float radiusPx) {
+        return sharpCornersEnabled ? 0f : Math.max(0f, radiusPx);
+    }
+
+    static float effectiveRadiusDp(float radiusDp) {
+        return sharpCornersEnabled ? 0f : Math.max(0f, radiusDp);
+    }
+
+    static int clampRefractResolutionTier(int tier) {
+        return Math.max(0, Math.min(REFRACT_RES_W.length - 1, tier));
+    }
+
+    static int clampToStep(int value, int[] steps) {
+        if (steps == null || steps.length == 0) return Math.max(1, value);
+        int best = steps[0];
+        int bestDiff = Math.abs(value - best);
+        for (int i = 1; i < steps.length; i++) {
+            int d = Math.abs(value - steps[i]);
+            if (d < bestDiff) {
+                bestDiff = d;
+                best = steps[i];
+            }
+        }
+        return best;
+    }
+
+    static int stepIndex(int value, int[] steps) {
+        int clamped = clampToStep(value, steps);
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] == clamped) return i;
+        }
+        return 0;
+    }
+
+    static int refractResolutionTier() {
+        return refractResolutionTier;
+    }
+
+    static void setRefractResolutionTier(int tier) {
+        refractResolutionTier = clampRefractResolutionTier(tier);
+    }
+
+    static int aerialSampleWidthForTier(int tier) {
+        return REFRACT_RES_W[clampRefractResolutionTier(tier)];
+    }
+
+    static int aerialSampleHeightForTier(int tier) {
+        return REFRACT_RES_H[clampRefractResolutionTier(tier)];
+    }
+
+    static int aerialBlurRadiusForTier(int tier) {
+        return REFRACT_BLUR_R[clampRefractResolutionTier(tier)];
+    }
+
+    static int aerialSampleWidth() {
+        return aerialSampleWidthForTier(refractResolutionTier);
+    }
+
+    static int aerialSampleHeight() {
+        return aerialSampleHeightForTier(refractResolutionTier);
+    }
+
+    static int aerialBlurRadius() {
+        return aerialBlurRadiusForTier(refractResolutionTier);
+    }
+
+    static int refractHomeHz() {
+        return refractHomeHz;
+    }
+
+    static void setRefractHomeHz(int hz) {
+        refractHomeHz = clampToStep(hz, REFRACT_HZ_HOME_STEPS);
+    }
+
+    static int refractModalHz() {
+        return refractModalHz;
+    }
+
+    static void setRefractModalHz(int hz) {
+        refractModalHz = clampToStep(hz, REFRACT_HZ_MODALS_STEPS);
+    }
+
+    static int refractBasicHz() {
+        return refractBasicHz;
+    }
+
+    static void setRefractBasicHz(int hz) {
+        refractBasicHz = clampToStep(hz, REFRACT_HZ_BASIC_STEPS);
+    }
+
+    static long hzToIntervalMs(int hz) {
+        return Math.max(16L, Math.round(1000.0 / Math.max(1, hz)));
+    }
+
+    /**
+     * Live Aerial video glass sampling cadence (ms): driven by user-configurable Home & Modal Hz sliders
+     * when Live Motion Refraction is ON, and calm low-power updates (~3 Hz / ~2 Hz) when OFF.
+     */
+    static long aerialSampleIntervalMs(boolean hasOpenModalOrAddon) {
+        if (liveMotionRefractionEnabled) {
+            return hasOpenModalOrAddon ? hzToIntervalMs(refractModalHz) : hzToIntervalMs(refractHomeHz);
+        }
+        return hasOpenModalOrAddon ? 500L : 330L;
+    }
+
+    /** Basic-mode (Liquid Optics OFF, frosted fill / backdrop blur ON) Aerial sampling cadence (ms). */
+    static long aerialBasicSampleIntervalMs(boolean hasOpenModalOrAddon) {
+        int hz = hasOpenModalOrAddon ? Math.max(1, (refractBasicHz + 1) / 2) : refractBasicHz;
+        return hzToIntervalMs(hz);
     }
 
     static boolean shouldUseLiveMotionRefraction(boolean isCompactPanel) {
@@ -806,6 +953,7 @@ final class ExpressiveGlass {
 
     static void setHomeLiquidOpticsEnabled(boolean enabled) {
         homeLiquidOpticsEnabled = enabled;
+        if (!enabled) homeAerialRefraction = null;
     }
 
     static boolean isHomeBackdropBlurEnabled() {
@@ -822,6 +970,22 @@ final class ExpressiveGlass {
 
     static void setNestedMenuBlurEnabled(boolean enabled) {
         nestedMenuBlurEnabled = enabled;
+    }
+
+    static boolean isGlassFrostedFillEnabled() {
+        return glassFrostedFillEnabled;
+    }
+
+    static void setGlassFrostedFillEnabled(boolean enabled) {
+        glassFrostedFillEnabled = enabled;
+    }
+
+    static int glassOpacity() {
+        return glassOpacity;
+    }
+
+    static void setGlassOpacity(int opacity) {
+        glassOpacity = Math.max(30, Math.min(100, opacity));
     }
 
     static int glassStyle() {
@@ -869,7 +1033,7 @@ final class ExpressiveGlass {
     }
 
     static int resolveAutoStyle(boolean isDay) {
-        return isDay ? STYLE_FROST : STYLE_OBSIDIAN;
+        return isDay ? STYLE_FROST : STYLE_TONAL;
     }
 
     static float interiorDimForStyle(int style) {
@@ -877,16 +1041,16 @@ final class ExpressiveGlass {
             case STYLE_OBSIDIAN:
                 return 0.42f;
             case STYLE_FROST:
-                return 0.94f;
+                return 0.95f;
             case STYLE_LIQUID_CLEAR:
-                return 0.93f;
+                return 0.98f;
             case STYLE_CLEAR:
-                return 0.86f;
+                return 0.92f;
             case STYLE_CHROMATIC:
-                return 0.82f;
+                return 0.84f;
             case STYLE_TONAL:
             default:
-                return 0.78f;
+                return 0.80f;
         }
     }
 
@@ -1115,12 +1279,17 @@ final class ExpressiveGlass {
 
     /** Zero-allocation 3-pass separable box blur in-place on {@code px} and writes result into {@code dst}. */
     static boolean blurPixelsInto(int[] px, Bitmap dst, int[] tmp, int w, int h, int radius) {
-        if (dst == null || dst.isRecycled() || w <= 0 || h <= 0
+        return blurPixelsInto(px, dst, tmp, w, h, radius, 3);
+    }
+
+    /** Zero-allocation configurable-pass separable box blur in-place on {@code px} and writes result into {@code dst}. */
+    static boolean blurPixelsInto(int[] px, Bitmap dst, int[] tmp, int w, int h, int radius, int passes) {
+        if (dst == null || dst.isRecycled() || w <= 0 || h <= 0 || passes <= 0
                 || dst.getWidth() != w || dst.getHeight() != h || px.length < w * h || tmp.length < w * h) {
             return false;
         }
         try {
-            for (int pass = 0; pass < 3; pass++) {
+            for (int pass = 0; pass < passes; pass++) {
                 boxBlurH(px, tmp, w, h, radius);
                 boxBlurV(tmp, px, w, h, radius);
             }
@@ -1283,12 +1452,18 @@ final class ExpressiveGlass {
      * while in motion, then snaps back into its 0.15ms VRAM cache the instant the panel settles.
      */
     static void setLiquidLiveAnimating(java.util.List<View> targets, boolean animating) {
+        setLiquidLiveAnimating(targets, animating, 0L);
+    }
+
+    static void setLiquidLiveAnimating(java.util.List<View> targets, boolean animating, long minIntervalMs) {
         for (int i = 0, n = targets.size(); i < n; i++) {
             Drawable bg = targets.get(i).getBackground();
             if (bg instanceof PanelDrawable) {
                 PanelDrawable pd = (PanelDrawable) bg;
+                pd.liveMinIntervalMs = animating ? Math.max(0L, minIntervalMs) : 0L;
                 if (pd.animatingLive != animating) {
                     pd.animatingLive = animating;
+                    pd.lastLiveRecordMs = 0L;
                     if (!animating) pd.cacheW = -1;
                 }
             }
@@ -1794,7 +1969,7 @@ final class ExpressiveGlass {
                 softChildren.recycle();
             }
 
-            float rad = pd != null ? pd.cornerRadiusPx : 24f * density;
+            float rad = effectiveRadiusPx(pd != null ? pd.cornerRadiusPx : 24f * density);
             return new ExpressiveBlurVeilDrawable(sharpChildren, swFallback, rad, 1.5f * density, density,
                     dynamicSeedRgb, glassStyle);
         } catch (RuntimeException | OutOfMemoryError ignored) {
@@ -1873,8 +2048,8 @@ final class ExpressiveGlass {
             RectF dst = new RectF(
                     loc[0] * sx, loc[1] * sy,
                     (loc[0] + panel.getWidth()) * sx, (loc[1] + panel.getHeight()) * sy);
-            float rad = (pd != null ? pd.cornerRadiusPx : 24f * density) * sx;
-            if (sharpHomeOutside && base != null && !base.blur.isRecycled()) {
+            float rad = effectiveRadiusPx(pd != null ? pd.cornerRadiusPx : 24f * density) * sx;
+            if (sharpHomeOutside && glassFrostedFillEnabled && base != null && !base.blur.isRecycled()) {
                 int save = c.save();
                 Path clip = new Path();
                 clip.addRoundRect(dst, rad, rad, Path.Direction.CW);
@@ -1883,7 +2058,8 @@ final class ExpressiveGlass {
                 c.restoreToCount(save);
             }
             boolean parentSmoked = pd != null && pd.smoked;
-            int[] cols = panelGlassColors(style, dynamicSeedRgb, parentSmoked, sharpHomeOutside && !parentSmoked);
+            int[] cols = panelGlassColorsForOpacity(style, dynamicSeedRgb, parentSmoked,
+                    sharpHomeOutside && !parentSmoked, glassOpacity, glassFrostedFillEnabled);
             Paint glassFill = new Paint(Paint.ANTI_ALIAS_FLAG);
             glassFill.setShader(new LinearGradient(
                     dst.left, dst.top, dst.left, dst.bottom,
@@ -2664,29 +2840,29 @@ final class ExpressiveGlass {
             }
             case STYLE_CLEAR: {
                 int accent800 = tonalAccent800(seedRgb);
-                int topBase = mixRgb(0x181E2B, accent800, 0.22f);
-                int midBase = mixRgb(0x0E131D, accent800, 0.16f);
-                int botBase = mixRgb(0x090C14, accent800, 0.12f);
+                int topBase = mixRgb(0x1C2332, accent800, 0.22f);
+                int midBase = mixRgb(0x121824, accent800, 0.16f);
+                int botBase = mixRgb(0x0C101A, accent800, 0.12f);
                 if (smoked) {
-                    return new int[]{(0x8C << 24) | topBase, (0x9A << 24) | midBase, (0xAA << 24) | botBase};
-                }
-                if (frostedOverSharp) {
-                    return new int[]{(0x48 << 24) | topBase, (0x54 << 24) | midBase, (0x62 << 24) | botBase};
-                }
-                return new int[]{(0x34 << 24) | topBase, (0x3E << 24) | midBase, (0x4A << 24) | botBase};
-            }
-            case STYLE_LIQUID_CLEAR: {
-                int accent800 = tonalAccent800(seedRgb);
-                int topBase = mixRgb(0x161E2C, accent800, 0.14f);
-                int midBase = mixRgb(0x0D131E, accent800, 0.10f);
-                int botBase = mixRgb(0x080C15, accent800, 0.08f);
-                if (smoked) {
-                    return new int[]{(0x74 << 24) | topBase, (0x80 << 24) | midBase, (0x8E << 24) | botBase};
+                    return new int[]{(0x86 << 24) | topBase, (0x92 << 24) | midBase, (0x9E << 24) | botBase};
                 }
                 if (frostedOverSharp) {
                     return new int[]{(0x36 << 24) | topBase, (0x40 << 24) | midBase, (0x4C << 24) | botBase};
                 }
-                return new int[]{(0x1E << 24) | topBase, (0x24 << 24) | midBase, (0x2E << 24) | botBase};
+                return new int[]{(0x26 << 24) | topBase, (0x30 << 24) | midBase, (0x3A << 24) | botBase};
+            }
+            case STYLE_LIQUID_CLEAR: {
+                int accent800 = tonalAccent800(seedRgb);
+                int topBase = mixRgb(0x202838, accent800, 0.14f);
+                int midBase = mixRgb(0x161D2A, accent800, 0.10f);
+                int botBase = mixRgb(0x101622, accent800, 0.08f);
+                if (smoked) {
+                    return new int[]{(0x58 << 24) | topBase, (0x62 << 24) | midBase, (0x6C << 24) | botBase};
+                }
+                if (frostedOverSharp) {
+                    return new int[]{(0x22 << 24) | topBase, (0x28 << 24) | midBase, (0x30 << 24) | botBase};
+                }
+                return new int[]{(0x12 << 24) | topBase, (0x18 << 24) | midBase, (0x1E << 24) | botBase};
             }
             case STYLE_CHROMATIC: {
                 int accent700 = tonalAccent700(seedRgb);
@@ -2781,6 +2957,93 @@ final class ExpressiveGlass {
         for (int i = 0; i < base.length; i++) {
             int a = (base[i] >>> 24) & 0xFF;
             int scaledA = Math.max(12, Math.min(0xEC, Math.round(a * scale)));
+            out[i] = (scaledA << 24) | (base[i] & 0x00FFFFFF);
+        }
+        return out;
+    }
+
+    /**
+     * Unified transparent-to-solid surface colors (used identically across Dock, Top Pills, and Modal Windows
+     * when {@link #glassFrostedFillEnabled} is OFF). Preserves each glass style's distinct opacity envelope
+     * even at 100% (Liquid Clear stays crystal-airy, Clear stays light-smoked, Obsidian reaches pure OLED solid).
+     */
+    static int[] solidOrClearSurfaceColors(int style, int seedRgb, int opacityPercent) {
+        int[] base = panelGlassColors(style, seedRgb, true, false);
+        int clamped = Math.max(30, Math.min(100, opacityPercent));
+        float t = (clamped - 30f) / 70f;
+        int minTop;
+        int maxTop;
+        int spread;
+        switch (style) {
+            case STYLE_LIQUID_CLEAR:
+                minTop = 0x16;
+                maxTop = 0x4E;
+                spread = 0x0A;
+                break;
+            case STYLE_CLEAR:
+                minTop = 0x26;
+                maxTop = 0x7E;
+                spread = 0x10;
+                break;
+            case STYLE_TONAL:
+                minTop = 0x40;
+                maxTop = 0xC4;
+                spread = 0x12;
+                break;
+            case STYLE_CHROMATIC:
+                minTop = 0x48;
+                maxTop = 0xCE;
+                spread = 0x12;
+                break;
+            case STYLE_FROST:
+                minTop = 0x52;
+                maxTop = 0xE2;
+                spread = 0x10;
+                break;
+            case STYLE_OBSIDIAN:
+            default:
+                minTop = 0x60;
+                maxTop = 0xF0;
+                spread = 0x0C;
+                break;
+        }
+        int topA = Math.round(minTop + t * (maxTop - minTop));
+        int midA = topA + (spread / 2);
+        int botA = topA + spread;
+        return new int[]{
+                (Math.min(255, topA) << 24) | (base[0] & 0x00FFFFFF),
+                (Math.min(255, midA) << 24) | (base[1] & 0x00FFFFFF),
+                (Math.min(255, botA) << 24) | (base[2] & 0x00FFFFFF)
+        };
+    }
+
+    /**
+     * Scales frosted panel gradient alphas smoothly by the global {@code glassOpacity} (30..100%)
+     * so Windows, Dock, and Top Pills respond in complete lockstep to the user's Glass Opacity setting.
+     */
+    static int[] panelGlassColorsForOpacity(int style, int seedRgb, boolean smoked,
+                                            boolean frostedOverSharp, int opacityPercent, boolean frostedFill) {
+        if (!frostedFill) {
+            return solidOrClearSurfaceColors(style, seedRgb, opacityPercent);
+        }
+        int[] base = panelGlassColors(style, seedRgb, smoked, frostedOverSharp);
+        int clamped = Math.max(30, Math.min(100, opacityPercent));
+        // 30% = 0.45x (ultra-airy), 70% = 0.95x (calibrated default), 100% = 1.28x (rich frost)
+        float scale = clamped <= 70
+                ? (0.45f + 0.50f * ((clamped - 30f) / 40f))
+                : (0.95f + 0.33f * ((clamped - 70f) / 30f));
+        int maxA;
+        if (style == STYLE_LIQUID_CLEAR) {
+            maxA = 0x4C;
+        } else if (style == STYLE_CLEAR) {
+            maxA = 0x78;
+        } else {
+            maxA = clamped >= 100 ? 0xF0 : 0xE6;
+        }
+        int[] out = new int[base.length];
+        for (int i = 0; i < base.length; i++) {
+            int a = (base[i] >>> 24) & 0xFF;
+            int scaledA = Math.max(10, Math.min(maxA, Math.round(a * scale)));
             out[i] = (scaledA << 24) | (base[i] & 0x00FFFFFF);
         }
         return out;
@@ -2945,7 +3208,7 @@ final class ExpressiveGlass {
                                                            int fillArgb, int strokeArgb, float strokeDp) {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
-        g.setCornerRadius(cornerRadiusDp * density);
+        g.setCornerRadius(effectiveRadiusDp(cornerRadiusDp) * density);
         g.setColor(fillArgb);
         if (strokeDp > 0f && ((strokeArgb >>> 24) & 0xFF) > 0) {
             g.setStroke(Math.max(1, Math.round(strokeDp * density)), strokeArgb);
@@ -3436,7 +3699,7 @@ final class ExpressiveGlass {
             panel.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), effectiveRadiusPx(radiusPx));
                 }
             });
             panel.setClipToOutline(true);
@@ -3503,13 +3766,23 @@ final class ExpressiveGlass {
         private int lastSeed = -1;
         private int lastFillMode = -1;
         private int lastStyle = -1;
+        private int lastOpacity = -1;
+        private boolean lastFrostedFill = true;
+        private final Paint basicBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Matrix basicBlurMatrix = new Matrix();
         @Nullable
         private RenderNode panelCacheNode;
-        private int cacheW = -1, cacheH = -1, cacheSeed = -1, cacheBgVer = -1, cacheFillMode = -1, cacheStyle = -1;
+        @Nullable
+        private RenderNode fadeFromNode;
+        private long backdropFadeStartMs;
+        private boolean cacheWasLiveUi;
+        private int cacheW = -1, cacheH = -1, cacheSeed = -1, cacheBgVer = -1, cacheFillMode = -1, cacheStyle = -1, cacheOpacity = -1;
         private float cacheRad = -1f, cacheOriginX = Float.NaN, cacheOriginY = Float.NaN, cacheScaleX = -1f, cacheScaleY = -1f;
-        private boolean cacheNeedInterior, cacheOptical, cacheSmoked;
+        private boolean cacheNeedInterior, cacheOptical, cacheSmoked, cacheFrostedFill;
         boolean useRestingCoords;
         boolean animatingLive;
+        long liveMinIntervalMs;
+        long lastLiveRecordMs;
         boolean suppressDraw;
 
         PanelDrawable(@Nullable View host, float density, float cornerRadiusPx, boolean smoked, boolean overSharpBackdrop) {
@@ -3587,32 +3860,24 @@ final class ExpressiveGlass {
             int h = Math.round(r.height());
             int seed = dynamicSeedRgb;
             int style = glassStyle;
-            if (w == lastW && h == lastH && seed == lastSeed && fillMode == lastFillMode && style == lastStyle) return;
+            int op = glassOpacity;
+            boolean frostedFill = glassFrostedFillEnabled;
+            if (w == lastW && h == lastH && seed == lastSeed && fillMode == lastFillMode
+                    && style == lastStyle && op == lastOpacity && frostedFill == lastFrostedFill) return;
             lastW = w;
             lastH = h;
             lastSeed = seed;
             lastFillMode = fillMode;
             lastStyle = style;
+            lastOpacity = op;
+            lastFrostedFill = frostedFill;
 
-            int[] cols = panelGlassColors(style, seed, fillMode == 2, fillMode == 1);
-            // Bake the top 18% white specular caustic directly into the panel's single vertical gradient
-            // (eliminates a second full-panel clipRect+drawRoundRect pass and 1.54M px invisible micro-noise pass).
-            int causticAlpha = style == STYLE_OBSIDIAN ? 0x0A
-                    : (style == STYLE_FROST ? 0x26 : (style == STYLE_LIQUID_CLEAR ? 0x24 : 0x12));
-            int topWithCaustic = blendOverWhite(cols[0], causticAlpha);
-            int stop18 = lerpArgb(cols[0], cols[1], 0.18f / 0.48f);
-            if (style == STYLE_LIQUID_CLEAR) {
-                // Full-surface diagonal crystal sheen sweep across the entire pane (works identically over blurred & sharp backdrops).
-                fillPaint.setShader(new LinearGradient(
-                        r.left, r.top, r.right, r.bottom,
-                        new int[]{topWithCaustic, stop18, cols[1], cols[2]},
-                        new float[]{0f, 0.24f, 0.56f, 1f}, Shader.TileMode.CLAMP));
-            } else {
-                fillPaint.setShader(new LinearGradient(
-                        r.left, r.top, r.left, r.bottom,
-                        new int[]{topWithCaustic, stop18, cols[1], cols[2]},
-                        new float[]{0f, 0.18f, 0.48f, 1f}, Shader.TileMode.CLAMP));
-            }
+            int[] cols = panelGlassColorsForOpacity(style, seed, fillMode == 2, fillMode == 1, op, frostedFill);
+            // Clean, uniform vertical glass gradient across all styles (no diagonal corner glare triangle).
+            fillPaint.setShader(new LinearGradient(
+                    r.left, r.top, r.left, r.bottom,
+                    new int[]{cols[0], cols[1], cols[2]},
+                    new float[]{0f, 0.50f, 1f}, Shader.TileMode.CLAMP));
 
             if (style == STYLE_FROST) {
                 outerShadowBorder.setColor(0x280F172A);
@@ -3767,7 +4032,10 @@ final class ExpressiveGlass {
         private boolean drawLiquidGlassPass(Canvas canvas, RectF r, float rad, @Nullable RefractionBackdrop bg,
                                             float originX, float originY, float scaleX, float scaleY,
                                             boolean interiorBlurOnly, int alpha) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || liquidShaderFailed || bg == null) return false;
+            if (!homeLiquidOpticsEnabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                    || liquidShaderFailed || bg == null) {
+                return false;
+            }
             if (liquidShader == null) {
                 liquidShader = acquireLiquidShader();
                 boundBackdropVersion = -1;
@@ -3837,12 +4105,34 @@ final class ExpressiveGlass {
                                       float originX, float originY, float scaleX, float scaleY,
                                       boolean richInteriorFill, boolean needInteriorBlur, int alpha) {
             boolean drewInteriorBlur = false;
-            if (needInteriorBlur) {
+            boolean frostedFill = glassFrostedFillEnabled;
+            if (frostedFill && needInteriorBlur) {
                 drewInteriorBlur = drawLiquidGlassPass(canvas, r, rad, bg, originX, originY, scaleX, scaleY, true, alpha);
+                // Zero-AGSL fast frosted interior (~0.1 ms GPU blit, matching Dock & Top Pills identically!)
+                // when Liquid Glass optics are OFF but Frosted blur inside glass is ON!
+                if (!drewInteriorBlur && bg != null && !bg.blur.isRecycled()) {
+                    float sx = bg.screenW / (float) Math.max(1, bg.blur.getWidth());
+                    float sy = bg.screenH / (float) Math.max(1, bg.blur.getHeight());
+                    basicBlurMatrix.reset();
+                    basicBlurMatrix.setScale(sx / Math.max(0.05f, scaleX), sy / Math.max(0.05f, scaleY));
+                    basicBlurMatrix.postTranslate(-originX / Math.max(0.05f, scaleX), -originY / Math.max(0.05f, scaleY));
+                    bg.blurShader.setLocalMatrix(basicBlurMatrix);
+                    basicBlurPaint.setShader(bg.blurShader);
+                    int bAlpha = Math.round(dockBackdropAlpha(glassOpacity) * (alpha / 255f));
+                    basicBlurPaint.setAlpha(Math.max(0, Math.min(255, bAlpha)));
+                    canvas.drawRoundRect(r, rad, rad, basicBlurPaint);
+                    // Restore bg.blurShader matrix so AGSL / other callers see screen-space coordinates.
+                    basicBlurMatrix.reset();
+                    basicBlurMatrix.setScale(sx, sy);
+                    bg.blurShader.setLocalMatrix(basicBlurMatrix);
+                    drewInteriorBlur = true;
+                }
             }
 
             // Layer 1: Single-pass Material 3 Expressive translucent glass body (with baked top specular caustic).
-            int fillMode = (smoked || (needInteriorBlur && !drewInteriorBlur))
+            // Unified with Dock & Top Pills: respects glassFrostedFillEnabled & global glassOpacity (30..100%).
+            int fillMode = (smoked || (!frostedFill) || (!homeLiquidOpticsEnabled && !drewInteriorBlur)
+                    || (needInteriorBlur && !drewInteriorBlur))
                     ? 2 : (richInteriorFill ? 1 : 0);
             ensureShaders(r, fillMode);
             fillPaint.setAlpha(alpha);
@@ -3869,7 +4159,7 @@ final class ExpressiveGlass {
             int w = b.width();
             int h = b.height();
             rect.set(b);
-            float rad = Math.min(cornerRadiusPx, Math.min(w, h) * 0.5f);
+            float rad = effectiveRadiusPx(Math.min(cornerRadiusPx, Math.min(w, h) * 0.5f));
 
             View host = hostRef != null ? hostRef.get() : null;
             RefractionBackdrop bg = resolveBackdrop(host);
@@ -3886,16 +4176,17 @@ final class ExpressiveGlass {
             // when full-screen Home backdrop blur is turned off, OR nested Layer-3 context menus/sub-dialogs
             // floating over a sharp parent modal when nested menu blur is turned off, paint the silky opaque
             // blurred backdrop strictly inside the rounded panel first; if unavailable, fall back to smoked opacity.
+            boolean frostedFill = glassFrostedFillEnabled;
             boolean isNestedOverSharp = bg != null && bg == nestedRefraction && !nestedMenuBlurEnabled;
             boolean sharpHomePanel = !overSharpBackdrop && !homeBackdropBlurEnabled && MainActivity.isHomeVisible();
-            boolean needInteriorBlur = overSharpBackdrop || sharpHomePanel || isNestedOverSharp;
-            boolean richInteriorFill = sharpHomePanel || isNestedOverSharp;
+            boolean needInteriorBlur = frostedFill && (overSharpBackdrop || sharpHomePanel || isNestedOverSharp);
+            boolean richInteriorFill = frostedFill && (sharpHomePanel || isNestedOverSharp);
 
-            // Hardware RenderNode compositing cache (API 29+): rasterizes all 3 AGSL glass passes ONCE into GPU VRAM
-            // when the panel is stationary over a static backdrop, turning D-pad focus glides & scrolling into a 0.15ms
-            // GPU quad blit. Bypassed during live motion glides and live Aerial video frames to avoid FBO thrashing!
-            boolean isLiveVideoBackdrop = bg != null && (bg == homeAerialRefraction || customBackdrop != null);
-            boolean canCache = !animatingLive && !isLiveVideoBackdrop
+            // Hardware RenderNode compositing cache (API 29+): rasterizes glass passes ONCE into GPU VRAM per
+            // backdrop version or tiered live-motion cadence (30 Hz medium / 20 Hz large), so 60 FPS motion
+            // glides and D-pad scrolling blit in ~0.15ms between refraction ticks without stalling Mali-G310!
+            boolean bypassCacheFor60Hz = animatingLive && liveMinIntervalMs <= 16L;
+            boolean canCache = !bypassCacheFor60Hz
                     && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                     && host != null && canvas.isHardwareAccelerated()
                     && fillPaint.getColorFilter() == null
@@ -3903,18 +4194,43 @@ final class ExpressiveGlass {
             if (canCache) {
                 int seed = dynamicSeedRgb;
                 int style = glassStyle;
+                int op = glassOpacity;
                 int bgVer = bg != null ? bg.version : -1;
                 boolean optical = homeLiquidOpticsEnabled && (bg == null || !bg.externalApp || overSharpBackdrop);
-                int expectedFillMode = (smoked || (needInteriorBlur && (bg == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || liquidShaderFailed)))
+                boolean hasBlurSource = bg != null && !bg.blur.isRecycled();
+                int expectedFillMode = (smoked || !frostedFill
+                        || (!homeLiquidOpticsEnabled && !(needInteriorBlur && hasBlurSource))
+                        || (needInteriorBlur && !hasBlurSource))
                         ? 2 : (richInteriorFill ? 1 : 0);
-                boolean dirty = panelCacheNode == null || !panelCacheNode.hasDisplayList()
-                        || w != cacheW || h != cacheH || seed != cacheSeed || style != cacheStyle || bgVer != cacheBgVer
+                boolean structuralDirty = panelCacheNode == null || !panelCacheNode.hasDisplayList()
+                        || w != cacheW || h != cacheH || seed != cacheSeed || style != cacheStyle
+                        || op != cacheOpacity || frostedFill != cacheFrostedFill || bgVer != cacheBgVer
                         || expectedFillMode != cacheFillMode || needInteriorBlur != cacheNeedInterior
                         || optical != cacheOptical || smoked != cacheSmoked
-                        || Math.abs(rad - cacheRad) > 0.25f
-                        || Math.abs(originX - cacheOriginX) > 0.25f || Math.abs(originY - cacheOriginY) > 0.25f
-                        || Math.abs(scaleX - cacheScaleX) > 0.002f || Math.abs(scaleY - cacheScaleY) > 0.002f;
+                        || Math.abs(rad - cacheRad) > 0.25f;
+                float posEps = animatingLive ? 1.25f : 0.25f;
+                float scaleEps = animatingLive ? 0.004f : 0.002f;
+                boolean transformDirty = Math.abs(originX - cacheOriginX) > posEps
+                        || Math.abs(originY - cacheOriginY) > posEps
+                        || Math.abs(scaleX - cacheScaleX) > scaleEps
+                        || Math.abs(scaleY - cacheScaleY) > scaleEps;
+                long nowMs = animatingLive ? SystemClock.uptimeMillis() : 0L;
+                boolean dirty = structuralDirty
+                        || (transformDirty && (!animatingLive || (nowMs - lastLiveRecordMs) >= liveMinIntervalMs));
+                boolean isLiveUi = bg != null
+                        && (bg == homeLiveRefraction || bg == nestedRefraction || bg == homeAerialRefraction);
                 if (dirty) {
+                    boolean canCrossfade = panelCacheNode != null && panelCacheNode.hasDisplayList()
+                            && w == cacheW && h == cacheH && cacheBgVer >= 0 && bgVer != cacheBgVer
+                            && ((!cacheWasLiveUi && isLiveUi) || bg == homeLiveRefraction);
+                    if (canCrossfade) {
+                        RenderNode prev = panelCacheNode;
+                        panelCacheNode = fadeFromNode;
+                        fadeFromNode = prev;
+                        backdropFadeStartMs = SystemClock.uptimeMillis();
+                    } else if (w != cacheW || h != cacheH) {
+                        backdropFadeStartMs = 0L;
+                    }
                     if (panelCacheNode == null) {
                         panelCacheNode = new RenderNode("liquid-panel-cache");
                         panelCacheNode.setUseCompositingLayer(true, null);
@@ -3932,6 +4248,8 @@ final class ExpressiveGlass {
                     cacheH = h;
                     cacheSeed = seed;
                     cacheStyle = style;
+                    cacheOpacity = op;
+                    cacheFrostedFill = frostedFill;
                     cacheBgVer = bgVer;
                     cacheFillMode = expectedFillMode;
                     cacheNeedInterior = needInteriorBlur;
@@ -3942,13 +4260,35 @@ final class ExpressiveGlass {
                     cacheOriginY = originY;
                     cacheScaleX = scaleX;
                     cacheScaleY = scaleY;
+                    cacheWasLiveUi = isLiveUi;
+                    if (animatingLive) lastLiveRecordMs = nowMs;
+                }
+                float baseAlpha = Math.max(0, Math.min(255, liquidAlpha)) / 255f;
+                boolean crossfading = backdropFadeStartMs > 0L && fadeFromNode != null && fadeFromNode.hasDisplayList();
+                if (crossfading) {
+                    long elapsed = SystemClock.uptimeMillis() - backdropFadeStartMs;
+                    if (elapsed < 180L) {
+                        float t = Math.max(0f, elapsed / 180f);
+                        float ease = 1f - (1f - t) * (1f - t);
+                        fadeFromNode.setAlpha(baseAlpha * (1f - ease));
+                        panelCacheNode.setAlpha(baseAlpha * ease);
+                        host.postInvalidateOnAnimation();
+                    } else {
+                        backdropFadeStartMs = 0L;
+                        crossfading = false;
+                        panelCacheNode.setAlpha(baseAlpha);
+                    }
+                } else {
+                    panelCacheNode.setAlpha(baseAlpha);
                 }
                 if (b.left != 0 || b.top != 0) {
                     int save = canvas.save();
                     canvas.translate(b.left, b.top);
+                    if (crossfading) canvas.drawRenderNode(fadeFromNode);
                     canvas.drawRenderNode(panelCacheNode);
                     canvas.restoreToCount(save);
                 } else {
+                    if (crossfading) canvas.drawRenderNode(fadeFromNode);
                     canvas.drawRenderNode(panelCacheNode);
                 }
                 return;

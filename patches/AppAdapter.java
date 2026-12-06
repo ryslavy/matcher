@@ -257,14 +257,14 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final Set<String> hidden;
     /** Apps pre-seeded into the App library's "added" set (config.xml library_apps); empty by default. */
     private final Set<String> libraryPreload;
-    private final boolean animations;
-    private final boolean advancedEffects;
+    private boolean animations;
+    private boolean advancedEffects;
     private final boolean showLibrary;
     /** Packages with a leanback entry at the last reload(): their tiles launch with the leanback category. */
     private Set<String> leanbackPackages = new HashSet<>();
     private final boolean showHomeSettings;
     /** Calmer motion for weak GPUs (config.xml, reduced_motion): no overshoot, shorter fades. */
-    private final boolean reducedMotion;
+    private boolean reducedMotion;
     /** The focus zoom may overshoot (config.xml, focus_overshoot). */
     private final boolean focusOvershoot;
     /** Package to the action its tile sends instead of the start screen (config.xml, launch_actions). */
@@ -538,7 +538,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         float[][] bounds = folderCellBounds(members.size(), w, h);
         int count = bounds.length;
-        float corner = count <= 2 ? 18f : (count <= 4 ? 14f : 12f);
+        float corner = ExpressiveGlass.effectiveRadiusPx(count <= 2 ? 18f : (count <= 4 ? 14f : 12f));
         Path clip = new Path();
         RectF cellRect = new RectF();
         RectF shadowRect = new RectF();
@@ -600,7 +600,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 lightGlass ? new int[]{0xD8FFFFFF, 0x240F172A, 0x3C0F172A}
                         : new int[]{0x5CFFFFFF, 0x1EFFFFFF, 0x36FFFFFF},
                 new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRoundRect(new RectF(1.2f, 1.2f, w - 1.2f, h - 1.2f), 34f, 34f, rim);
+        float outerCorner = ExpressiveGlass.effectiveRadiusPx(34f);
+        c.drawRoundRect(new RectF(1.2f, 1.2f, w - 1.2f, h - 1.2f), outerCorner, outerCorner, rim);
         return new BitmapDrawable(ctx.getResources(), bmp);
     }
 
@@ -718,7 +719,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             View label = v.findViewById(R.id.label);
             label.setPadding(label.getPaddingLeft(), label.getPaddingTop(), label.getPaddingRight(), Math.round(4f * density));
         }
-        return new Holder(v, listener, dockSize, animations, advancedEffects, reducedMotion, restNameAlpha, focusOvershoot);
+        return new Holder(this, v, listener, dockSize, restNameAlpha, focusOvershoot);
     }
 
     @Override
@@ -742,6 +743,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         if (isLibraryAt(position)) return;
         Holder h = (Holder) holder;
+        h.syncSheen();
         Entry e = items.get(position);
         h.card.animate().cancel();
         h.banner.animate().cancel();
@@ -1261,8 +1263,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return Color.HSVToColor(hsv);
     }
 
-    /** Corner radius for a tile of this width: 16dp at the design width, proportionally less when smaller. */
+    /** Corner radius for a tile of this width: 16dp at the design width, proportionally less when smaller (0 when Sharp Corners is ON). */
     static float cornerRadius(int tileWidthPx, float density) {
+        if (ExpressiveGlass.isSharpCornersEnabled()) return 0f;
         return 16f * density * Math.min(1f, tileWidthPx / (DESIGN_W_DP * density));
     }
 
@@ -1292,6 +1295,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     /** Immediately halts the active tvOS 3D focus sway (called on unfocus, pause, or app launch). */
     static void stopAllFocusMotion() {
+        stopAllFocusMotion(null);
+    }
+
+    private static void stopAllFocusMotion(View skipResetCard) {
         if (pendingSwayStart != null) {
             if (swayHandler != null) swayHandler.removeCallbacks(pendingSwayStart);
             pendingSwayStart = null;
@@ -1307,7 +1314,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 activeSwaySheen.setTiltGlint(0f, 0f);
                 activeSwaySheen = null;
             }
-            if (c.getRotationX() != 0f || c.getRotationY() != 0f) {
+            if (c != skipResetCard && (c.getRotationX() != 0f || c.getRotationY() != 0f)) {
                 c.animate().rotationX(0f).rotationY(0f).setDuration(140L)
                         .setInterpolator(Motion.easeOutExpo()).start();
             }
@@ -1315,14 +1322,14 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     private static void scheduleFocusSway(View card, TileSheenDrawable sheen) {
-        stopAllFocusMotion();
+        stopAllFocusMotion(card);
         Runnable start = () -> {
             pendingSwayStart = null;
             if (!card.isFocused() || !card.isAttachedToWindow()) return;
             activeSwayCard = card;
             activeSwaySheen = sheen;
             ValueAnimator sway = ValueAnimator.ofFloat(0f, (float) (2.0 * Math.PI));
-            sway.setDuration(5400L);
+            sway.setDuration(4200L);
             sway.setRepeatCount(ValueAnimator.INFINITE);
             sway.setInterpolator(new LinearInterpolator());
             sway.addUpdateListener(va -> {
@@ -1331,33 +1338,74 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     return;
                 }
                 float t = (float) va.getAnimatedValue();
-                float rx = (float) (-1.35 * Math.cos(t));
-                float ry = (float) (2.05 * Math.sin(t));
+                float rx = (float) (-3.4 * Math.cos(t));
+                float ry = (float) (5.2 * Math.sin(t));
                 card.setRotationX(rx);
                 card.setRotationY(ry);
-                if (sheen != null) sheen.setTiltGlint(-ry / 4.5f, -rx / 4.5f);
+                if (sheen != null) sheen.setTiltGlint(-ry / 6.5f, -rx / 5.5f);
             });
             activeSwayAnim = sway;
             sway.start();
         };
         pendingSwayStart = start;
-        swayHandler().postDelayed(start, 460L);
+        swayHandler().postDelayed(start, 360L);
+    }
+
+    /** Updates motion/animation flags live across all attached & pooled tiles without rebuilding the RecyclerView. */
+    void updateMotionConfig(boolean animations, boolean advancedEffects, boolean reducedMotion,
+                            RecyclerView grid) {
+        this.animations = animations;
+        this.advancedEffects = animations && advancedEffects;
+        this.reducedMotion = reducedMotion;
+        if (!this.animations || !this.advancedEffects) stopAllFocusMotion();
+        if (grid == null) return;
+        grid.getRecycledViewPool().clear();
+        float density = ctx.getResources().getDisplayMetrics().density;
+        for (int i = 0, n = grid.getChildCount(); i < n; i++) {
+            RecyclerView.ViewHolder vh = grid.getChildViewHolder(grid.getChildAt(i));
+            if (!(vh instanceof Holder)) continue;
+            Holder h = (Holder) vh;
+            h.syncSheen();
+            h.cancelTiltSprings();
+            h.card.animate().cancel();
+            h.banner.animate().cancel();
+            h.name.animate().cancel();
+            boolean focused = h.card.isFocused();
+            if (!this.animations) {
+                h.card.setScaleX(1f);
+                h.card.setScaleY(1f);
+                h.card.setRotationX(0f);
+                h.card.setRotationY(0f);
+                h.card.setTranslationY(0f);
+                h.card.setTranslationZ(0f);
+                if (h.sheen != null) h.sheen.reset();
+                h.banner.setScaleX(1f);
+                h.banner.setScaleY(1f);
+                h.name.setTranslationY(0f);
+            } else if (focused) {
+                float s = focusScale();
+                h.card.setScaleX(s);
+                h.card.setScaleY(s);
+                h.card.setTranslationY(this.advancedEffects && !h.inDock ? -4f * density : 0f);
+                h.card.setTranslationZ(this.advancedEffects ? 8f * density : 0f);
+                h.banner.setScaleX(this.advancedEffects && !this.reducedMotion && !h.isFolder ? 1.035f : 1f);
+                h.banner.setScaleY(this.advancedEffects && !this.reducedMotion && !h.isFolder ? 1.035f : 1f);
+            }
+        }
     }
 
     static final class Holder extends RecyclerView.ViewHolder {
         private static int lastFocusedPos = -1;
+        final AppAdapter owner;
         final View card;
         /** item_app.xml's tile_bg: the dark card behind an icon tile, or behind a banner that has transparent parts. */
         final Drawable cardBackground;
-        final TileSheenDrawable sheen;
+        TileSheenDrawable sheen;
         final ImageView banner;
         final ImageView icon;
         final TextView label;
         final TextView name;
         final int columns;
-        final boolean animations;
-        final boolean advancedEffects;
-        final boolean reducedMotion;
         /** Alpha of the name while the tile is not focused (always_show_names). */
         final float restNameAlpha;
         final boolean overshoot;
@@ -1368,25 +1416,32 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         private SpringAnimation tiltSpringX;
         private SpringAnimation tiltSpringY;
 
+        void syncSheen() {
+            if (owner.advancedEffects && sheen == null) {
+                sheen = new TileSheenDrawable();
+                card.setForeground(sheen);
+            } else if (!owner.advancedEffects && sheen != null) {
+                sheen.reset();
+            }
+        }
+
         void cancelTiltSprings() {
             if (tiltSpringX != null) tiltSpringX.cancel();
             if (tiltSpringY != null) tiltSpringY.cancel();
         }
 
-        Holder(View v, TileListener listener, int columns, boolean animations, boolean advancedEffects,
-               boolean reducedMotion, float restNameAlpha, boolean overshoot) {
+        Holder(AppAdapter owner, View v, TileListener listener, int columns,
+               float restNameAlpha, boolean overshoot) {
             super(v);
+            this.owner = owner;
             this.columns = Math.max(1, columns);
             card = v.findViewById(R.id.card);
             cardBackground = card.getBackground();
-            sheen = advancedEffects ? new TileSheenDrawable() : null;
+            sheen = owner.advancedEffects ? new TileSheenDrawable() : null;
             banner = v.findViewById(R.id.banner);
             icon = v.findViewById(R.id.icon);
             label = v.findViewById(R.id.label);
             name = v.findViewById(R.id.name);
-            this.animations = animations;
-            this.advancedEffects = advancedEffects;
-            this.reducedMotion = reducedMotion;
             this.restNameAlpha = restNameAlpha;
             this.overshoot = overshoot;
 
@@ -1400,7 +1455,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             });
             card.setClipToOutline(true);
             ExpressiveGlass.disableOutlineShadow(card);
-            card.setCameraDistance(3600f * density);
+            card.setCameraDistance(2400f * density);
             if (sheen != null) card.setForeground(sheen);
 
             card.setOnKeyListener((view, keyCode, event) -> {
@@ -1413,6 +1468,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             });
 
             card.setOnFocusChangeListener((view, focused) -> {
+                final boolean animations = owner.animations;
+                final boolean advancedEffects = owner.advancedEffects;
+                final boolean reducedMotion = owner.reducedMotion;
+                syncSheen();
                 cancelTiltSprings();
                 if (!focused && activeSwayCard == view) stopAllFocusMotion();
                 view.animate().cancel();
@@ -1456,20 +1515,20 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         int dx = lastNavDirX != 0 ? lastNavDirX : (dCol == 0 ? 0 : (dCol < 0 ? -1 : 1));
                         int dy = lastNavDirY;
                         if (dx != 0 || dy != 0) {
-                            view.setRotationY(dx * 6.5f);
-                            view.setRotationX(-dy * 6.5f);
+                            view.setRotationY(dx * 12.5f);
+                            view.setRotationX(-dy * 11.5f);
                             if (tiltSpringY == null) {
                                 tiltSpringY = new SpringAnimation(view, DynamicAnimation.ROTATION_Y, 0f);
-                                tiltSpringY.getSpring().setDampingRatio(0.36f).setStiffness(195f);
+                                tiltSpringY.getSpring().setDampingRatio(0.30f).setStiffness(175f);
                                 tiltSpringY.addUpdateListener((a, val, vel) -> {
-                                    if (sheen != null) sheen.setTiltGlint(-val / 7.5f, -view.getRotationX() / 7.5f);
+                                    if (sheen != null) sheen.setTiltGlint(-val / 11f, -view.getRotationX() / 11f);
                                 });
                             }
                             if (tiltSpringX == null) {
                                 tiltSpringX = new SpringAnimation(view, DynamicAnimation.ROTATION_X, 0f);
-                                tiltSpringX.getSpring().setDampingRatio(0.36f).setStiffness(195f);
+                                tiltSpringX.getSpring().setDampingRatio(0.30f).setStiffness(175f);
                                 tiltSpringX.addUpdateListener((a, val, vel) -> {
-                                    if (sheen != null) sheen.setTiltGlint(-view.getRotationY() / 7.5f, -val / 7.5f);
+                                    if (sheen != null) sheen.setTiltGlint(-view.getRotationY() / 11f, -val / 11f);
                                 });
                             }
                             tiltSpringY.animateToFinalPosition(0f);

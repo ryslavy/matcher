@@ -111,6 +111,11 @@ final class GlassKit {
     static final String EXTRA_WALLPAPER_SEED = "com.gathin.tvhome.WALLPAPER_SEED";
     static final String EXTRA_INHERIT_BACKDROP = "com.gathin.tvhome.INHERIT_BACKDROP";
     static final String EXTRA_LIVE_MOTION_REFRACTION = "com.gathin.tvhome.LIVE_MOTION_REFRACTION";
+    static final String EXTRA_GLASS_OPACITY = "com.gathin.tvhome.GLASS_OPACITY";
+    static final String EXTRA_GLASS_FROSTED_FILL = "com.gathin.tvhome.GLASS_FROSTED_FILL";
+    static final String EXTRA_SHARP_CORNERS = "com.gathin.tvhome.SHARP_CORNERS";
+    static final String EXTRA_ANIMATIONS = "com.gathin.tvhome.ANIMATIONS";
+    static final String EXTRA_FONT = "com.gathin.tvhome.FONT";
     static final String EXTRA_LIVE_SHM_BUNDLE = "com.gathin.tvhome.LIVE_SHM_BUNDLE";
     static final String EXTRA_LIVE_SHM_BINDER = "com.gathin.tvhome.LIVE_SHM_BINDER";
     static final String EXTRA_LIVE_SHM_SESSION = "com.gathin.tvhome.LIVE_SHM_SESSION";
@@ -235,18 +240,9 @@ final class GlassKit {
                     + "                float2 magPos = centerScreen + (screenPos - centerScreen) * 0.978;\n"
                     + "                crystal = sampleCrystalSharp(magPos);\n"
                     + "            } else {\n"
-                    + "                crystal = mix(sampleBlur(screenPos), sampleSharpSmooth(screenPos), half(0.54));\n"
+                    + "                crystal = mix(sampleBlur(screenPos), sampleSharpSmooth(screenPos), half(0.10));\n"
                     + "            }\n"
-                    + "            crystal = applyVibrancyAndAdapt(crystal * half(uInteriorDim), half(0.32), dither);\n"
-                    + "            float nx = clamp(fragCoord.x / max(1.0, uPanelSize.x), 0.0, 1.0);\n"
-                    + "            float ny = clamp(fragCoord.y / max(1.0, uPanelSize.y), 0.0, 1.0);\n"
-                    + "            float diag = clamp(1.0 - (nx * 0.38 + ny * 0.72), 0.0, 1.0);\n"
-                    + "            float sheen = pow(diag, 2.15) * 0.13;\n"
-                    + "            half lumC = dot(crystal, half3(0.2126, 0.7152, 0.0722));\n"
-                    + "            half headroom = half(1.0) - smoothstep(half(0.82), half(1.0), lumC);\n"
-                    + "            half3 sheenTint = mix(half3(1.0), half3(uRimTint), half(0.22));\n"
-                    + "            half3 lit = sheenTint * half(sheen) * headroom;\n"
-                    + "            crystal = clamp(crystal + lit - crystal * lit, half3(0.0), half3(1.0));\n"
+                    + "            crystal = applyVibrancyAndAdapt(crystal * half(uInteriorDim), half(0.28), dither);\n"
                     + "            return half4(crystal * half(mask), half(mask));\n"
                     + "        }\n"
                     + "        half3 baseBlur = sampleBlur(screenPos);\n"
@@ -387,11 +383,16 @@ final class GlassKit {
     private static volatile WeakReference<ViewGroup> nestedSourcePanel;
     private static volatile Bitmap activeSharpOnly;
     private static volatile int backdropVersionCounter = 1;
-    private static volatile int activeGlassStyle = STYLE_TONAL;
+    private static volatile int activeGlassStyle = STYLE_LIQUID_CLEAR;
+    private static volatile int glassOpacity = 70;
+    private static volatile boolean glassFrostedFillEnabled = true;
+    private static volatile boolean sharpCornersEnabled = false;
+    private static volatile boolean animationsEnabled = true;
     private static volatile boolean nestedMenuBlurEnabled = true;
     private static volatile boolean liquidOpticsEnabled = true;
     private static volatile boolean liveMotionRefractionEnabled = true;
     private static volatile String activeLocaleTag = "";
+    private static volatile String activeFont = "";
     private static volatile int activeWallpaperSeed;
     private static final AtomicInteger SHM_FENCE = new AtomicInteger();
     private static volatile LiveShmReader activeLiveShm;
@@ -459,21 +460,37 @@ final class GlassKit {
         return activeGlassStyle == STYLE_LIQUID_CLEAR;
     }
 
+    static boolean isSharpCornersEnabled() {
+        return sharpCornersEnabled;
+    }
+
+    static float effectiveRadiusPx(float radiusPx) {
+        return sharpCornersEnabled ? 0f : Math.max(0f, radiusPx);
+    }
+
+    static float effectiveRadiusDp(float radiusDp) {
+        return sharpCornersEnabled ? 0f : Math.max(0f, radiusDp);
+    }
+
+    static boolean isAnimationsEnabled() {
+        return animationsEnabled;
+    }
+
     static float interiorDimForStyle(int style) {
         switch (style) {
             case STYLE_OBSIDIAN:
                 return 0.42f;
             case STYLE_FROST:
-                return 0.94f;
+                return 0.95f;
             case STYLE_LIQUID_CLEAR:
-                return 0.93f;
+                return 0.98f;
             case STYLE_CLEAR:
-                return 0.86f;
+                return 0.92f;
             case STYLE_CHROMATIC:
-                return 0.82f;
+                return 0.84f;
             case STYLE_TONAL:
             default:
-                return 0.78f;
+                return 0.80f;
         }
     }
 
@@ -515,6 +532,23 @@ final class GlassKit {
         }
         if (intent.hasExtra(EXTRA_LIVE_MOTION_REFRACTION)) {
             liveMotionRefractionEnabled = intent.getBooleanExtra(EXTRA_LIVE_MOTION_REFRACTION, true);
+        }
+        if (intent.hasExtra(EXTRA_GLASS_OPACITY)) {
+            int rawOp = intent.getIntExtra(EXTRA_GLASS_OPACITY, 70);
+            glassOpacity = Math.max(30, Math.min(100, rawOp));
+        }
+        if (intent.hasExtra(EXTRA_GLASS_FROSTED_FILL)) {
+            glassFrostedFillEnabled = intent.getBooleanExtra(EXTRA_GLASS_FROSTED_FILL, true);
+        }
+        if (intent.hasExtra(EXTRA_SHARP_CORNERS)) {
+            sharpCornersEnabled = intent.getBooleanExtra(EXTRA_SHARP_CORNERS, false);
+        }
+        if (intent.hasExtra(EXTRA_ANIMATIONS)) {
+            animationsEnabled = intent.getBooleanExtra(EXTRA_ANIMATIONS, true);
+        }
+        if (intent.hasExtra(EXTRA_FONT)) {
+            String f = intent.getStringExtra(EXTRA_FONT);
+            activeFont = f == null ? "" : f.trim();
         }
         if (intent.hasExtra(EXTRA_LOCALE)) {
             String tag = intent.getStringExtra(EXTRA_LOCALE);
@@ -641,9 +675,16 @@ final class GlassKit {
             }
         }
         to.putExtra(EXTRA_GLASS_STYLE, activeGlassStyle);
+        to.putExtra(EXTRA_GLASS_OPACITY, glassOpacity);
+        to.putExtra(EXTRA_GLASS_FROSTED_FILL, glassFrostedFillEnabled);
+        to.putExtra(EXTRA_SHARP_CORNERS, sharpCornersEnabled);
+        to.putExtra(EXTRA_ANIMATIONS, animationsEnabled);
         to.putExtra(EXTRA_NESTED_MENU_BLUR, nestedMenuBlurEnabled);
         to.putExtra(EXTRA_LIQUID_OPTICS, liquidOpticsEnabled);
         to.putExtra(EXTRA_LIVE_MOTION_REFRACTION, liveMotionRefractionEnabled);
+        if (activeFont != null && !activeFont.isEmpty()) {
+            to.putExtra(EXTRA_FONT, activeFont);
+        }
         if (activeLocaleTag != null && !activeLocaleTag.isEmpty()) {
             to.putExtra(EXTRA_LOCALE, activeLocaleTag);
         }
@@ -682,8 +723,7 @@ final class GlassKit {
     }
 
     private static boolean shouldUseLiveMotionRefraction(boolean isCompactPanel, boolean overSharpHome) {
-        if (!liveMotionRefractionEnabled || !liquidOpticsEnabled) return false;
-        return isCompactPanel || overSharpHome || hasActiveLiveShm();
+        return animationsEnabled && liveMotionRefractionEnabled && liquidOpticsEnabled && isCompactPanel;
     }
 
     private static void beginAddonMotion(long durationMs) {
@@ -1456,7 +1496,7 @@ final class GlassKit {
             panel.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), effectiveRadiusPx(radiusPx));
                 }
             });
             panel.setClipToOutline(true);
@@ -1760,7 +1800,7 @@ final class GlassKit {
                                                            int fillArgb, int strokeArgb, float strokeDp) {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
-        g.setCornerRadius(radiusDp * density);
+        g.setCornerRadius(effectiveRadiusDp(radiusDp) * density);
         g.setColor(fillArgb);
         if (strokeDp > 0f && ((strokeArgb >>> 24) & 0xFF) > 0) {
             g.setStroke(Math.max(1, Math.round(strokeDp * density)), strokeArgb);
@@ -1842,6 +1882,13 @@ final class GlassKit {
 
     static void animateFocus(View v, boolean focused, float focusScale, float liftDp, float density) {
         v.animate().cancel();
+        if (!animationsEnabled) {
+            v.setScaleX(1f);
+            v.setScaleY(1f);
+            v.setTranslationX(0f);
+            v.setTranslationY(0f);
+            return;
+        }
         if (focused && v.getTranslationY() > 0f) v.setTranslationY(0f);
         float s = focused ? focusScale : 1f;
         float ty = focused ? -liftDp * density : 0f;
@@ -1864,7 +1911,7 @@ final class GlassKit {
     }
 
     static void pulseClick(View v, float restScale) {
-        if (v == null) return;
+        if (v == null || !animationsEnabled) return;
         v.animate().cancel();
         float dip = restScale * 0.93f;
         v.animate().setStartDelay(0L).scaleX(dip).scaleY(dip).setDuration(60L).setInterpolator(EASE_IN_EXIT)
@@ -2014,6 +2061,15 @@ final class GlassKit {
                                             boolean isCompactPanel, boolean overSharpHome) {
         cancelPanelAnim(view);
         setClosing(view, false);
+        if (!animationsEnabled) {
+            view.setAlpha(1f);
+            view.setScaleX(1f);
+            view.setScaleY(1f);
+            view.setTranslationY(0f);
+            if (shouldRun != null) view.post(shouldRun);
+            invalidateLiquidPanels(view);
+            return;
+        }
         view.setAlpha(0f);
         view.setScaleX(0.94f);
         view.setScaleY(0.94f);
@@ -2037,6 +2093,11 @@ final class GlassKit {
                                              boolean isCompactPanel, boolean overSharpHome) {
         cancelPanelAnim(view);
         setClosing(view, true);
+        if (!animationsEnabled) {
+            view.setAlpha(0f);
+            if (onEnd != null) onEnd.run();
+            return;
+        }
         view.setPivotX(view.getWidth() / 2f);
         view.setPivotY(view.getHeight() / 2f);
         glidePanel(view, view.getTranslationY(), 72f * density, view.getScaleX(), 0.94f, false, 220L, EASE_IN_EXIT, onEnd,
@@ -2046,6 +2107,14 @@ final class GlassKit {
     static void revealBottomBar(View view, float density) {
         cancelPanelAnim(view);
         setClosing(view, false);
+        if (!animationsEnabled) {
+            view.setAlpha(1f);
+            view.setScaleX(1f);
+            view.setScaleY(1f);
+            view.setTranslationY(0f);
+            invalidateLiquidPanels(view);
+            return;
+        }
         view.setAlpha(0f);
         view.setScaleX(0.95f);
         view.setScaleY(0.95f);
@@ -2062,6 +2131,11 @@ final class GlassKit {
     static void dismissBottomBar(View view, float density, Runnable onEnd) {
         cancelPanelAnim(view);
         setClosing(view, true);
+        if (!animationsEnabled) {
+            view.setAlpha(0f);
+            if (onEnd != null) onEnd.run();
+            return;
+        }
         glidePanel(view, view.getTranslationY(), 64f * density, view.getScaleX(), 0.95f, false, 210L, EASE_IN_EXIT, onEnd,
                 !shouldUseLiveMotionRefraction(true, true));
     }
@@ -2547,8 +2621,8 @@ final class GlassKit {
             RectF dst = new RectF(
                     loc[0] * sx, loc[1] * sy,
                     (loc[0] + panel.getWidth()) * sx, (loc[1] + panel.getHeight()) * sy);
-            float rad = (pd != null ? pd.cornerRadiusPx : 24f * density) * sx;
-            if (sharpHomeOutside && base != null && !base.blur.isRecycled()) {
+            float rad = effectiveRadiusPx(pd != null ? pd.cornerRadiusPx : 24f * density) * sx;
+            if (sharpHomeOutside && glassFrostedFillEnabled && base != null && !base.blur.isRecycled()) {
                 int save = c.save();
                 Path clip = new Path();
                 clip.addRoundRect(dst, rad, rad, Path.Direction.CW);
@@ -2558,7 +2632,8 @@ final class GlassKit {
             }
             int seed = effectivePanelSeed(pd != null ? pd.seedRgb : DEFAULT_SEED_RGB);
             boolean parentSmoked = pd != null && pd.smoked;
-            int[] glassCols = panelGlassColors(style, seed, parentSmoked, sharpHomeOutside && !parentSmoked);
+            int[] glassCols = panelGlassColorsForOpacity(style, seed, parentSmoked,
+                    sharpHomeOutside && !parentSmoked, glassOpacity, glassFrostedFillEnabled);
             Paint glassFill = new Paint(Paint.ANTI_ALIAS_FLAG);
             glassFill.setShader(new LinearGradient(
                     dst.left, dst.top, dst.left, dst.bottom,
@@ -3359,6 +3434,11 @@ final class GlassKit {
         private int lastFillMode = -1;
         private int lastStyle = -1;
         private int lastEffSeed = -1;
+        private int lastOpacity = -1;
+        private boolean lastFrostedFill = true;
+        private final Paint basicBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Matrix basicBlurMatrix = new Matrix();
+        private final float[] transformOut = new float[4];
         boolean useRestingCoords;
         boolean suppressDraw;
 
@@ -3438,29 +3518,24 @@ final class GlassKit {
             int h = Math.round(r.height());
             int style = activeGlassStyle;
             int effSeed = effectivePanelSeed(seedRgb);
-            if (w == lastW && h == lastH && fillMode == lastFillMode && style == lastStyle && effSeed == lastEffSeed) return;
+            int op = glassOpacity;
+            boolean frostedFill = glassFrostedFillEnabled;
+            if (w == lastW && h == lastH && fillMode == lastFillMode && style == lastStyle
+                    && effSeed == lastEffSeed && op == lastOpacity && frostedFill == lastFrostedFill) return;
             lastW = w;
             lastH = h;
             lastFillMode = fillMode;
             lastStyle = style;
             lastEffSeed = effSeed;
+            lastOpacity = op;
+            lastFrostedFill = frostedFill;
 
-            int[] cols = panelGlassColors(style, effSeed, fillMode == 2, fillMode == 1);
-            int causticAlpha = style == STYLE_OBSIDIAN ? 0x0A
-                    : (style == STYLE_FROST ? 0x26 : (style == STYLE_LIQUID_CLEAR ? 0x24 : 0x12));
-            int topWithCaustic = blendOverWhite(cols[0], causticAlpha);
-            int stop18 = lerpArgb(cols[0], cols[1], 0.18f / 0.48f);
-            if (style == STYLE_LIQUID_CLEAR) {
-                fillPaint.setShader(new LinearGradient(
-                        r.left, r.top, r.right, r.bottom,
-                        new int[]{topWithCaustic, stop18, cols[1], cols[2]},
-                        new float[]{0f, 0.24f, 0.56f, 1f}, Shader.TileMode.CLAMP));
-            } else {
-                fillPaint.setShader(new LinearGradient(
-                        r.left, r.top, r.left, r.bottom,
-                        new int[]{topWithCaustic, stop18, cols[1], cols[2]},
-                        new float[]{0f, 0.18f, 0.48f, 1f}, Shader.TileMode.CLAMP));
-            }
+            int[] cols = panelGlassColorsForOpacity(style, effSeed, fillMode == 2, fillMode == 1, op, frostedFill);
+            // Clean, uniform vertical glass gradient across all styles (no diagonal corner glare triangle).
+            fillPaint.setShader(new LinearGradient(
+                    r.left, r.top, r.left, r.bottom,
+                    new int[]{cols[0], cols[1], cols[2]},
+                    new float[]{0f, 0.50f, 1f}, Shader.TileMode.CLAMP));
 
             if (style == STYLE_FROST) {
                 outerShadowBorder.setColor(0x280F172A);
@@ -3511,21 +3586,7 @@ final class GlassKit {
             return bg;
         }
 
-        private boolean drawLiquidGlass(Canvas canvas, RectF r, float rad, boolean interiorBlurOnly) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || liquidShaderFailed) return false;
-            View host = hostRef != null ? hostRef.get() : null;
-            RefractionBackdrop bg = resolveBackdrop(host);
-            if (bg == null) return false;
-
-            if (liquidShader == null) {
-                liquidShader = acquireLiquidShader();
-                boundBackdropVersion = -1;
-                if (liquidShader == null) {
-                    liquidShaderFailed = true;
-                    return false;
-                }
-            }
-
+        private void computeScreenTransform(View host, RefractionBackdrop bg, float[] out) {
             View rootView = host.getRootView();
             rootView.getLocationOnScreen(scrLoc);
             int winOffX = scrLoc[0];
@@ -3561,10 +3622,6 @@ final class GlassKit {
                     }
                 }
             }
-            float originX;
-            float originY;
-            float scaleX;
-            float scaleY;
             if (useRestingCoords) {
                 float rx = winOffX;
                 float ry = winOffY;
@@ -3575,10 +3632,10 @@ final class GlassKit {
                     ViewParent p = cur.getParent();
                     cur = p instanceof View ? (View) p : null;
                 }
-                originX = rx;
-                originY = ry;
-                scaleX = 1f;
-                scaleY = 1f;
+                out[0] = rx;
+                out[1] = ry;
+                out[2] = 1f;
+                out[3] = 1f;
             } else {
                 rootMatrix.reset();
                 rootView.transformMatrixToGlobal(rootMatrix);
@@ -3586,11 +3643,33 @@ final class GlassKit {
                 tempMatrix.reset();
                 host.transformMatrixToGlobal(tempMatrix);
                 tempMatrix.getValues(matrixVals);
-                originX = (matrixVals[Matrix.MTRANS_X] - rootMatrixVals[Matrix.MTRANS_X]) + winOffX;
-                originY = (matrixVals[Matrix.MTRANS_Y] - rootMatrixVals[Matrix.MTRANS_Y]) + winOffY;
-                scaleX = Math.max(0.05f, Math.abs(matrixVals[Matrix.MSCALE_X]));
-                scaleY = Math.max(0.05f, Math.abs(matrixVals[Matrix.MSCALE_Y]));
+                out[0] = (matrixVals[Matrix.MTRANS_X] - rootMatrixVals[Matrix.MTRANS_X]) + winOffX;
+                out[1] = (matrixVals[Matrix.MTRANS_Y] - rootMatrixVals[Matrix.MTRANS_Y]) + winOffY;
+                out[2] = Math.max(0.05f, Math.abs(matrixVals[Matrix.MSCALE_X]));
+                out[3] = Math.max(0.05f, Math.abs(matrixVals[Matrix.MSCALE_Y]));
             }
+        }
+
+        private boolean drawLiquidGlass(Canvas canvas, RectF r, float rad, boolean interiorBlurOnly) {
+            if (!liquidOpticsEnabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || liquidShaderFailed) return false;
+            View host = hostRef != null ? hostRef.get() : null;
+            RefractionBackdrop bg = resolveBackdrop(host);
+            if (bg == null) return false;
+
+            if (liquidShader == null) {
+                liquidShader = acquireLiquidShader();
+                boundBackdropVersion = -1;
+                if (liquidShader == null) {
+                    liquidShaderFailed = true;
+                    return false;
+                }
+            }
+
+            computeScreenTransform(host, bg, transformOut);
+            float originX = transformOut[0];
+            float originY = transformOut[1];
+            float scaleX = transformOut[2];
+            float scaleY = transformOut[3];
 
             fillPaint.setDither(true);
             rimPaint.setDither(true);
@@ -3647,22 +3726,41 @@ final class GlassKit {
             Rect b = getBounds();
             if (b.isEmpty()) return;
             rect.set(b);
-            float rad = Math.min(cornerRadiusPx, Math.min(rect.width(), rect.height()) * 0.5f);
+            float rad = effectiveRadiusPx(Math.min(cornerRadiusPx, Math.min(rect.width(), rect.height()) * 0.5f));
 
-            // For floating QuickActivity bars over sharp external apps/Home, OR nested sub-dialogs over a sharp
-            // parent modal when nested menu blur is turned off, lay down the silky opaque blurred backdrop strictly
-            // inside the rounded panel first; if unavailable (DRM video), fall back to rich smoked opacity.
+            // Unified with Launcher: respect glassFrostedFillEnabled, global glassOpacity (30..100%),
+            // liquidOpticsEnabled (zero-AGSL 0.1ms blur blit in basic mode), and sharpCornersEnabled!
             View host = hostRef != null ? hostRef.get() : null;
             RefractionBackdrop resolvedBg = resolveBackdrop(host);
+            boolean frostedFill = glassFrostedFillEnabled;
             boolean isNestedOverSharp = resolvedBg != null && resolvedBg == nestedBackdrop && !nestedMenuBlurEnabled;
-            boolean needInteriorBlur = overSharpBackdrop || isNestedOverSharp;
+            boolean needInteriorBlur = frostedFill && (overSharpBackdrop || isNestedOverSharp);
             boolean drewInteriorBlur = false;
             if (needInteriorBlur) {
                 drewInteriorBlur = drawLiquidGlass(canvas, rect, rad, true);
+                if (!drewInteriorBlur && host != null && resolvedBg != null && !resolvedBg.blur.isRecycled()) {
+                    computeScreenTransform(host, resolvedBg, transformOut);
+                    float sx = resolvedBg.screenW / (float) Math.max(1, resolvedBg.blur.getWidth());
+                    float sy = resolvedBg.screenH / (float) Math.max(1, resolvedBg.blur.getHeight());
+                    basicBlurMatrix.reset();
+                    basicBlurMatrix.setScale(sx / Math.max(0.05f, transformOut[2]), sy / Math.max(0.05f, transformOut[3]));
+                    basicBlurMatrix.postTranslate(-transformOut[0] / Math.max(0.05f, transformOut[2]),
+                            -transformOut[1] / Math.max(0.05f, transformOut[3]));
+                    resolvedBg.blurShader.setLocalMatrix(basicBlurMatrix);
+                    basicBlurPaint.setShader(resolvedBg.blurShader);
+                    int bAlpha = Math.round(backdropAlphaForOpacity(glassOpacity) * (liquidAlpha / 255f));
+                    basicBlurPaint.setAlpha(Math.max(0, Math.min(255, bAlpha)));
+                    canvas.drawRoundRect(rect, rad, rad, basicBlurPaint);
+                    basicBlurMatrix.reset();
+                    basicBlurMatrix.setScale(sx, sy);
+                    resolvedBg.blurShader.setLocalMatrix(basicBlurMatrix);
+                    drewInteriorBlur = true;
+                }
             }
 
-            // Layer 1: Single-pass Material 3 Expressive translucent glass body (with baked top specular caustic).
-            int fillMode = (smoked || (needInteriorBlur && !drewInteriorBlur))
+            // Layer 1: Unified Material 3 Expressive translucent/solid glass body (clean uniform vertical gradient).
+            int fillMode = (smoked || !frostedFill || (!liquidOpticsEnabled && !drewInteriorBlur)
+                    || (needInteriorBlur && !drewInteriorBlur))
                     ? 2 : ((richInteriorTint || isNestedOverSharp) ? 1 : 0);
             ensureShaders(rect, fillMode);
             canvas.drawRoundRect(rect, rad, rad, fillPaint);
@@ -3815,7 +3913,11 @@ final class GlassKit {
             stopSpring();
             glass.resetMotion();
             glass.animate().cancel();
-            glass.animate().alpha(0f).setDuration(140L).start();
+            if (animationsEnabled) {
+                glass.animate().alpha(0f).setDuration(140L).start();
+            } else {
+                glass.setAlpha(0f);
+            }
         }
 
         void moveTo(View target, boolean animate) {
@@ -3831,12 +3933,14 @@ final class GlassKit {
             if (!locateInHost(host, target, workRect)) return;
 
             Spec spec = readSpec(target);
+            float effScale = animationsEnabled ? spec.scale : 1f;
+            float effLift = animationsEnabled ? spec.liftDp * density : 0f;
             float pad = INSET_DP * density;
-            float targetW = workRect.width() * spec.scale;
-            float targetH = workRect.height() * spec.scale;
+            float targetW = workRect.width() * effScale;
+            float targetH = workRect.height() * effScale;
             int gw = Math.round(targetW + 2f * pad);
             int gh = Math.round(targetH + 2f * pad);
-            float radiusPx = resolveRadiusPx(spec, targetW, targetH, density);
+            float radiusPx = resolveRadiusPx(spec, effScale, targetW, targetH, density);
 
             ViewGroup.LayoutParams lp = glass.getLayoutParams();
             if (lp.width != gw || lp.height != gh) {
@@ -3849,9 +3953,9 @@ final class GlassKit {
             glass.setAccent(spec.accent);
 
             float x = workRect.exactCenterX() - gw / 2f;
-            float y = workRect.exactCenterY() - gh / 2f - spec.liftDp * density;
+            float y = workRect.exactCenterY() - gh / 2f - effLift;
 
-            if (!shown || !animate) {
+            if (!shown || !animate || !animationsEnabled) {
                 stopSpring();
                 glass.resetMotion();
                 posX = targetX = x;
@@ -3859,7 +3963,7 @@ final class GlassKit {
                 glass.setTranslationX(x);
                 glass.setTranslationY(y);
                 glass.animate().cancel();
-                if (!shown) glass.animate().alpha(1f).setDuration(150L).start();
+                if (!shown && animationsEnabled) glass.animate().alpha(1f).setDuration(150L).start();
                 else glass.setAlpha(1f);
                 shown = true;
             } else {
@@ -3876,9 +3980,11 @@ final class GlassKit {
             if (target.getWidth() <= 0 || target.getHeight() <= 0) return;
             if (!locateInHost(host, target, workRect)) return;
             Spec spec = readSpec(target);
+            float effScale = animationsEnabled ? spec.scale : 1f;
+            float effLift = animationsEnabled ? spec.liftDp * density : 0f;
             float pad = INSET_DP * density;
-            float targetW = workRect.width() * spec.scale;
-            float targetH = workRect.height() * spec.scale;
+            float targetW = workRect.width() * effScale;
+            float targetH = workRect.height() * effScale;
             int gw = Math.round(targetW + 2f * pad);
             int gh = Math.round(targetH + 2f * pad);
             ViewGroup.LayoutParams lp = glass.getLayoutParams();
@@ -3887,10 +3993,10 @@ final class GlassKit {
                 lp.height = gh;
                 glass.setLayoutParams(lp);
             }
-            glass.setRadius(resolveRadiusPx(spec, targetW, targetH, density));
+            glass.setRadius(resolveRadiusPx(spec, effScale, targetW, targetH, density));
             glass.setAccent(spec.accent);
             float x = workRect.exactCenterX() - gw / 2f;
-            float y = workRect.exactCenterY() - gh / 2f - spec.liftDp * density;
+            float y = workRect.exactCenterY() - gh / 2f - effLift;
             targetX = x;
             targetY = y;
             if (!springing) {
@@ -3961,10 +4067,11 @@ final class GlassKit {
             return v instanceof EditText ? EDIT_TEXT_SPEC : DEFAULT_SPEC;
         }
 
-        private static float resolveRadiusPx(Spec spec, float scaledW, float scaledH, float density) {
+        private static float resolveRadiusPx(Spec spec, float effScale, float scaledW, float scaledH, float density) {
+            if (sharpCornersEnabled) return 0f;
             float halfMin = Math.min(scaledW, scaledH) * 0.5f;
             if (spec.radiusDp >= 0f) {
-                return Math.min(halfMin, spec.radiusDp * density * spec.scale);
+                return Math.min(halfMin, spec.radiusDp * density * effScale);
             }
             if (spec.radiusDp == RADIUS_CAPSULE) return halfMin;
             if (Math.abs(scaledW - scaledH) <= 2f * density || scaledH <= 54f * density) return halfMin;
@@ -4280,12 +4387,14 @@ final class GlassKit {
             float hh = Math.min(base.height() * 0.5f + maxExtra, base.height() * 0.5f * (1f + frameSy) + expandPx);
             float l = frameCx - hw, r = frameCx + hw, t = frameCy - hh, b = frameCy + hh;
             float fullR = Math.min(hw, hh);
-            float flightTargetR = Math.max(baseRadius, fullR * 0.80f);
-            float liquidR = baseRadius + (flightTargetR - baseRadius) * Math.min(1f, frameE * 0.50f) + expandPx;
-            float rTL = clamp(liquidR * (1f - frameBiasX - frameBiasY), 4f, fullR);
-            float rTR = clamp(liquidR * (1f + frameBiasX - frameBiasY), 4f, fullR);
-            float rBR = clamp(liquidR * (1f + frameBiasX + frameBiasY), 4f, fullR);
-            float rBL = clamp(liquidR * (1f - frameBiasX + frameBiasY), 4f, fullR);
+            boolean sharp = baseRadius <= 0.5f;
+            float flightTargetR = sharp ? 0f : Math.max(baseRadius, fullR * 0.80f);
+            float liquidR = sharp ? 0f : (baseRadius + (flightTargetR - baseRadius) * Math.min(1f, frameE * 0.50f) + expandPx);
+            float minR = sharp ? 0f : 4f;
+            float rTL = clamp(liquidR * (1f - frameBiasX - frameBiasY), minR, fullR);
+            float rTR = clamp(liquidR * (1f + frameBiasX - frameBiasY), minR, fullR);
+            float rBR = clamp(liquidR * (1f + frameBiasX + frameBiasY), minR, fullR);
+            float rBL = clamp(liquidR * (1f - frameBiasX + frameBiasY), minR, fullR);
             float cTL = rTL * KAPPA, cTR = rTR * KAPPA, cBR = rBR * KAPPA, cBL = rBL * KAPPA;
             float topSpan = (r - rTR) - (l + rTL);
             float rightSpan = (b - rBR) - (t + rTR);
@@ -4296,13 +4405,13 @@ final class GlassKit {
             path.reset();
             path.moveTo(l + rTL, t);
             if (topSpan > 1f) path.quadTo((l + r) * 0.5f, t + frameTopDip * Math.min(1f, topSpan / spanRef), r - rTR, t);
-            path.cubicTo(r - rTR + cTR, t, r, t + rTR - cTR, r, t + rTR);
+            if (rTR > 0.01f) path.cubicTo(r - rTR + cTR, t, r, t + rTR - cTR, r, t + rTR);
             if (rightSpan > 1f) path.quadTo(r - frameRightDip * Math.min(1f, rightSpan / spanRef), (t + b) * 0.5f, r, b - rBR);
-            path.cubicTo(r, b - rBR + cBR, r - rBR + cBR, b, r - rBR, b);
+            if (rBR > 0.01f) path.cubicTo(r, b - rBR + cBR, r - rBR + cBR, b, r - rBR, b);
             if (botSpan > 1f) path.quadTo((l + r) * 0.5f, b - frameBotDip * Math.min(1f, botSpan / spanRef), l + rBL, b);
-            path.cubicTo(l + rBL - cBL, b, l, b - rBL + cBL, l, b - rBL);
+            if (rBL > 0.01f) path.cubicTo(l + rBL - cBL, b, l, b - rBL + cBL, l, b - rBL);
             if (leftSpan > 1f) path.quadTo(l + frameLeftDip * Math.min(1f, leftSpan / spanRef), (t + b) * 0.5f, l, t + rTL);
-            path.cubicTo(l, t + rTL - cTL, l + rTL - cTL, t, l + rTL, t);
+            if (rTL > 0.01f) path.cubicTo(l, t + rTL - cTL, l + rTL - cTL, t, l + rTL, t);
             path.close();
         }
 
@@ -4317,28 +4426,30 @@ final class GlassKit {
             boolean moving = animActive && energy >= 0.006f;
             float e = moving ? Math.min(1f, energy) : 0f;
             float settle = 1f - clamp(e * 4.5f, 0f, 1f);
+            float effRadius = effectiveRadiusPx(radius);
 
             float out = 2.0f * density;
             float glowHw, glowHh, glowCx, glowCy, glowR;
             if (moving) {
                 prepareBlobFrame(rect);
-                buildBlobPath(cardPath, rect, radius, 0f);
+                buildBlobPath(cardPath, rect, effRadius, 0f);
                 float maxExtra = (INSET_DP - 6f) * density;
                 glowHw = Math.min(rect.width() * 0.5f + maxExtra, rect.width() * 0.5f * (1f + frameSx));
                 glowHh = Math.min(rect.height() * 0.5f + maxExtra, rect.height() * 0.5f * (1f + frameSy));
                 glowCx = frameCx;
                 glowCy = frameCy;
                 float fullR = Math.min(glowHw, glowHh);
-                float flightTargetR = Math.max(radius, fullR * 0.80f);
-                glowR = clamp(radius + (flightTargetR - radius) * Math.min(1f, frameE * 0.50f), 4f, fullR);
+                boolean sharp = effRadius <= 0.5f;
+                float flightTargetR = sharp ? 0f : Math.max(effRadius, fullR * 0.80f);
+                glowR = sharp ? 0f : clamp(effRadius + (flightTargetR - effRadius) * Math.min(1f, frameE * 0.50f), 4f, fullR);
             } else {
                 cardPath.reset();
-                cardPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+                cardPath.addRoundRect(rect, effRadius, effRadius, Path.Direction.CW);
                 glowHw = rect.width() * 0.5f;
                 glowHh = rect.height() * 0.5f;
                 glowCx = rect.centerX();
                 glowCy = rect.centerY();
-                glowR = radius;
+                glowR = effRadius;
             }
 
             // Draw blurred aura/halo as RoundRects so Skia hits analytic GPU GrRRectBlurEffect (zero CPU blur).
@@ -4348,13 +4459,15 @@ final class GlassKit {
                 shadowPaint.setAlpha(Math.round(0x36 * settle));
                 workRect.set(rect.left - density, rect.top + 2.5f * density,
                         rect.right + density, rect.bottom + 5.5f * density);
-                canvas.drawRoundRect(workRect, radius + density, radius + density, shadowPaint);
+                float shadowR = radius <= 0.5f ? 0f : radius + density;
+                canvas.drawRoundRect(workRect, shadowR, shadowR, shadowPaint);
             }
             float bloom = 1.0f + 0.14f * e;
             auraPaint.setAlpha(Math.min(255, Math.round(auraBaseAlpha * bloom)));
             workRect.set(glowCx - glowHw - out, glowCy - glowHh - out,
                     glowCx + glowHw + out, glowCy + glowHh + out);
-            canvas.drawRoundRect(workRect, glowR + out, glowR + out, auraPaint);
+            float auraR = glowR <= 0.5f ? 0f : glowR + out;
+            canvas.drawRoundRect(workRect, auraR, auraR, auraPaint);
             haloPaint.setAlpha(Math.min(255, Math.round(haloBaseAlpha * bloom)));
             workRect.set(glowCx - glowHw, glowCy - glowHh, glowCx + glowHw, glowCy + glowHh);
             canvas.drawRoundRect(workRect, glowR, glowR, haloPaint);
@@ -4369,9 +4482,10 @@ final class GlassKit {
             if (fineSettle > 0.02f) {
                 contrastRim.setAlpha(Math.round((lightSurface ? 0x52 : 0x2E) * fineSettle));
                 float outerOffset = rim.getStrokeWidth() * 0.5f + contrastRim.getStrokeWidth() * 0.5f;
+                float outerR = effRadius <= 0.5f ? 0f : effRadius + outerOffset;
                 canvas.drawRoundRect(rect.left - outerOffset, rect.top - outerOffset,
                         rect.right + outerOffset, rect.bottom + outerOffset,
-                        radius + outerOffset, radius + outerOffset, contrastRim);
+                        outerR, outerR, contrastRim);
             }
 
             canvas.drawPath(cardPath, rim);
@@ -4380,7 +4494,7 @@ final class GlassKit {
                 innerCaustic.setAlpha(Math.round(255f * fineSettle));
                 float lip = rim.getStrokeWidth() * 0.5f + innerCaustic.getStrokeWidth() * 0.7f;
                 workRect.set(rect.left + lip, rect.top + lip, rect.right - lip, rect.bottom - lip);
-                float innerR = Math.max(0f, radius - lip);
+                float innerR = Math.max(0f, effRadius - lip);
                 int cSave = canvas.save();
                 canvas.clipRect(workRect.left, workRect.top, workRect.right, workRect.top + workRect.height() * 0.25f);
                 canvas.drawRoundRect(workRect, innerR, innerR, innerCaustic);
@@ -4477,29 +4591,29 @@ final class GlassKit {
             }
             case STYLE_CLEAR: {
                 int accent800 = tonalAccent800(seedRgb);
-                int topBase = mixRgb(0x181E2B, accent800, 0.22f);
-                int midBase = mixRgb(0x0E131D, accent800, 0.16f);
-                int botBase = mixRgb(0x090C14, accent800, 0.12f);
+                int topBase = mixRgb(0x1C2332, accent800, 0.22f);
+                int midBase = mixRgb(0x121824, accent800, 0.16f);
+                int botBase = mixRgb(0x0C101A, accent800, 0.12f);
                 if (smoked) {
-                    return new int[]{(0x8C << 24) | topBase, (0x9A << 24) | midBase, (0xAA << 24) | botBase};
-                }
-                if (frostedOverSharp) {
-                    return new int[]{(0x48 << 24) | topBase, (0x54 << 24) | midBase, (0x62 << 24) | botBase};
-                }
-                return new int[]{(0x34 << 24) | topBase, (0x3E << 24) | midBase, (0x4A << 24) | botBase};
-            }
-            case STYLE_LIQUID_CLEAR: {
-                int accent800 = tonalAccent800(seedRgb);
-                int topBase = mixRgb(0x161E2C, accent800, 0.14f);
-                int midBase = mixRgb(0x0D131E, accent800, 0.10f);
-                int botBase = mixRgb(0x080C15, accent800, 0.08f);
-                if (smoked) {
-                    return new int[]{(0x74 << 24) | topBase, (0x80 << 24) | midBase, (0x8E << 24) | botBase};
+                    return new int[]{(0x86 << 24) | topBase, (0x92 << 24) | midBase, (0x9E << 24) | botBase};
                 }
                 if (frostedOverSharp) {
                     return new int[]{(0x36 << 24) | topBase, (0x40 << 24) | midBase, (0x4C << 24) | botBase};
                 }
-                return new int[]{(0x1E << 24) | topBase, (0x24 << 24) | midBase, (0x2E << 24) | botBase};
+                return new int[]{(0x26 << 24) | topBase, (0x30 << 24) | midBase, (0x3A << 24) | botBase};
+            }
+            case STYLE_LIQUID_CLEAR: {
+                int accent800 = tonalAccent800(seedRgb);
+                int topBase = mixRgb(0x202838, accent800, 0.14f);
+                int midBase = mixRgb(0x161D2A, accent800, 0.10f);
+                int botBase = mixRgb(0x101622, accent800, 0.08f);
+                if (smoked) {
+                    return new int[]{(0x58 << 24) | topBase, (0x62 << 24) | midBase, (0x6C << 24) | botBase};
+                }
+                if (frostedOverSharp) {
+                    return new int[]{(0x22 << 24) | topBase, (0x28 << 24) | midBase, (0x30 << 24) | botBase};
+                }
+                return new int[]{(0x12 << 24) | topBase, (0x18 << 24) | midBase, (0x1E << 24) | botBase};
             }
             case STYLE_CHROMATIC: {
                 int accent700 = tonalAccent700(seedRgb);
@@ -4530,6 +4644,57 @@ final class GlassKit {
                 return new int[]{(0x5C << 24) | topBase, (0x6A << 24) | midBase, (0x78 << 24) | botBase};
             }
         }
+    }
+
+    private static int[] solidOrClearSurfaceColors(int style, int seedRgb, int opacityPercent) {
+        int[] base = panelGlassColors(style, seedRgb, true, false);
+        int clamped = Math.max(30, Math.min(100, opacityPercent));
+        float t = (clamped - 30f) / 70f;
+        int minTop, maxTop, spread;
+        switch (style) {
+            case STYLE_LIQUID_CLEAR: minTop = 0x16; maxTop = 0x4E; spread = 0x0A; break;
+            case STYLE_CLEAR:        minTop = 0x26; maxTop = 0x7E; spread = 0x10; break;
+            case STYLE_TONAL:        minTop = 0x40; maxTop = 0xC4; spread = 0x12; break;
+            case STYLE_CHROMATIC:    minTop = 0x48; maxTop = 0xCE; spread = 0x12; break;
+            case STYLE_FROST:        minTop = 0x52; maxTop = 0xE2; spread = 0x10; break;
+            case STYLE_OBSIDIAN:
+            default:                 minTop = 0x60; maxTop = 0xF0; spread = 0x0C; break;
+        }
+        int topA = Math.round(minTop + t * (maxTop - minTop));
+        int midA = topA + (spread / 2);
+        int botA = topA + spread;
+        return new int[]{
+                (Math.min(255, topA) << 24) | (base[0] & 0x00FFFFFF),
+                (Math.min(255, midA) << 24) | (base[1] & 0x00FFFFFF),
+                (Math.min(255, botA) << 24) | (base[2] & 0x00FFFFFF)
+        };
+    }
+
+    private static int[] panelGlassColorsForOpacity(int style, int seedRgb, boolean smoked,
+                                                    boolean frostedOverSharp, int opacityPercent, boolean frostedFill) {
+        if (!frostedFill) {
+            return solidOrClearSurfaceColors(style, seedRgb, opacityPercent);
+        }
+        int[] base = panelGlassColors(style, seedRgb, smoked, frostedOverSharp);
+        int clamped = Math.max(30, Math.min(100, opacityPercent));
+        float scale = clamped <= 70
+                ? (0.45f + 0.50f * ((clamped - 30f) / 40f))
+                : (0.95f + 0.33f * ((clamped - 70f) / 30f));
+        int maxA = style == STYLE_LIQUID_CLEAR ? 0x4C
+                : (style == STYLE_CLEAR ? 0x78 : (clamped >= 100 ? 0xF0 : 0xE6));
+        int[] out = new int[base.length];
+        for (int i = 0; i < base.length; i++) {
+            int a = (base[i] >>> 24) & 0xFF;
+            int scaledA = Math.max(10, Math.min(maxA, Math.round(a * scale)));
+            out[i] = (scaledA << 24) | (base[i] & 0x00FFFFFF);
+        }
+        return out;
+    }
+
+    private static int backdropAlphaForOpacity(int opacityPercent) {
+        int clamped = Math.max(30, Math.min(100, opacityPercent));
+        float t = (clamped - 30f) / 70f;
+        return Math.max(96, Math.min(255, Math.round(115f + 140f * t)));
     }
 
     private static int[] innerSurfaceColors(int style, int seedRgb, boolean focused) {

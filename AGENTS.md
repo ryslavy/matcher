@@ -68,7 +68,7 @@ This repository (**Matcher**) packages a heavily upgraded Apple tvOS 26–inspir
    - For Android 14 Wireless Debugging, pair once (`adb pair <IP>:<PAIR_PORT>`) and pass `-TvHost <IP>:<CONNECT_PORT>`.
 
 7. **Personalizing Visuals, Apps, Remote & Location for Any User:**
-   - **No-rebuild toggles (in TV Settings / `FeaturePrefs`):** Glass style (6 presets), Dock bar opacity (`30%–100%`), Dock ambient glow (`dock_ambient_glow`), Liquid Glass clock, Liquid Glass optics (`home_liquid_glass` — global across launcher, all 8 add-ons & quick bars), Home backdrop blur (`home_backdrop_blur` — sharp Home mode), Nested menu blur (`nested_menu_blur`), Random web photo (`picsum`), in-app Remote button remapper, UI click sounds, OLED screensaver drift, Aerial videos, Watch from Screensaver, Discover region (`CZ/SK/DE/GB/US`), Reload launcher, OTA Updates.
+   - **No-rebuild toggles (in TV Settings / `FeaturePrefs`):** Glass style (7 presets incl. *Liquid Clear*), Glass opacity (`30%–100%`), Frosted glass fill (`glass_frosted_fill`), Sharp corners (`sharp_corners`), Live refraction quality sliders (resolution tier `240×135`–`640×360` + Home / Modal / Basic Hz), Dock ambient glow (`dock_ambient_glow_mode`), Liquid Glass clock, Liquid Glass optics (`home_liquid_glass` — global across launcher, all 8 add-ons & quick bars), Home backdrop blur (`home_backdrop_blur`), Nested menu blur (`nested_menu_blur`), Live motion refraction, Aerial video Home wallpaper & Picsum web photos, Default Android TV screensaver (`ClockDream` / `dream_matcher.xml`), Always show Antenna / TNT in Inputs (`force_antenna_tnt`), in-app Remote button remapper, UI click sounds, OLED screensaver drift, Watch from Screensaver, Discover region (`CZ/SK/DE/GB/US`), Reload launcher, OTA Updates.
    - **No-rebuild theme config (`my-theme/config.json` + `switch-theme.ps1`):** `dock_glass`, `dock_opacity`, `cinematic_home`, `ambient_glow`, `app_glow`, `glass_style`, `fade_rows`, `advanced_effects`, `reduced_motion`, `glow_snap`, `columns`, `dock_apps`, `app_labels`, `app_keys`, `wallpaper_moods`.
    - **Build-time config (`patches/launcher-config.xml`):** `latitude`, `longitude`, `weather_city` (lines 503–505, default `Prague`).
    - **Shader tuning (rebuild required):** Rim refraction/tint/opacity live in `LIQUID_GLASS_PANEL_AGSL` inside `ExpressiveGlass.java` (launcher) and all patched `GlassKit.java` copies (must stay synchronized and preserve `0 <= premul.rgb <= outA`).
@@ -129,7 +129,8 @@ This repository (**Matcher**) packages a heavily upgraded Apple tvOS 26–inspir
 | `OverlayActivity.java`, `QuickSettingsActivity.java`, `LauncherSettingsActivity.java`, `LauncherFeatureSettings.java` | Translucent overlay hosts for Recents, App Library, Folders, Discover, Control Center, and Settings |
 | `FolderDialog.java`, `AppLibraryDialog.java`, `RecentsDialog.java`, `MediaMiniPlayerDialog.java`, `DiscoverDialog.java`, `QrSetupDialog.java` | All major glass modals, carousels, mini-player, and nested popovers |
 | `HomeKeyService.java`, `InputKeyService.java`, `RemoteKeys.java`, `RemoteMapperDialog.java`, `GamepadPassthrough.java`, `PointerSupport.java`, `UiClickSound.java` | Three-level (`tap`/`double:`/`hold:`) remote key interception, in-app "Learn Button" remapper, game controller passthrough, air-mouse hover, click sounds |
-| `ClockScene.java`, `ClockActivity.java`, `ClockDream.java`, `AerialCatalog.java`, `AmbientWeather.java`, `ImmichSyncManager.java` | 4K HEVC / 1080p Aerial video & photo screensaver, favorite loops, runtime-overridable weather/sunrise, OLED drift, Immich sync |
+| `ClockScene.java`, `ClockActivity.java`, `ClockDream.java`, `dream_matcher.xml`, `AerialCatalog.java`, `AmbientWeather.java`, `ImmichSyncManager.java` | 4K HEVC / 1080p Aerial video & photo screensaver + Android TV `DreamService` registration, favorite loops, runtime-overridable weather/sunrise, OLED drift, Immich sync |
+| `TvTunerInputs.java`, `TvTunerInputsTest.java` | Universal Android TV TIF broadcast tuner discovery (*Antenne TNT* / DVB-T / ATSC / Cable / Satellite), pseudo-tuner filtering, and clean display labels |
 | `WatchNextRepository.java`, `TrendingPicksRepository.java`, `TraktClient.java`, `PlexClient.java`, `HomeAssistantClient.java`, `HaCameraOverlay.java`, `QrConfigServer.java`, `QrBitmap.java` | Discover providers, Home Assistant API client & live `camera.*` PiP overlay, ephemeral LAN QR setup web editor (keys, remote buttons, weather, labels, hidden apps, wallpaper upload, Picsum, `config.json` export/import) |
 | `LocalAdbClient.java`, `CrashWatchdog.java`, `TvHomeApp.java`, `SelfUpdater.java`, `ServiceRepair.java`, `ReloadReceiver.java`, `FeaturePrefs.java` | Loopback ADB permission/restore client, crash-loop protection, OTA GitHub Releases updater (`manifest.json` + `MY_PACKAGE_REPLACED` `ServiceRepair`), 3-tier reload receiver, persistent preferences |
 | `UiFont.java`, `UiFontTest.java`, `manrope.ttf`, `manrope_*.xml`, `MANROPE-OFL.txt` | Theme UI font option (`font`: `outfit` / `manrope` / `system`): `font_*` role mapping for code-built text and the opt-in `LayoutInflater.Factory2` for layout XML |
@@ -140,7 +141,7 @@ This repository (**Matcher**) packages a heavily upgraded Apple tvOS 26–inspir
 ## 5. Build, Test & Verify Commands
 
 ```powershell
-# 1. Run all 389 JVM unit tests + build release launcher APK
+# 1. Run all 420 JVM unit tests + build release launcher APK
 $env:JAVA_HOME = (Get-ChildItem .\toolchain\jdk\jdk-17* -Directory | Select-Object -First 1).FullName
 $env:ANDROID_HOME = "$PWD\toolchain\android-sdk"
 Push-Location .\cleanyourtv\launcher
@@ -160,7 +161,7 @@ git -C .\cleanyourtv diff --binary --output="$PWD\patches\appletv-frosted-glass.
 
 - Always write PowerShell-generated files as **UTF-8 without BOM** (`New-Object System.Text.UTF8Encoding($false)`).
 - Never commit device dumps, serial numbers, personal LAN IPs, or personal API tokens.
-- **Release-pinned visual gallery:** Screenshots live in `docs/gallery/v<release>/` and are indexed in `docs/GALLERY.md` (plus hero previews in `README.md` / `docs/README-cs.md`) explicitly tagged with the release version (`v1.2.2`, preserving the `v1.1.2` and 43-screen `v1.1.1` reference sets). When shipping a future UI-changing release, capture new/changed screens into `docs/gallery/v<new-release>/`, anonymize any personal city/IP/SSID, and update the gallery release tag so screenshots never go silently stale.
+- **Release-pinned visual gallery:** Screenshots live in `docs/gallery/v<release>/` and are indexed in `docs/GALLERY.md` (plus hero previews in `README.md` / `docs/README-cs.md`) explicitly tagged with the release version (`v1.2.5`, preserving the `v1.2.2`, `v1.1.2`, and 43-screen `v1.1.1` reference sets). When shipping a future UI-changing release, capture new/changed screens into `docs/gallery/v<new-release>/`, anonymize any personal city/IP/SSID, and update the gallery release tag so screenshots never go silently stale.
 
 ---
 

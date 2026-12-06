@@ -32,6 +32,12 @@ final class FeaturePrefs {
     static final String KEY_HOME_LIQUID_OPTICS = "home_liquid_optics";
     static final String KEY_HOME_BACKDROP_BLUR = "home_backdrop_blur";
     static final String KEY_NESTED_MENU_BLUR = "nested_menu_blur";
+    static final String KEY_GLASS_FROSTED_FILL = "glass_frosted_fill";
+    static final String KEY_SHARP_CORNERS = "sharp_corners";
+    static final String KEY_REFRACT_RES_TIER = "refract_resolution_tier";
+    static final String KEY_REFRACT_HZ_HOME = "refract_hz_home";
+    static final String KEY_REFRACT_HZ_MODALS = "refract_hz_modals";
+    static final String KEY_REFRACT_HZ_BASIC = "refract_hz_basic";
     static final String KEY_DOCK_AMBIENT_GLOW = "dock_ambient_glow";
     static final String KEY_DOCK_AMBIENT_GLOW_MODE = "dock_ambient_glow_mode";
     static final String KEY_GLASS_MATERIAL = "glass_material";
@@ -98,6 +104,8 @@ final class FeaturePrefs {
     static final String KEY_JUST_UPDATED_VER = "just_updated_version";
     static final String KEY_HOME_REDIRECT_A11Y = "home_redirect_a11y";
     static final String KEY_LAST_STOCK_LAUNCHER = "last_stock_launcher";
+    static final String KEY_LAST_SCREENSAVER = "last_system_screensaver";
+    static final String KEY_FORCE_ANTENNA_TNT = "force_antenna_tnt";
     static final String KEY_REVISION = "feature_prefs_rev";
 
     static final String DEFAULT_UPDATER_REPO = "ryslavy/matcher";
@@ -168,6 +176,89 @@ final class FeaturePrefs {
 
     static void setNestedMenuBlurEnabled(Context ctx, boolean on) {
         prefs(ctx).edit().putBoolean(KEY_NESTED_MENU_BLUR, on).apply();
+        bumpRevision(ctx);
+    }
+
+    static boolean isGlassFrostedFillEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_GLASS_FROSTED_FILL, true);
+    }
+
+    static void setGlassFrostedFillEnabled(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(KEY_GLASS_FROSTED_FILL, on).apply();
+        bumpRevision(ctx);
+    }
+
+    static boolean isSharpCornersEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_SHARP_CORNERS, false);
+    }
+
+    static void setSharpCornersEnabled(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(KEY_SHARP_CORNERS, on).apply();
+        bumpRevision(ctx);
+    }
+
+    static int refractResolutionTier(Context ctx) {
+        return ExpressiveGlass.clampRefractResolutionTier(prefs(ctx).getInt(KEY_REFRACT_RES_TIER, 1));
+    }
+
+    static void setRefractResolutionTier(Context ctx, int tier) {
+        prefs(ctx).edit().putInt(KEY_REFRACT_RES_TIER, ExpressiveGlass.clampRefractResolutionTier(tier)).apply();
+        bumpRevision(ctx);
+    }
+
+    static int refractHomeHz(Context ctx) {
+        return ExpressiveGlass.clampToStep(prefs(ctx).getInt(KEY_REFRACT_HZ_HOME, 12), ExpressiveGlass.REFRACT_HZ_HOME_STEPS);
+    }
+
+    static void setRefractHomeHz(Context ctx, int hz) {
+        prefs(ctx).edit().putInt(KEY_REFRACT_HZ_HOME, ExpressiveGlass.clampToStep(hz, ExpressiveGlass.REFRACT_HZ_HOME_STEPS)).apply();
+        bumpRevision(ctx);
+    }
+
+    static int refractModalHz(Context ctx) {
+        return ExpressiveGlass.clampToStep(prefs(ctx).getInt(KEY_REFRACT_HZ_MODALS, 5), ExpressiveGlass.REFRACT_HZ_MODALS_STEPS);
+    }
+
+    static void setRefractModalHz(Context ctx, int hz) {
+        prefs(ctx).edit().putInt(KEY_REFRACT_HZ_MODALS, ExpressiveGlass.clampToStep(hz, ExpressiveGlass.REFRACT_HZ_MODALS_STEPS)).apply();
+        bumpRevision(ctx);
+    }
+
+    static int refractBasicHz(Context ctx) {
+        return ExpressiveGlass.clampToStep(prefs(ctx).getInt(KEY_REFRACT_HZ_BASIC, 8), ExpressiveGlass.REFRACT_HZ_BASIC_STEPS);
+    }
+
+    static void setRefractBasicHz(Context ctx, int hz) {
+        prefs(ctx).edit().putInt(KEY_REFRACT_HZ_BASIC, ExpressiveGlass.clampToStep(hz, ExpressiveGlass.REFRACT_HZ_BASIC_STEPS)).apply();
+        bumpRevision(ctx);
+    }
+
+    static void resetRefractQualityDefaults(Context ctx) {
+        prefs(ctx).edit()
+                .remove(KEY_REFRACT_RES_TIER)
+                .remove(KEY_REFRACT_HZ_HOME)
+                .remove(KEY_REFRACT_HZ_MODALS)
+                .remove(KEY_REFRACT_HZ_BASIC)
+                .apply();
+        bumpRevision(ctx);
+    }
+
+    static String lastSystemScreensaver(Context ctx) {
+        String s = prefs(ctx).getString(KEY_LAST_SCREENSAVER, "");
+        return s == null ? "" : s.trim();
+    }
+
+    static void setLastSystemScreensaver(Context ctx, @Nullable String component) {
+        String clean = component == null ? "" : component.trim();
+        prefs(ctx).edit().putString(KEY_LAST_SCREENSAVER, clean).apply();
+    }
+
+    static boolean isForceAntennaTntEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_FORCE_ANTENNA_TNT, false);
+    }
+
+    static void setForceAntennaTntEnabled(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(KEY_FORCE_ANTENNA_TNT, on).apply();
         bumpRevision(ctx);
     }
 

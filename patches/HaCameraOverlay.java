@@ -159,14 +159,15 @@ final class HaCameraOverlay {
         // Rounded 16:9 live snapshot container
         videoFrame = new FrameLayout(activity);
         GradientDrawable frameBg = new GradientDrawable();
-        frameBg.setCornerRadius(14f * density);
+        frameBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(14f * density));
         frameBg.setColor(0xD0121822);
         videoFrame.setBackground(frameBg);
         videoFrame.setClipToOutline(true);
         videoFrame.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 14f * density);
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        ExpressiveGlass.effectiveRadiusPx(14f * density));
             }
         });
 

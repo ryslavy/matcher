@@ -4,6 +4,48 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.2.5` — Live Home Aerial Video Glass, Sharp Corners Mode, Refraction Quality Sliders, Unified Add-ons, Android TV Screensaver & Antenna TNT Inputs
+
+### Highlights
+- **Live Home Aerial Video Wallpapers & Real-Time Video Glass Refraction (`WallpaperPlayer`, `ExpressiveGlass`, `MainActivity`, `GlassKit`):**
+  - Pick **Aerial video** right from *Launcher Settings → Wallpaper* to play Apple TV 4K HEVC / 1080p slow-motion Aerials live behind Home, with real-time blurred + sharp video sampling piped across the Dock, top pills, floating modals, context menus, and all 8 add-ons (over zero-copy Android `SharedMemory` for add-ons).
+  - Fixed stale Dock/pill refraction when switching wallpapers or Aerial loops, and upgraded non-AGSL basic mode with silky `0.1 ms` blurred video backdrop blits.
+- **Live Refraction Quality Sliders (`LauncherFeatureSettings`, `FeaturePrefs`, `ExpressiveGlass`, `WallpaperPlayer`):**
+  - Added *Settings → Appearance → Live refraction quality* with 4 D-pad Left/Right visual sliders + *Reset defaults*:
+    - **Sampling resolution:** `240×135`, `320×180`, `480×270`, or `640×360` (reallocates buffers & SharedMemory live).
+    - **Home Dock & Pills refresh rate:** `2 / 4 / 8 / 12 / 15 / 20 Hz`.
+    - **Windows, Menus & Add-ons refresh rate:** `1 / 2 / 4 / 5 / 8 / 12 Hz`.
+    - **Basic mode (Liquid Optics OFF) refresh rate:** `1 / 3 / 5 / 8 / 12 Hz`.
+  - Smooth locked 60 FPS GPU `LAYER_TYPE_HARDWARE` motion on large modals (eliminating sawtooth text jitter while opening Recents/Folders/Settings) with true 1:1 60 Hz live refraction on compact menus, dropdowns, and QuickBars.
+- **Sharp Corners Mode (`Ostré hrany`), Frosted Fill Toggle & Unified Glass Opacity (`ExpressiveGlass`, `GlassView`, `FocusRingController`, `DockDecoration`, `FrostedPillDrawable`, `AppAdapter`, `ClockScene`, all modals & all 8 add-ons):**
+  - Added global **Sharp corners** toggle in *Settings → Appearance* applying crisp `0 dp` 90° corners uniformly across Home tiles, folder thumbnails, Dock, top pills, living Fresnel focus ring (`GlassView` + `WobblyRingView` even mid-wobble), Settings, Control Center, Recents, Folders, App Library, Discover, Media Mini-Player, Screensaver, Camera PiP, QR dialog, nested blur veils, and all 8 add-ons.
+  - Added **Frosted glass fill** toggle (*Frosted blur* vs clean transparent/solid glass fill) and unified **Glass opacity (`30%–100%`)** across Dock, pills, modals, and all 8 add-ons.
+- **Full Add-on Visual Unification & QuickBar Glare Fix (All 8 `GlassKit` Add-ons):**
+  - Removed the diagonal top-left corner glare triangle from `ExpressiveGlass` and all 8 `GlassKit` add-ons (including floating *Brightness* and *Sleep Timer* `QuickActivity` bars).
+  - Forwarded `EXTRA_GLASS_OPACITY`, `EXTRA_GLASS_FROSTED_FILL`, `EXTRA_SHARP_CORNERS`, `EXTRA_ANIMATIONS`, and `EXTRA_FONT` from `MainActivity` so every add-on matches the launcher's exact opacity, frosted fill, sharp corners, animations, optics, brighter *Liquid Clear* tuning, and locale.
+- **Android TV Default Screensaver (`DreamService`) Support (`dream_matcher.xml`, `AndroidManifest.xml`, `ClockDream`, `LocalAdbClient`, `LauncherFeatureSettings`):**
+  - Registered `ClockDream` properly with `<meta-data android:name="android.service.dreams" android:resource="@xml/dream_matcher" />`, official *Matcher* name & icon, exported `LauncherSettingsActivity` for the system screensaver gear icon, and `setScreenBright(true)`.
+  - Added *Settings → Wallpaper & Screensaver → Default system screensaver* opening Android TV's native Screensaver picker AND offering 1-click Google TV setter/restore via `WRITE_SECURE_SETTINGS` or loopback ADB (preserving the previous screensaver).
+- **Antenna / TNT / Broadcast Tuner Support in Inputs (`TvTunerInputs`, `MainActivity`, `LauncherFeatureSettings`):**
+  - Added universal Android TV TIF broadcast tuner discovery (`TvTunerInputs.java`) detecting hardware `HW*` and DVB-T / TNT / ATSC / ISDB / Cable / Satellite tuners while filtering out software pseudo-tuners (AirPlay, Cast, Pluto, Plex, Tubi, Xumo), plus OEM Live TV package fallback and an optional *Always show Antenna / TNT in Inputs* toggle in *Settings → Remote & Controls*.
+- **Animation & Polish Fixes (`AppAdapter`, `Motion`, `LauncherSettingsActivity`, `FocusRingController`):**
+  - Fixed random non-scaling tiles when navigating rapidly (`RecycledViewPool` stale motion cache + `stopAllFocusMotion`), boosted 3D tile spring tilt & sway, made toggling *Animations* live inside Settings update focus ring springs & sub-dialogs immediately, and aligned the focus ring cleanly around top pills when animations are OFF.
+- **5-Tab Settings, System Diagnostics, Full Backup & Restore, Safe Mode & OTA Add-ons Manager (`LauncherSettingsActivity`, `SystemDiagnostics`, `BackupManager`, `QrConfigServer`, `SelfUpdater`):**
+  - Reorganized Launcher Settings into 5 clean horizontal tabs (*Appearance*, *Wallpaper*, *Content*, *Controls*, *System*) with live status badges.
+  - Added *System Diagnostics & 1-Click ADB Permission Repair* (grants all core + add-on permissions and atomically rebinds `HomeKeyService` + `SleepService`), automatic *Safe Mode* banner recovery, full single-file JSON *Backup & Restore* in the Phone QR Web Editor, and an on-TV *Updates & Add-ons* installer.
+- **33 Locales & 420 Passing Unit Tests:** Translated all 25 new strings across all 33 locales (`LocaleIntegrityTest` + `256/256` add-on locale validations + `420/420` JVM unit tests passing across 57 suites, including new `TvTunerInputsTest` and expanded `ExpressiveGlassTest`).
+
+### Feature → Files Map (`v1.2.5`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **Live Home Aerial Video Glass & Refraction Quality Sliders** | `ExpressiveGlass.java`, `WallpaperPlayer.java`, `FeaturePrefs.java`, `LauncherFeatureSettings.java`, `MainActivity.java`, `TvHomeApp.java`, `ExpressiveGlassTest.java`, `patches/locales/values*/strings_matcher.xml` | Yes (all 8 `patches/addons/*/…/GlassKit.java`) |
+| **Sharp Corners Mode (`Ostré hrany`) & Frosted Fill / Unified Opacity** | `ExpressiveGlass.java`, `GlassView.java`, `FocusRingController.java`, `DockDecoration.java`, `FrostedPillDrawable.java`, `AppAdapter.java`, `MainActivity.java`, `LauncherSettingsActivity.java`, `LauncherFeatureSettings.java`, `QuickSettingsActivity.java`, `RecentsDialog.java`, `FolderDialog.java`, `AppLibraryDialog.java`, `DiscoverDialog.java`, `MediaMiniPlayerDialog.java`, `ClockScene.java`, `HaCameraOverlay.java`, `QrSetupDialog.java`, `activity_launcher_settings.xml` | Yes (all 8 `GlassKit.java` + `brightness/{QuickActivity,Row}.java`, `quiet-hours/Row.java`, `sleep-timer/{QuickActivity,Ui}.java`, `capacity-stats/StatsActivity.java`, `weather/WeatherActivity.java`) |
+| **Android TV Default Screensaver (`DreamService`)** | `dream_matcher.xml`, `AndroidManifest.xml`, `ClockDream.java`, `LocalAdbClient.java`, `FeaturePrefs.java`, `LauncherFeatureSettings.java`, `TvTunerInputsTest.java`, `patches/locales/values*/strings_matcher.xml` | No |
+| **Antenna / TNT / Broadcast Tuner in Inputs** | `TvTunerInputs.java`, `TvTunerInputsTest.java`, `AndroidManifest.xml`, `MainActivity.java`, `FeaturePrefs.java`, `LauncherFeatureSettings.java`, `patches/locales/values*/strings_matcher.xml` | No |
+| **3D Tile Tilt Boost, Random Tile-Zoom Fix & Live Settings Toggle Sync** | `AppAdapter.java`, `Motion.java`, `FocusRingController.java`, `LauncherSettingsActivity.java`, `LauncherFeatureSettings.java`, `MainActivity.java` | No |
+
+---
+
 ## `v1.2.4` — Liquid Clear GPU Drop Shadows, Screensaver Media Widget Polish & Mini-Player Cleanup
 
 ### Highlights

@@ -6,15 +6,15 @@
 
 Tato příručka shrnuje ovládání, nové funkce, úpravy vzhledu i bezpečný návrat do původního stavu pro launcher **Matcher** (postavený na [CleanYourTV](https://github.com/Gathin23/cleanyourtv) s 3D optickým Liquid Glass, 7 styly skla a 8 lokalizovanými modulárními doplňky).
 
-> 📸 **[Kompletní fotogalerie release `v1.2.2` (7 nových snímků stylu *Čisté tekuté sklo* + `v1.1.2` + 43 snímků `v1.1.1` všech obrazovek, menu a doplňků) → `GALLERY.md`](GALLERY.md)**
+> 📸 **[Kompletní fotogalerie release `v1.2.5` (4 nové snímky *Ostrých hran* & *Čistého tekutého skla* + `v1.2.2` + `v1.1.2` + 43 snímků `v1.1.1`) → `GALLERY.md`](GALLERY.md)**
 
-| Nově v `v1.2.2` — *Čisté tekuté sklo* (Home, Dock & tečky vpravo) | Nově v `v1.2.2` — Otevřená složka v režimu *Čisté tekuté sklo* |
+| Nově v `v1.2.5` — *Ostré hrany* & *Čisté tekuté sklo* (Home & Dock) | Nově v `v1.2.5` — *Ostré hrany* v Nedávných aplikacích |
 |---|---|
-| ![Čisté tekuté sklo Home](gallery/v1.2.2/01-home-liquid-clear.jpg) | ![Čisté tekuté sklo složka](gallery/v1.2.2/02-folder-liquid-clear.jpg) |
+| ![v1.2.5 Home](gallery/v1.2.5/01-home-sharp-liquid-clear.jpg) | ![v1.2.5 Nedávné](gallery/v1.2.5/02-recents-sharp-liquid-clear.jpg) |
 
-| Nově v `v1.2.2` — Ovládací centrum v *Čistém tekutém skle* | Nově v `v1.2.2` — Výběr ze 7 stylů skla |
+| Nově v `v1.2.5` — *Ostré hrany* v Knihovně aplikací | Nově v `v1.2.5` — Kontextové menu (3. vrstva ostrého skla) |
 |---|---|
-| ![Ovládací centrum](gallery/v1.2.2/03-control-center-liquid-clear.jpg) | ![Výběr 7 stylů skla](gallery/v1.2.2/07-glass-style-picker.jpg) |
+| ![v1.2.5 Knihovna aplikací](gallery/v1.2.5/03-app-library-sharp-liquid-clear.jpg) | ![v1.2.5 Kontextové menu](gallery/v1.2.5/04-context-menu-sharp-liquid-clear.jpg) |
 
 ---
 
@@ -39,7 +39,8 @@ Výchozí mapa pro **Xiaomi TV Box S 3rd Gen** (upravíš v [`my-theme/config.js
 
 ## 2. Hlavní funkce na TV
 
-### Vzhled, 7 stylů skla, Liquid Glass 2.0 a 60 FPS engine (`v1.2.0` – `v1.2.2`)
+### Vzhled, 7 stylů skla, Ostré hrany, živé Aerial pozadí a 60 FPS engine (`v1.2.0` – `v1.2.5`)
+- **Novinky `v1.2.5`:** Živé 4K/1080p **Aerial video jako tapeta na Home** s živou refrakcí v reálném čase, **4 slidery Kvality živé refrakce** (rozlišení `240×135`–`640×360` + nezávislé Hz pro Dock/pilulky, okna/doplňky i základní režim), globální přepínač **Ostré hrany (`0 dp`)** napříč celým launcherem i všemi 8 doplňky (vč. wobbly rámečku), přepínač **Mléčné vyplnění**, sjednocené **Krytí skla (30–100 %)** a odstraněný diagonální odlesk i u mini lišt Jasu a Časovače spánku, podpora **výchozího systémového spořiče Android TV (`DreamService`)** a automatická detekce pozemního tuneru **Anténa / TNT** ve Vstupech.
 - **7 předvoleb materiálu skla (`GlassStyle`):** Přímo v *Nastavení launcheru → Styl skla* lze živě přepínat mezi **Tónované sklo**, **Čistě černé (OLED)**, **Světlé mléčné** (plná inverze do světlého skla s tmavým grafitovým textem, ikonami a tmavým Fresnel focus ringem), **Křišťálově čiré**, **Čisté tekuté sklo** *(novinka `v1.2.2` — průzračné křišťálové sklo po celé ploše Docku i pilulek s jemným odleskem, lehčím rozostřením a malinko širšími Liquid Glass hranami všude)*, **Barevné (Material You)** a **Auto (Den / Noc)** — synchronizovaně pro Home, Dock, horní pilulky, všechny modály i všech 8 doplňků (`GlassKit`).
 - **4vrstvý optický Liquid Glass 2.0 & 60 FPS Dock:** Dock běží ve 100% hardwarové GPU cache (`LAYER_TYPE_HARDWARE` VRAM, **0,00 % jank** na 2 GB RAM boxu) s oddělenou barevnou vrstvou `DockTintOverlayView` pro sametové `420 ms` barevné přechody pod složkami i aplikacemi, živým laděním **Krytí pruhu docku (30–100 %)** napříč všemi 7 styly skla, 3-režimovou **Barevnou září za dockem** (*Plná / Jen záře / Vypnuto* ovládající i rozmazaný barevný nádech `heroArt` z aplikací/složek), zarovnanými **tečkami a počtem aplikací vpravo nad dockem**, filtrem **Doplňky v Nedávných** (*Skryté / Podle karet modulů / Všechny*), volbou **písma motivu** (`outfit` / `manrope` / `system`) a oficiálním názvem **Matcher** + adaptivní Liquid Glass ikonou a 16:9 TV bannerem. Každá vrstva opticky láme přesně to, co je pod ní (nad cizími streamovacími aplikacemi se automaticky přepíná čistý frosted režim bez úniku tapety).
 - **Režim 100% ostrého Home, Rozostření vnořených menu a globální Optika tekutého skla:**

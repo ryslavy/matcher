@@ -356,6 +356,83 @@ final class LocalAdbClient implements Closeable {
         adb.shell("sync");
     }
 
+    static final String DEFAULT_GOOGLE_DREAM = "com.google.android.apps.tv.dreamx/.DreamService";
+    private static final Pattern SAFE_COMPONENT = Pattern.compile("^[a-zA-Z0-9._]{2,120}/[a-zA-Z0-9._$]{2,120}$");
+
+    static boolean isMatcherScreensaverComponent(@Nullable String active, @Nullable String myPkg) {
+        if (active == null || myPkg == null || myPkg.isEmpty()) return false;
+        String t = active.trim();
+        return t.equals(myPkg + "/.ClockDream")
+                || t.equals(myPkg + "/" + myPkg + ".ClockDream")
+                || t.contains(myPkg + "/.ClockDream")
+                || t.contains(myPkg + "/" + myPkg + ".ClockDream");
+    }
+
+    static boolean isMatcherDefaultScreensaver(Context ctx) {
+        try {
+            String cur = android.provider.Settings.Secure.getString(
+                    ctx.getContentResolver(), "screensaver_components");
+            return isMatcherScreensaverComponent(cur, ctx.getPackageName());
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    static String buildSetScreensaverShellCommand(String component) {
+        String safe = (component != null && SAFE_COMPONENT.matcher(component.trim()).matches())
+                ? component.trim() : DEFAULT_GOOGLE_DREAM;
+        return "settings put secure screensaver_components '" + safe + "'; "
+                + "settings put secure screensaver_enabled 1; "
+                + "settings put secure screensaver_activate_on_sleep 1; "
+                + "settings put secure screensaver_activate_on_dock 1; sync";
+    }
+
+    /**
+     * Sets Matcher's {@link ClockDream} as the system screensaver (or restores the previous/Google Ambient
+     * screensaver). Uses instant {@code WRITE_SECURE_SETTINGS} when already granted, seamlessly falling back
+     * to loopback ADB on boxes where the permission has not been granted yet.
+     */
+    static void setDefaultScreensaver(Context ctx, boolean useMatcher, @Nullable ApprovalListener approval)
+            throws IOException {
+        String myPkg = ctx.getPackageName();
+        String matcherDream = myPkg + "/.ClockDream";
+        String current = "";
+        try {
+            String v = android.provider.Settings.Secure.getString(
+                    ctx.getContentResolver(), "screensaver_components");
+            if (v != null) current = v.trim();
+        } catch (RuntimeException ignored) {
+        }
+        if (useMatcher && !current.isEmpty() && !isMatcherScreensaverComponent(current, myPkg)
+                && SAFE_COMPONENT.matcher(current).matches()) {
+            FeaturePrefs.setLastSystemScreensaver(ctx, current);
+        }
+        String target;
+        if (useMatcher) {
+            target = matcherDream;
+        } else {
+            String saved = FeaturePrefs.lastSystemScreensaver(ctx);
+            target = (!saved.isEmpty() && SAFE_COMPONENT.matcher(saved).matches())
+                    ? saved : DEFAULT_GOOGLE_DREAM;
+        }
+        if (ctx.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                android.content.ContentResolver cr = ctx.getContentResolver();
+                android.provider.Settings.Secure.putString(cr, "screensaver_components", target);
+                android.provider.Settings.Secure.putInt(cr, "screensaver_enabled", 1);
+                android.provider.Settings.Secure.putInt(cr, "screensaver_activate_on_sleep", 1);
+                android.provider.Settings.Secure.putInt(cr, "screensaver_activate_on_dock", 1);
+                return;
+            } catch (SecurityException ignored) {
+                // Fall through to Local ADB below
+            }
+        }
+        try (LocalAdbClient adb = connect(ctx, 45_000, approval)) {
+            adb.shell(buildSetScreensaverShellCommand(target));
+        }
+    }
+
     static boolean isKnownStockLauncher(@Nullable String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
         for (String known : KNOWN_STOCK_LAUNCHERS) {

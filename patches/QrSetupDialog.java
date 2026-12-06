@@ -82,7 +82,7 @@ final class QrSetupDialog {
         int qrPx = Math.round(212 * d);
         GradientDrawable qrFrame = new GradientDrawable();
         qrFrame.setColor(Color.WHITE);
-        qrFrame.setCornerRadius(16f * d);
+        qrFrame.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(16f * d));
         qrView.setBackground(qrFrame);
         int qrPad = Math.round(8 * d);
         qrView.setPadding(qrPad, qrPad, qrPad, qrPad);

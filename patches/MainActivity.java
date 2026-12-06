@@ -79,6 +79,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
@@ -613,11 +614,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // Sync glass optics, material style & sharp-Home preference BEFORE WallpaperPlayer decodes the first wallpaper!
         boolean safeMode = CrashWatchdog.isSafeModeActive(this);
         ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(this));
+        ExpressiveGlass.setGlassOpacity(cfg.dockOpacity);
+        ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
+        ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
         homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
         ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
         ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(this));
         ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
+        ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(this));
+        ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(this));
+        ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(this));
+        ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(this));
         // Group Wallpaper + Sky + HeroArt + Ambient + HeroScrim into one hardware-cached layer when settled,
         // collapsing 3 full-screen 1920x1080 alpha-blended passes (6.2M px) into 1 opaque texture blit!
         homeBackdropLayer = wrapHomeBackdropLayer(root);
@@ -851,12 +859,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         wallpaperPlayer.setOnLiveVideoFrame(() -> {
             if (isDestroyed()) return;
-            setBackdropLayerCached(false);
             if (dockDecoration != null) dockDecoration.invalidateBackdrop();
-            if (grid != null) grid.invalidate();
-            invalidateTopButtons();
-            View clk = findViewById(R.id.clock);
-            if (clk instanceof LiquidClockView) clk.invalidate();
+            boolean homeCoveredByBlur = backdropBlurred && homeBackdropBlurEnabled;
+            if (!homeCoveredByBlur) {
+                if (grid != null) grid.invalidate();
+                invalidateTopButtons();
+                View clk = findViewById(R.id.clock);
+                if (clk instanceof LiquidClockView) clk.invalidate();
+            }
             if (backdropBlurred) {
                 if (homeBackdropBlurEnabled && backdropBlurVeilHost != null
                         && backdropBlurVeilHost.getVisibility() == View.VISIBLE && backdropBlurVeil != null) {
@@ -869,7 +879,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         backdropBlurVeil.setImageBitmap(liveA.blur);
                     }
                 }
-                refreshLiveLiquidPanels();
+                if (ExpressiveGlass.isHomeLiquidOpticsEnabled() || ExpressiveGlass.isGlassFrostedFillEnabled()) {
+                    refreshLiveLiquidPanels();
+                }
             }
         });
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
@@ -1174,16 +1186,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (btnRecents != null) btnRecents.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
-        if (advancedEffects) {
-            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
-            if (btnMedia != null) pills.add(btnMedia);
-            if (btnRecents != null) pills.add(btnRecents);
-            pills.addAll(topAppButtons);
-            for (View button : pills) {
-                boolean round = button == btnMedia || button == btnRecents || button == btnReorder
-                        || button == btnLibraryTop || iconOnlyButtons || topAppButtons.contains(button);
-                Motion.attachPillFocus(button, round ? 1.10f : 1.06f, 2f, density, reducedMotion);
-            }
+        List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
+        if (btnMedia != null) pills.add(btnMedia);
+        if (btnRecents != null) pills.add(btnRecents);
+        pills.addAll(topAppButtons);
+        for (View button : pills) {
+            final boolean round = button == btnMedia || button == btnRecents || button == btnReorder
+                    || button == btnLibraryTop || iconOnlyButtons || topAppButtons.contains(button);
+            final float activeScale = round ? 1.10f : 1.06f;
+            FocusRingController.configure(button, activeScale, 2f, FocusRingController.RADIUS_CAPSULE, 0);
+            button.setOnFocusChangeListener((v, focused) -> {
+                boolean animatePill = animations && advancedEffects && !reducedMotion;
+                Motion.animateFocus(v, focused, animatePill ? activeScale : 1f,
+                        animatePill ? 2f : 0f, density, !animatePill);
+            });
         }
         if (savedInstanceState == null && animations && !reducedMotion) {
             for (View headerPart : new View[]{clockBlock, topButtonsBar}) {
@@ -1501,11 +1517,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (vinylDisc != null) vinylDisc.setLifecycleActive(!backdropBlurred);
         if (mediaTracker != null) mediaTracker.start();
         boolean safeMode = CrashWatchdog.isSafeModeActive(this);
+        ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
+        ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
         homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
         ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
         ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(this));
         ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
+        ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(this));
+        ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(this));
+        ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(this));
+        ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(this));
+        if (wallpaperPlayer != null) wallpaperPlayer.refreshAerialSampleQualityIfChanged();
         updateSafeModeBanner();
         updateSettingsUpdateBadge();
         String wantGlowMode = FeaturePrefs.dockAmbientGlowMode(this, themeAmbientGlowDefault);
@@ -1602,7 +1625,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         bar.setPadding(Math.round(16 * density), Math.round(10 * density),
                 Math.round(14 * density), Math.round(10 * density));
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(16f * density);
+        bg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(16f * density));
         bg.setColor(0xD82A1418);
         bg.setStroke(Math.max(1, Math.round(1.2f * density)), 0xCCF87171);
         bar.setBackground(bg);
@@ -1728,6 +1751,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         backOpensClock = nextCfg.backOpensClock;
         heroArtAlpha = nextCfg.cinematicArt / 100f;
         if (glass != null) glass.setLiquidEnabled(animations && !reducedMotion);
+        if (adapter != null) {
+            adapter.updateMotionConfig(animations, advancedEffects, reducedMotion, grid);
+        }
+        ViewGroup topBar = findViewById(R.id.topButtons);
+        boolean allowPillScale = animations && advancedEffects && !reducedMotion;
+        if (topBar != null && !allowPillScale) {
+            for (int i = 0, n = topBar.getChildCount(); i < n; i++) {
+                View child = topBar.getChildAt(i);
+                child.animate().cancel();
+                child.setScaleX(1f);
+                child.setScaleY(1f);
+                child.setTranslationX(0f);
+                child.setTranslationY(0f);
+            }
+        }
+        View curFocused = getCurrentFocus();
+        if (curFocused != null && topBar != null && FocusRingController.isDescendantOf(curFocused, topBar)) {
+            focusGlassOnControl(curFocused, false);
+        }
         if (heroArt != null) {
             heroArt.animate().cancel();
             boolean showArt = cinematic && heroArtGlow && heroArtAlpha > 0f;
@@ -1747,9 +1789,44 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (sky != null) sky.setIntensity(nextCfg.skyIntensity);
         if (dockDecoration != null) {
+            ExpressiveGlass.setGlassOpacity(nextCfg.dockOpacity);
             dockDecoration.setOpacity(nextCfg.dockOpacity);
             dockDecoration.invalidateBackdrop();
         }
+        boolean prevSharp = ExpressiveGlass.isSharpCornersEnabled();
+        ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(this));
+        ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
+        ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
+        boolean safeModeReload = CrashWatchdog.isSafeModeActive(this);
+        ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeModeReload && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
+        homeBackdropBlurEnabled = !safeModeReload && FeaturePrefs.isHomeBackdropBlurEnabled(this);
+        ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
+        ExpressiveGlass.setNestedMenuBlurEnabled(!safeModeReload && FeaturePrefs.isNestedMenuBlurEnabled(this));
+        ExpressiveGlass.setLiveMotionRefractionEnabled(!safeModeReload && FeaturePrefs.isLiveMotionRefractionEnabled(this));
+        ExpressiveGlass.setRefractResolutionTier(safeModeReload ? 0 : FeaturePrefs.refractResolutionTier(this));
+        ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(this));
+        ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(this));
+        ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(this));
+        if (wallpaperPlayer != null) {
+            wallpaperPlayer.refreshAerialSampleQualityIfChanged();
+        }
+        if (prevSharp != ExpressiveGlass.isSharpCornersEnabled() && grid != null) {
+            for (int i = 0, n = grid.getChildCount(); i < n; i++) {
+                View card = grid.getChildAt(i).findViewById(R.id.card);
+                if (card != null) {
+                    card.invalidateOutline();
+                    card.invalidate();
+                }
+            }
+            if (curFocused != null && glass != null && FocusRingController.isDescendantOf(curFocused, grid)) {
+                glass.setRadius(AppAdapter.cornerRadius(curFocused.getWidth(), density));
+            }
+            invalidateTopButtons();
+            if (adapter != null && !Folders.load(this).isEmpty()) {
+                reloadApps(false);
+            }
+        }
+        updateInputsButton();
         if (wallpaperPlayer != null) {
             wallpaperPlayer.reloadFromConfig(nextCfg);
         } else if (root != null) {
@@ -2159,7 +2236,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         float targetH = r.height() * scale;
         int gw = Math.round(targetW + 2f * pad);
         int gh = Math.round(targetH + 2f * pad);
-        float radiusPx = Math.min(targetW, targetH) * 0.5f;
+        float radiusPx = ExpressiveGlass.effectiveRadiusPx(Math.min(targetW, targetH) * 0.5f);
 
         ViewGroup.LayoutParams lp = glass.getLayoutParams();
         if (lp.width != gw || lp.height != gh) {
@@ -2763,12 +2840,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         intent.putExtra(ExpressiveGlass.EXTRA_NESTED_MENU_BLUR, ExpressiveGlass.isNestedMenuBlurEnabled());
         intent.putExtra(ExpressiveGlass.EXTRA_LIQUID_OPTICS, ExpressiveGlass.isHomeLiquidOpticsEnabled());
         intent.putExtra(ExpressiveGlass.EXTRA_LIVE_MOTION_REFRACTION, ExpressiveGlass.isLiveMotionRefractionEnabled());
+        intent.putExtra(ExpressiveGlass.EXTRA_GLASS_OPACITY, ExpressiveGlass.glassOpacity());
+        intent.putExtra(ExpressiveGlass.EXTRA_GLASS_FROSTED_FILL, ExpressiveGlass.isGlassFrostedFillEnabled());
+        intent.putExtra(ExpressiveGlass.EXTRA_SHARP_CORNERS, ExpressiveGlass.isSharpCornersEnabled());
         MainActivity inst = currentInstance;
-        if (inst != null && !inst.isDestroyed()) {
-            String loc = Config.load(inst).locale;
+        Context cfgCtx = (inst != null && !inst.isDestroyed()) ? inst : TvHomeApp.appContext();
+        if (cfgCtx != null) {
+            Config cfgNow = Config.load(cfgCtx);
+            intent.putExtra(ExpressiveGlass.EXTRA_ANIMATIONS, cfgNow.animations && !cfgNow.reducedMotion);
+            if (cfgNow.uiFont != null && !cfgNow.uiFont.trim().isEmpty()) {
+                intent.putExtra(ExpressiveGlass.EXTRA_FONT, cfgNow.uiFont.trim());
+            }
+            String loc = cfgNow.locale;
             if (loc != null && !loc.trim().isEmpty()) {
                 intent.putExtra(ExpressiveGlass.EXTRA_LOCALE, loc.trim());
             }
+        }
+        if (inst != null && !inst.isDestroyed()) {
             if (overHome && inst.wallpaperPlayer != null && inst.wallpaperPlayer.isAerialActive()) {
                 if (!inst.wallpaperPlayer.hasHomeUiOverlay()) {
                     inst.ensureAerialUiOverlayCaptured();
@@ -2946,7 +3034,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             inst.wallpaperPlayer.reloadFromConfig(nextCfg);
             if (inst.wallpaperPlayer.isAerialActive()) {
                 inst.setBackdropLayerCached(false);
+                if (inst.heroArt != null) {
+                    inst.heroArt.animate().cancel();
+                    inst.heroArt.setAlpha(0f);
+                    inst.heroArt.setVisibility(View.GONE);
+                }
                 if (inst.backdropBlurred) inst.ensureAerialUiOverlayCaptured();
+            } else if (inst.heroArt != null && inst.cinematic && inst.heroArtGlow && inst.heroArtAlpha > 0f) {
+                inst.heroArt.setVisibility(View.VISIBLE);
             }
             if (inst.backdropBlurVeil != null && !inst.wallpaperPlayer.isAerialActive()) {
                 inst.backdropBlurVeil.clearColorFilter();
@@ -3182,16 +3277,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
-    /** Live toggle from LauncherSettingsActivity: updates Dock glass/band opacity immediately. */
+    /** Live toggle from LauncherSettingsActivity: updates unified glass opacity across Dock, pills & all open modals immediately. */
     static void applyDockOpacityPreference(int opacity) {
+        ExpressiveGlass.setGlassOpacity(opacity);
         MainActivity inst = currentInstance;
-        if (inst == null || inst.isDestroyed()) return;
+        if (inst == null || inst.isDestroyed()) {
+            refreshLiveLiquidPanels();
+            return;
+        }
         inst.runOnUiThread(() -> {
             if (inst.isDestroyed()) return;
             if (inst.dockDecoration != null) {
                 inst.dockDecoration.setOpacity(opacity);
                 if (inst.grid != null) inst.grid.invalidate();
             }
+            inst.invalidateTopButtons();
+            refreshLiveLiquidPanels();
             if (inst.backdropBlurred && inst.root != null) {
                 if (inst.wallpaperPlayer != null && inst.wallpaperPlayer.isAerialActive()) {
                     inst.root.post(inst::refreshAerialUiOverlayIfActive);
@@ -3203,6 +3304,88 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     });
                 }
             }
+        });
+    }
+
+    /** Live toggle from LauncherSettingsActivity: switches Frosted blur vs Clean transparent/solid fill across Dock, pills & modals. */
+    static void applyGlassFrostedFillPreference(boolean enabled) {
+        ExpressiveGlass.setGlassFrostedFillEnabled(enabled);
+        MainActivity inst = currentInstance;
+        if (inst == null || inst.isDestroyed()) {
+            refreshLiveLiquidPanels();
+            return;
+        }
+        inst.runOnUiThread(() -> {
+            if (inst.isDestroyed()) return;
+            if (inst.dockDecoration != null) {
+                inst.dockDecoration.invalidateBackdrop();
+                if (inst.grid != null) inst.grid.invalidate();
+            }
+            inst.invalidateTopButtons();
+            LauncherSettingsActivity.refreshGlassStyleIfOpen();
+            refreshLiveLiquidPanels();
+        });
+    }
+
+    /** Live toggle from LauncherSettingsActivity: switches rounded vs sharp 0dp corners across Home tiles, Dock, pills & modals. */
+    static void applySharpCornersPreference(boolean enabled) {
+        ExpressiveGlass.setSharpCornersEnabled(enabled);
+        MainActivity inst = currentInstance;
+        if (inst == null || inst.isDestroyed()) {
+            LauncherSettingsActivity.refreshGlassStyleIfOpen();
+            refreshLiveLiquidPanels();
+            return;
+        }
+        inst.runOnUiThread(() -> {
+            if (inst.isDestroyed()) return;
+            if (inst.grid != null) {
+                for (int i = 0, n = inst.grid.getChildCount(); i < n; i++) {
+                    View item = inst.grid.getChildAt(i);
+                    View card = item.findViewById(R.id.card);
+                    if (card != null) {
+                        card.invalidateOutline();
+                        card.invalidate();
+                    }
+                }
+                if (inst.dockDecoration != null) inst.dockDecoration.invalidateBackdrop();
+                inst.grid.invalidate();
+            }
+            inst.invalidateTopButtons();
+            if (inst.adapter != null && !Folders.load(inst).isEmpty()) {
+                inst.reloadApps(false);
+            }
+            View cur = inst.getCurrentFocus();
+            if (cur != null) {
+                View topBar = inst.findViewById(R.id.topButtons);
+                if (topBar != null && FocusRingController.isDescendantOf(cur, topBar)) {
+                    inst.focusGlassOnControl(cur, false);
+                } else if (inst.glass != null && inst.grid != null && FocusRingController.isDescendantOf(cur, inst.grid)) {
+                    inst.glass.setRadius(AppAdapter.cornerRadius(cur.getWidth(), inst.density));
+                }
+            }
+            LauncherSettingsActivity.refreshGlassStyleIfOpen();
+            refreshLiveLiquidPanels();
+        });
+    }
+
+    /** Live update from the Refraction Quality slider dialog: reallocates Aerial sample buffers & updates refresh intervals. */
+    static void applyRefractQualityPreference(int resTier, int homeHz, int modalHz, int basicHz) {
+        MainActivity inst = currentInstance;
+        boolean safe = inst != null && CrashWatchdog.isSafeModeActive(inst);
+        ExpressiveGlass.setRefractResolutionTier(safe ? 0 : resTier);
+        ExpressiveGlass.setRefractHomeHz(homeHz);
+        ExpressiveGlass.setRefractModalHz(modalHz);
+        ExpressiveGlass.setRefractBasicHz(basicHz);
+        if (inst == null || inst.isDestroyed()) return;
+        inst.runOnUiThread(() -> {
+            if (inst.isDestroyed()) return;
+            if (inst.wallpaperPlayer != null) {
+                inst.wallpaperPlayer.refreshAerialSampleQualityIfChanged();
+                if (inst.backdropBlurred && inst.wallpaperPlayer.isAerialActive()) {
+                    inst.ensureAerialUiOverlayCaptured();
+                }
+            }
+            refreshLiveLiquidPanels();
         });
     }
 
@@ -4154,6 +4337,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** Swaps the backdrop to this app's artwork: fade out, swap, fade in, the way the shelf's name changes. */
     private void showHeroArt(int position) {
+        if (wallpaperPlayer != null && wallpaperPlayer.isAerialActive()) {
+            heroArt.animate().cancel();
+            heroArt.setAlpha(0f);
+            heroArt.setVisibility(View.GONE);
+            return;
+        }
         String key = adapter.keyAt(position);
         if (key == null) return;
         heroArt.animate().cancel();
@@ -4192,7 +4381,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void applyHeroArtBitmap(Bitmap next) {
-        if (!heroArtGlow || heroArtAlpha <= 0f) return;
+        if (!heroArtGlow || heroArtAlpha <= 0f || (wallpaperPlayer != null && wallpaperPlayer.isAerialActive())) return;
         if (!animations || reducedMotion || heroArt.getAlpha() == 0f) {
             heroArt.setImageBitmap(next);
             fadeHeroArt(300);
@@ -5591,6 +5780,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return SystemSettings.intent(this, standardAction);
     }
 
+    /** Live refresh from Settings when toggling Force Antenna/TNT row in the Inputs dropdown. */
+    static void refreshInputsPill() {
+        MainActivity inst = currentInstance;
+        if (inst == null || inst.isDestroyed()) return;
+        inst.runOnUiThread(inst::updateInputsButton);
+    }
+
     /** Hides the Inputs pill when it would have nothing to list: streaming boxes have no HDMI-in, AV or tuner. */
     private void updateInputsButton() {
         if (isDestroyed()) return;
@@ -5599,16 +5795,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         boolean any = liveTvIntent() != null || !sourcePanelService.isEmpty()
+                || FeaturePrefs.isForceAntennaTntEnabled(this)
                 || (coocaaSources && !CoocaaSources.list(this).isEmpty());
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         if (!any && tim != null) {
             for (TvInputInfo info : tim.getTvInputList()) {
                 // Inputs hidden in Settings > Inputs are left out of the menu, so they don't count here either.
-                if (info.isPassthroughInput() && !info.isHidden(this)) {
+                if (info.isHidden(this)) continue;
+                if (info.isPassthroughInput()) {
+                    any = true;
+                    break;
+                }
+                if (info.getType() == TvInputInfo.TYPE_TUNER
+                        && (info.getServiceInfo().applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                        && TvTunerInputs.isLikelyBroadcastTuner(info.getId())) {
                     any = true;
                     break;
                 }
             }
+        }
+        if (!any && discoverLiveTvFallbackIntent() != null) {
+            any = true;
         }
         btnInputs.setVisibility(any ? View.VISIBLE : View.GONE);
     }
@@ -5665,6 +5872,62 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (i != null || liveTvAction.isEmpty()) return i;
         Intent byAction = new Intent(liveTvAction).setPackage(liveTvPkg);
         return getPackageManager().resolveActivity(byAction, 0) != null ? byAction : null;
+    }
+
+    /**
+     * Universal Android TV Live TV / Antenna TNT fallback discovery when {@code live_tv_package}
+     * does not match the TV's OEM Live TV package: checks standard TIF channel URI handler first,
+     * then probes well-known system TV packages across Sony, Philips, TCL, Hisense, Xiaomi &amp; Google.
+     */
+    @Nullable
+    private Intent discoverLiveTvFallbackIntent() {
+        Intent tifView = new Intent(Intent.ACTION_VIEW, TvContract.Channels.CONTENT_URI);
+        ComponentName tifHandler = tifView.resolveActivity(getPackageManager());
+        if (tifHandler != null && !getPackageName().equals(tifHandler.getPackageName())) {
+            return new Intent(Intent.ACTION_VIEW, TvContract.Channels.CONTENT_URI).setComponent(tifHandler);
+        }
+        for (String pkg : TvTunerInputs.KNOWN_LIVE_TV_PACKAGES) {
+            Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+            if (i == null) i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i != null) return i;
+        }
+        return null;
+    }
+
+    /** Builds the best launch Intent for a specific hardware broadcast tuner (Antenne TNT / DVB-T / Cable / Sat). */
+    @Nullable
+    private Intent buildTunerLaunchIntent(@Nullable String targetTunerId, boolean rootChannel) {
+        Intent configuredBase = liveTvIntent();
+        if (configuredBase != null && targetTunerId != null) {
+            boolean explicit = !liveTvInputId.isEmpty() && !rootChannel;
+            Intent tuned = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(explicit ? TvContract.buildChannelsUriForInput(targetTunerId)
+                                    : TvContract.buildChannelUriForPassthroughInput(targetTunerId),
+                            explicit ? TvContract.Channels.CONTENT_TYPE : TvContract.Channels.CONTENT_ITEM_TYPE)
+                    .setPackage(liveTvPkg);
+            ComponentName handler = tuned.resolveActivity(getPackageManager());
+            if (handler != null) {
+                return rootChannel
+                        ? new Intent(Intent.ACTION_VIEW).setData(TvContract.Channels.CONTENT_URI).setComponent(handler)
+                        : tuned;
+            }
+            return configuredBase;
+        }
+        if (targetTunerId != null) {
+            Intent byInput = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(TvContract.buildChannelsUriForInput(targetTunerId), TvContract.Channels.CONTENT_TYPE);
+            ComponentName h1 = byInput.resolveActivity(getPackageManager());
+            if (h1 != null && !getPackageName().equals(h1.getPackageName())) {
+                return byInput.setComponent(h1);
+            }
+            Intent byPass = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(TvContract.buildChannelUriForPassthroughInput(targetTunerId), TvContract.Channels.CONTENT_ITEM_TYPE);
+            ComponentName h2 = byPass.resolveActivity(getPackageManager());
+            if (h2 != null && !getPackageName().equals(h2.getPackageName())) {
+                return byPass.setComponent(h2);
+            }
+        }
+        return configuredBase != null ? configuredBase : discoverLiveTvFallbackIntent();
     }
 
     /** The TV's own source-selection panel, for TVs that have no TvInputManager (TCL Android TV 9): a
@@ -5835,6 +6098,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         String tunerId = null;
         boolean tunerIsHw = false;
         boolean tunerIsAnalog = false;
+        List<TvInputInfo> broadcastTuners = new ArrayList<>();
         if (tim != null) {
             List<TvInputInfo> inputs = new ArrayList<>(tim.getTvInputList());
             // HDMI ports first in port order, then AV and the rest.
@@ -5872,15 +6136,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             boolean hdmiStateBogus = inputsCecStateOnly || (hdmiPorts > 1 && hdmiConnected == hdmiPorts);
             for (TvInputInfo info : inputs) {
                 if (info.getType() == TvInputInfo.TYPE_TUNER
+                        && !info.isHidden(this)
                         && (info.getServiceInfo().applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                        && !TvTunerInputs.isSoftwarePseudoTuner(info.getId())
                         && (liveTvInputId.isEmpty() || rootChannel || liveTvInputId.equals(info.getId()))) {
+                    if (TvTunerInputs.isLikelyBroadcastTuner(info.getId())) {
+                        broadcastTuners.add(info);
+                    }
                     // Prefer a hardware tuner: the framework names those ".../HW<n>". System apps such as
                     // AirPlay also register software inputs of type TUNER and may sort first (seen on TCL G05).
                     // Among tuners of the same kind, skip an analog input when another is present.
                     // MediaTek names them AnalogInputService and TunerInputService; alphabetical order
                     // would pick the analog one, and Live TV then opens a dead ATV source.
                     boolean hw = info.getId().matches(".*/HW\\d+$");
-                    boolean analog = info.getId().toLowerCase(Locale.ROOT).contains("analog");
+                    boolean analog = TvTunerInputs.isAnalogTuner(info.getId());
                     boolean better = tunerId == null
                             || (hw && !tunerIsHw)
                             || (hw == tunerIsHw && tunerIsAnalog && !analog)
@@ -5981,35 +6250,41 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (rows.getChildCount() == 0 && !sourcePanelService.isEmpty()) {
             addInputRow(rows, popup, R.drawable.ic_input, getString(R.string.inputs), -1, this::openSourcePanel);
         }
-        Intent liveTv = liveTvIntent();
-        if (liveTv != null && tunerId != null) {
-            // Tune that input only when the Live TV package itself handles the URI.
-            // The unrestricted input player also resolves it (that is how HDMI opens), but on the
-            // AIWA AI PONT SA that player stays black, and the Live TV package does not handle the
-            // URI at all, which used to toast "Not available on this TV". Keep the leanback activity
-            // then: it is the same path as the Live TV tile. Do not drop the package restriction.
-            // An explicit tuner uses its channel collection (e.g. DVB-S rather than DVB-T/C).
-            // Keep the legacy passthrough route for automatic selection: some OEM players need it.
-            // If the configured input is absent, tunerId stays null and the app opens normally.
-            boolean configured = !liveTvInputId.isEmpty() && !rootChannel;
-            Intent tuned = new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(configured ? TvContract.buildChannelsUriForInput(tunerId)
-                                    : TvContract.buildChannelUriForPassthroughInput(tunerId),
-                            configured ? TvContract.Channels.CONTENT_TYPE : TvContract.Channels.CONTENT_ITEM_TYPE)
-                    .setPackage(liveTvPkg);
-            ComponentName handler = tuned.resolveActivity(getPackageManager());
-            if (handler != null) {
-                // On some MediaTek sets the tuner passthrough URI leaves the app's HDMI source selected.
-                // The stock launcher addresses the same activity with the root channel URI instead (#1941).
-                liveTv = rootChannel
-                        ? new Intent(Intent.ACTION_VIEW).setData(TvContract.Channels.CONTENT_URI).setComponent(handler)
-                        : tuned;
+        String antennaFallbackLabel = getString(R.string.input_antenna_tnt);
+        boolean addedTunerRow = false;
+        boolean hasDigitalTuner = false;
+        for (TvInputInfo bt : broadcastTuners) {
+            if (!TvTunerInputs.isAnalogTuner(bt.getId())) {
+                hasDigitalTuner = true;
+                break;
             }
         }
-        if (liveTv != null) {
-            if (rows.getChildCount() > 0) addSeparator(rows);
-            final Intent liveTvIntent = liveTv;
-            addInputRow(rows, popup, R.drawable.ic_livetv, getString(R.string.live_tv), -1, () -> open(liveTvIntent));
+        // List distinct hardware/broadcast tuners (e.g. Antenne TNT / DVB-T, Cable, Satellite) cleanly.
+        Set<String> seenTunerLabels = new HashSet<>();
+        for (TvInputInfo bt : broadcastTuners) {
+            if (hasDigitalTuner && TvTunerInputs.isAnalogTuner(bt.getId())) continue;
+            Intent tunerIntent = buildTunerLaunchIntent(bt.getId(), rootChannel);
+            if (tunerIntent == null) continue;
+            String label = TvTunerInputs.resolveTunerDisplayLabel(
+                    bt.loadLabel(this), InputNames.tidy(bt.loadCustomLabel(this)), antennaFallbackLabel);
+            if (!seenTunerLabels.add(label.toLowerCase(Locale.ROOT))) continue;
+            if (!addedTunerRow && rows.getChildCount() > 0) addSeparator(rows);
+            final Intent openTuner = tunerIntent;
+            addInputRow(rows, popup, R.drawable.ic_livetv, label, -1, () -> open(openTuner));
+            addedTunerRow = true;
+        }
+        if (!addedTunerRow) {
+            Intent liveTv = buildTunerLaunchIntent(tunerId, rootChannel);
+            boolean forceAntenna = FeaturePrefs.isForceAntennaTntEnabled(this);
+            if (liveTv != null || forceAntenna) {
+                if (rows.getChildCount() > 0) addSeparator(rows);
+                final Intent liveTvIntent = liveTv != null
+                        ? liveTv
+                        : new Intent(Intent.ACTION_VIEW, TvContract.Channels.CONTENT_URI);
+                String rowLabel = (tunerId != null || forceAntenna)
+                        ? antennaFallbackLabel : getString(R.string.live_tv);
+                addInputRow(rows, popup, R.drawable.ic_livetv, rowLabel, -1, () -> open(liveTvIntent));
+            }
         }
         if (rows.getChildCount() == 0) {
             if (openPopup == popup) openPopup = null;
@@ -6957,7 +7232,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 icon.setScaleType(app.banner != null ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
                 icon.setOutlineProvider(new android.view.ViewOutlineProvider() {
                     @Override public void getOutline(View view, android.graphics.Outline outline) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 5 * density);
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                                ExpressiveGlass.effectiveRadiusPx(5 * density));
                     }
                 });
                 icon.setClipToOutline(true);

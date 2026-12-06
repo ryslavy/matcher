@@ -159,13 +159,13 @@ public final class StatsActivity extends Activity {
         track.setOrientation(LinearLayout.HORIZONTAL);
         GradientDrawable trackBg = new GradientDrawable();
         trackBg.setColor(GlassKit.isLightGlass() ? 0x240F172A : 0x24FFFFFF);
-        trackBg.setCornerRadius(5f * d);
+        trackBg.setCornerRadius(GlassKit.effectiveRadiusPx(5f * d));
         track.setBackground(trackBg);
 
         View fill = new View(this);
         GradientDrawable fillBg = new GradientDrawable();
         fillBg.setColor(0xFF4ADE80);
-        fillBg.setCornerRadius(5f * d);
+        fillBg.setCornerRadius(GlassKit.effectiveRadiusPx(5f * d));
         fill.setBackground(fillBg);
         View rest = new View(this);
         track.addView(fill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0f));
@@ -206,7 +206,7 @@ public final class StatsActivity extends Activity {
         float d = modal.density;
         GradientDrawable bar = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{startColor, endColor});
-        bar.setCornerRadius(5f * d);
+        bar.setCornerRadius(GlassKit.effectiveRadiusPx(5f * d));
         fill.setBackground(bar);
 
         ((LinearLayout.LayoutParams) fill.getLayoutParams()).weight = clamped;

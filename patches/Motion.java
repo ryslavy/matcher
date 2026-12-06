@@ -129,6 +129,11 @@ final class Motion {
         if (pausedAerialSample) {
             ExpressiveGlass.beginModalMotion(durationMs);
         }
+        final android.util.DisplayMetrics dm = panel.getResources().getDisplayMetrics();
+        int panelW = panel.getWidth() > 0 ? panel.getWidth() : panel.getMeasuredWidth();
+        int panelH = panel.getHeight() > 0 ? panel.getHeight() : panel.getMeasuredHeight();
+        final long liveRefractIntervalMs = ExpressiveGlass.liveMotionRefractionIntervalMs(
+                panelW, panelH, dm.widthPixels, dm.heightPixels, false);
         if (useHwLayer) {
             if (entering && !liquidTargets.isEmpty()) {
                 ExpressiveGlass.setLiquidRestingCoords(liquidTargets, true);
@@ -138,7 +143,7 @@ final class Motion {
             }
         } else if (!liquidTargets.isEmpty()) {
             ExpressiveGlass.setLiquidRestingCoords(liquidTargets, false);
-            ExpressiveGlass.setLiquidLiveAnimating(liquidTargets, true);
+            ExpressiveGlass.setLiquidLiveAnimating(liquidTargets, true, liveRefractIntervalMs);
         }
         panel.setTranslationX(fromTx);
         panel.setTranslationY(fromTy);
@@ -151,20 +156,26 @@ final class Motion {
             invalidateCached(liquidTargets);
         }
 
+        final long[] lastRefractMs = {android.os.SystemClock.uptimeMillis()};
+        final float[] lastGeom = {fromTx, fromTy, fromScaleX, fromScaleY};
         ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
         anim.setDuration(durationMs);
         anim.setInterpolator(null); // linear raw progress; motion & alpha use separate curves
         anim.addUpdateListener(a -> {
             float raw = (float) a.getAnimatedValue();
             float k = motionCurve.getInterpolation(raw);
-            panel.setTranslationX(fromTx + (toTx - fromTx) * k);
-            panel.setTranslationY(fromTy + (toTy - fromTy) * k);
-            panel.setScaleX(fromScaleX + (toScaleX - fromScaleX) * k);
-            panel.setScaleY(fromScaleY + (toScaleY - fromScaleY) * k);
+            float tx = fromTx + (toTx - fromTx) * k;
+            float ty = fromTy + (toTy - fromTy) * k;
+            float sx = fromScaleX + (toScaleX - fromScaleX) * k;
+            float sy = fromScaleY + (toScaleY - fromScaleY) * k;
+            panel.setTranslationX(tx);
+            panel.setTranslationY(ty);
+            panel.setScaleX(sx);
+            panel.setScaleY(sy);
             if (entering) {
-                // Ramp glass opacity smoothly; when live-refracting without a HW layer, finish the alpha ramp
-                // in the first ~30% so HWUI skips offscreen saveLayerAlpha across the visible slow settle!
-                float ramp = useHwLayer ? 0.42f : 0.30f;
+                // Ramp glass opacity smoothly; for Tier 2/3 live-refracting windows finish alpha ramp
+                // in the first ~20% so HWUI skips offscreen saveLayerAlpha across 80% of the 60 FPS glide!
+                float ramp = useHwLayer ? 0.42f : (liveRefractIntervalMs > 16L ? 0.20f : 0.30f);
                 float alphaK = Math.min(1f, raw / ramp);
                 panel.setAlpha(alphaK * (2f - alphaK));
             } else {
@@ -172,8 +183,19 @@ final class Motion {
                 float fadeT = Math.max(0f, (raw - 0.35f) / 0.65f);
                 panel.setAlpha(1f - fadeT * fadeT);
             }
-            if (!useHwLayer) {
-                invalidateCached(liquidTargets);
+            if (!useHwLayer && !liquidTargets.isEmpty()) {
+                long nowMs = android.os.SystemClock.uptimeMillis();
+                float deltaPx = Math.abs(tx - lastGeom[0]) + Math.abs(ty - lastGeom[1])
+                        + (Math.abs(sx - lastGeom[2]) + Math.abs(sy - lastGeom[3])) * 420f;
+                float minDelta = liveRefractIntervalMs <= 16L ? 0.6f : 1.5f;
+                if ((nowMs - lastRefractMs[0]) >= liveRefractIntervalMs && deltaPx >= minDelta) {
+                    lastRefractMs[0] = nowMs;
+                    lastGeom[0] = tx;
+                    lastGeom[1] = ty;
+                    lastGeom[2] = sx;
+                    lastGeom[3] = sy;
+                    invalidateCached(liquidTargets);
+                }
             }
         });
         anim.addListener(new AnimatorListenerAdapter() {
@@ -227,12 +249,13 @@ final class Motion {
     static void revealModal(View panel, float density, boolean reducedMotion) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
-            ExpressiveGlass.invalidateLiquidPanels(panel);
-            panel.setAlpha(0f);
+            panel.animate().cancel();
+            panel.setAlpha(1f);
             panel.setScaleX(1f);
             panel.setScaleY(1f);
+            panel.setTranslationX(0f);
             panel.setTranslationY(0f);
-            panel.animate().setStartDelay(0L).alpha(1f).setDuration(REDUCED_MS).setInterpolator(smoothDecel()).start();
+            ExpressiveGlass.invalidateLiquidPanels(panel);
             return;
         }
         glidePanel(panel,
@@ -247,9 +270,9 @@ final class Motion {
     static void dismissModal(View panel, float density, boolean reducedMotion, Runnable onEnd) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
-            panel.animate().setStartDelay(0L).alpha(0f).setDuration(REDUCED_MS)
-                    .setInterpolator(smoothDecel())
-                    .withEndAction(onEnd).start();
+            panel.animate().cancel();
+            panel.setAlpha(0f);
+            if (onEnd != null) onEnd.run();
             return;
         }
         glidePanel(panel,
@@ -264,12 +287,13 @@ final class Motion {
     static void revealDropdown(View panel, float density, boolean fromBottom, float pivotY, boolean reducedMotion) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
-            ExpressiveGlass.invalidateLiquidPanels(panel);
-            panel.setAlpha(0f);
+            panel.animate().cancel();
+            panel.setAlpha(1f);
             panel.setScaleX(1f);
             panel.setScaleY(1f);
+            panel.setTranslationX(0f);
             panel.setTranslationY(0f);
-            panel.animate().setStartDelay(0L).alpha(1f).setDuration(REDUCED_MS).setInterpolator(smoothDecel()).start();
+            ExpressiveGlass.invalidateLiquidPanels(panel);
             return;
         }
         panel.setPivotY(pivotY);
@@ -287,9 +311,9 @@ final class Motion {
                                 boolean reducedMotion, Runnable onEnd) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
-            panel.animate().setStartDelay(0L).alpha(0f).setDuration(REDUCED_MS)
-                    .setInterpolator(smoothDecel())
-                    .withEndAction(onEnd).start();
+            panel.animate().cancel();
+            panel.setAlpha(0f);
+            if (onEnd != null) onEnd.run();
             return;
         }
         panel.setPivotY(pivotY);
@@ -306,12 +330,13 @@ final class Motion {
     static void revealTopCornerCard(View panel, float density, boolean rtl, int widthPx, boolean reducedMotion) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
-            ExpressiveGlass.invalidateLiquidPanels(panel);
-            panel.setAlpha(0f);
+            panel.animate().cancel();
+            panel.setAlpha(1f);
             panel.setScaleX(1f);
             panel.setScaleY(1f);
+            panel.setTranslationX(0f);
             panel.setTranslationY(0f);
-            panel.animate().setStartDelay(0L).alpha(1f).setDuration(REDUCED_MS).setInterpolator(smoothDecel()).start();
+            ExpressiveGlass.invalidateLiquidPanels(panel);
             return;
         }
         panel.setPivotX(rtl ? widthPx * 0.15f : widthPx * 0.85f);
@@ -331,9 +356,9 @@ final class Motion {
                                      boolean reducedMotion, Runnable onEnd) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
-            panel.animate().setStartDelay(0L).alpha(0f).setDuration(REDUCED_MS)
-                    .setInterpolator(smoothDecel())
-                    .withEndAction(onEnd).start();
+            panel.animate().cancel();
+            panel.setAlpha(0f);
+            if (onEnd != null) onEnd.run();
             return;
         }
         panel.setPivotX(rtl ? widthPx * 0.15f : widthPx * 0.85f);
@@ -397,16 +422,24 @@ final class Motion {
     static void animateFocus(View v, boolean focused, float focusScale, float liftDp,
                              float density, boolean reducedMotion) {
         v.animate().cancel();
+        if (reducedMotion) {
+            v.setScaleX(1f);
+            v.setScaleY(1f);
+            v.setTranslationX(0f);
+            v.setTranslationY(0f);
+            if (v.getBackground() instanceof FrostedPillDrawable) v.invalidate();
+            return;
+        }
         if (focused && v.getTranslationY() > 0f) v.setTranslationY(0f);
         float s = focused ? focusScale : 1f;
-        float ty = focused && !reducedMotion ? -liftDp * density : 0f;
+        float ty = focused ? -liftDp * density : 0f;
         v.animate()
                 .setStartDelay(0L)
                 .scaleX(s).scaleY(s)
                 .translationX(0f)
                 .translationY(ty)
-                .setDuration(reducedMotion ? REDUCED_MS : (focused ? 170L : 125L))
-                .setInterpolator(reducedMotion ? smoothDecel() : (focused ? tactileFocus() : easeOutExpo()))
+                .setDuration(focused ? 170L : 125L)
+                .setInterpolator(focused ? tactileFocus() : easeOutExpo())
                 .setUpdateListener(v.getBackground() instanceof FrostedPillDrawable ? a -> v.invalidate() : null)
                 .start();
     }
@@ -416,13 +449,20 @@ final class Motion {
         FocusRingController.configure(row, 1.015f, 0f, 16f, 0);
         row.setOnFocusChangeListener((v, focused) -> {
             v.animate().cancel();
+            if (reducedMotion) {
+                v.setScaleX(1f);
+                v.setScaleY(1f);
+                v.setTranslationX(0f);
+                v.setTranslationY(0f);
+                return;
+            }
             if (focused && v.getTranslationY() > 0f) v.setTranslationY(0f);
             float s = focused ? 1.015f : 1f;
             v.animate()
                     .setStartDelay(0L)
                     .scaleX(s).scaleY(s).translationX(0f).translationY(0f)
-                    .setDuration(reducedMotion ? REDUCED_MS : (focused ? 150L : 115L))
-                    .setInterpolator(reducedMotion ? smoothDecel() : (focused ? tactileFocus() : easeOutExpo()))
+                    .setDuration(focused ? 150L : 115L)
+                    .setInterpolator(focused ? tactileFocus() : easeOutExpo())
                     .start();
         });
     }

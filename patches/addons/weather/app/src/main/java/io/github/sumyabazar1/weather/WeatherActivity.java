@@ -215,7 +215,7 @@ public final class WeatherActivity extends Activity {
             GradientDrawable pill = new GradientDrawable();
             pill.setColor(Forecast.aqiColour(r.aqi));
             pill.setStroke(Math.max(1, Math.round(1f * d)), GlassKit.isLightGlass() ? 0x280F172A : 0x33FFFFFF);
-            pill.setCornerRadius(100 * d);
+            pill.setCornerRadius(GlassKit.effectiveRadiusPx(100 * d));
             air.setBackground(pill);
             air.setVisibility(View.VISIBLE);
         } else {

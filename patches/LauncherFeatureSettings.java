@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -61,7 +62,7 @@ final class LauncherFeatureSettings {
     private final TabHosts tabHosts;
     private LinearLayout activeTarget;
     private final float density;
-    private final boolean animations;
+    private boolean animations;
     private final boolean reducedMotion;
     private final Runnable onPreferenceChanged;
     @Nullable private final Consumer<Boolean> onBlurParent;
@@ -99,6 +100,10 @@ final class LauncherFeatureSettings {
         buildAll();
     }
 
+    void setAnimationsEnabled(boolean enabled) {
+        this.animations = enabled;
+    }
+
     void refresh() {
         for (Runnable r : refreshers) r.run();
     }
@@ -125,11 +130,26 @@ final class LauncherFeatureSettings {
         addActionRow(R.string.fs_glass_material,
                 () -> glassMaterialLabel(FeaturePrefs.glassMaterial(activity)),
                 this::showGlassStylePicker);
+        addToggleRow(R.string.fs_glass_frosted_fill,
+                () -> FeaturePrefs.isGlassFrostedFillEnabled(activity),
+                v -> {
+                    FeaturePrefs.setGlassFrostedFillEnabled(activity, v);
+                    MainActivity.applyGlassFrostedFillPreference(v);
+                    onPreferenceChanged.run();
+                });
+        addToggleRow(R.string.fs_sharp_corners,
+                () -> FeaturePrefs.isSharpCornersEnabled(activity),
+                v -> {
+                    FeaturePrefs.setSharpCornersEnabled(activity, v);
+                    MainActivity.applySharpCornersPreference(v);
+                    onPreferenceChanged.run();
+                });
         addToggleRow(R.string.fs_home_liquid,
                 () -> FeaturePrefs.isHomeLiquidOpticsEnabled(activity),
                 v -> {
                     FeaturePrefs.setHomeLiquidOpticsEnabled(activity, v);
                     ExpressiveGlass.setHomeLiquidOpticsEnabled(!CrashWatchdog.isSafeModeActive(activity) && v);
+                    MainActivity.refreshLiveLiquidPanels();
                     onPreferenceChanged.run();
                 });
         addToggleRow(R.string.fs_home_backdrop_blur,
@@ -144,12 +164,17 @@ final class LauncherFeatureSettings {
                     FeaturePrefs.setNestedMenuBlurEnabled(activity, v);
                     ExpressiveGlass.setNestedMenuBlurEnabled(v);
                 });
-        addToggleRow(R.string.fs_live_motion_refraction,
-                () -> FeaturePrefs.isLiveMotionRefractionEnabled(activity),
+        View liveMotionRow = addToggleRow(R.string.fs_live_motion_refraction,
+                () -> FeaturePrefs.isHomeLiquidOpticsEnabled(activity)
+                        && FeaturePrefs.isLiveMotionRefractionEnabled(activity),
                 v -> {
+                    if (!FeaturePrefs.isHomeLiquidOpticsEnabled(activity)) return;
                     FeaturePrefs.setLiveMotionRefractionEnabled(activity, v);
                     ExpressiveGlass.setLiveMotionRefractionEnabled(!CrashWatchdog.isSafeModeActive(activity) && v);
                 });
+        addActionRow(R.string.fs_refract_quality,
+                this::refractQualitySummary,
+                this::showRefractionQualityDialog);
         final boolean themeAmbientGlowDefault = Config.load(activity).ambientGlow;
         addActionRow(R.string.fs_dock_ambient_glow,
                 () -> dockGlowLabel(FeaturePrefs.dockAmbientGlowMode(activity, themeAmbientGlowDefault)),
@@ -160,12 +185,23 @@ final class LauncherFeatureSettings {
                     MainActivity.applyDockAmbientGlowPreference(next);
                     refresh();
                 });
-        addToggleRow(R.string.fs_liquid_clock,
-                () -> FeaturePrefs.isLiquidClockEnabled(activity),
+        View liquidClockRow = addToggleRow(R.string.fs_liquid_clock,
+                () -> FeaturePrefs.isHomeLiquidOpticsEnabled(activity)
+                        && FeaturePrefs.isLiquidClockEnabled(activity),
                 v -> {
+                    if (!FeaturePrefs.isHomeLiquidOpticsEnabled(activity)) return;
                     FeaturePrefs.setLiquidClockEnabled(activity, v);
                     onPreferenceChanged.run();
                 });
+        Runnable syncOpticsDependents = () -> {
+            boolean opticsOn = FeaturePrefs.isHomeLiquidOpticsEnabled(activity);
+            liveMotionRow.setEnabled(opticsOn);
+            liveMotionRow.setAlpha(opticsOn ? 1f : 0.45f);
+            liquidClockRow.setEnabled(opticsOn);
+            liquidClockRow.setAlpha(opticsOn ? 1f : 0.45f);
+        };
+        refreshers.add(syncOpticsDependents);
+        syncOpticsDependents.run();
 
         // ---- Tab 1: Wallpaper, Aerial, Screensaver & Immich ----
         activeTarget = tabHosts.wallpaperDynamic;
@@ -193,6 +229,10 @@ final class LauncherFeatureSettings {
         addToggleRow(R.string.fs_watch_saver,
                 () -> FeaturePrefs.watchFromScreensaver(activity),
                 v -> FeaturePrefs.setWatchFromScreensaver(activity, v));
+        addActionRow(R.string.fs_default_screensaver,
+                () -> activity.getString(LocalAdbClient.isMatcherDefaultScreensaver(activity)
+                        ? R.string.fs_screensaver_active : R.string.fs_screensaver_set),
+                this::showScreensaverDefaultDialog);
         addActionRow(R.string.fs_immich_toggle, () -> {
             boolean on = FeaturePrefs.isImmichEnabled(activity);
             if (!on) return activity.getString(R.string.cc_off);
@@ -308,6 +348,12 @@ final class LauncherFeatureSettings {
                     FeaturePrefs.setUiSoundsEnabled(activity, v);
                     UiClickSound.refreshEnabled(activity);
                 });
+        addToggleRow(R.string.fs_force_antenna_tnt,
+                () -> FeaturePrefs.isForceAntennaTntEnabled(activity),
+                v -> {
+                    FeaturePrefs.setForceAntennaTntEnabled(activity, v);
+                    MainActivity.refreshInputsPill();
+                });
 
         // ---- Tab 4: System, Diagnostics & Recovery ----
         activeTarget = tabHosts.systemTopDynamic;
@@ -372,8 +418,8 @@ final class LauncherFeatureSettings {
     private interface BoolConsumer { void accept(boolean v); }
     private interface StrSupplier { String get(); }
 
-    private void addToggleRow(int labelRes, BoolSupplier getter, BoolConsumer setter) {
-        addActionRow(labelRes,
+    private View addToggleRow(int labelRes, BoolSupplier getter, BoolConsumer setter) {
+        return addActionRow(labelRes,
                 () -> activity.getString(getter.get() ? R.string.cc_on : R.string.cc_off),
                 () -> {
                     setter.accept(!getter.get());
@@ -381,7 +427,7 @@ final class LauncherFeatureSettings {
                 });
     }
 
-    private void addActionRow(int labelRes, StrSupplier valueSupplier, Runnable onClick) {
+    private View addActionRow(int labelRes, StrSupplier valueSupplier, Runnable onClick) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -424,6 +470,7 @@ final class LauncherFeatureSettings {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = activeTarget.getChildCount() == 0 ? dp(4) : dp(8);
         activeTarget.addView(row, lp);
+        return row;
     }
 
     private void grantWatchNextViaAdb() {
@@ -1816,6 +1863,511 @@ final class LauncherFeatureSettings {
         Motion.attachPillFocus(tv, 1.06f, 1.5f, density, reducedMotion || !animations);
         FocusRingController.configure(tv, 1.06f, 1.5f, 16f, accentColor);
         return tv;
+    }
+
+    private String refractQualitySummary() {
+        int tier = FeaturePrefs.refractResolutionTier(activity);
+        int w = ExpressiveGlass.aerialSampleWidthForTier(tier);
+        int h = ExpressiveGlass.aerialSampleHeightForTier(tier);
+        return w + "\u00D7" + h + " \u00B7 "
+                + FeaturePrefs.refractHomeHz(activity) + "/"
+                + FeaturePrefs.refractModalHz(activity) + "/"
+                + FeaturePrefs.refractBasicHz(activity) + " Hz";
+    }
+
+    /** Frosted-glass dialog with D-pad Left/Right sliders tuning live refraction resolution & refresh rates. */
+    private void showRefractionQualityDialog() {
+        dismissActiveDialog();
+        final boolean reduce = reducedMotion || !animations;
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClipChildren(false);
+        box.setClipToPadding(false);
+        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.fs_refract_quality);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20f);
+        title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
+        title.setPadding(dp(6), 0, dp(6), dp(4));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView hint = new TextView(activity);
+        hint.setText(R.string.fs_refract_quality_hint);
+        hint.setTextColor(0xB3FFFFFF);
+        hint.setTextSize(12.5f);
+        hint.setPadding(dp(6), 0, dp(6), dp(12));
+        box.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        rows.setClipToPadding(false);
+        rows.setPadding(dp(4), dp(2), dp(4), dp(6));
+        box.addView(rows, new LinearLayout.LayoutParams(-1, -2));
+
+        final List<Runnable> sliderRefreshers = new ArrayList<>();
+        Runnable applyLive = () -> {
+            MainActivity.applyRefractQualityPreference(
+                    FeaturePrefs.refractResolutionTier(activity),
+                    FeaturePrefs.refractHomeHz(activity),
+                    FeaturePrefs.refractModalHz(activity),
+                    FeaturePrefs.refractBasicHz(activity));
+            for (Runnable r : sliderRefreshers) r.run();
+            refresh();
+        };
+
+        final int[] resIndices = {0, 1, 2, 3};
+        final int[] resLabelRes = {
+                R.string.fs_refract_res_low,
+                R.string.fs_refract_res_balanced,
+                R.string.fs_refract_res_high,
+                R.string.fs_refract_res_ultra
+        };
+        View firstSlider = addQualitySliderRow(rows, R.string.fs_refract_res_label, resIndices,
+                () -> FeaturePrefs.refractResolutionTier(activity),
+                idx -> activity.getString(resLabelRes[idx]) + " ("
+                        + ExpressiveGlass.aerialSampleWidthForTier(idx) + "\u00D7"
+                        + ExpressiveGlass.aerialSampleHeightForTier(idx) + ")",
+                val -> {
+                    FeaturePrefs.setRefractResolutionTier(activity, val);
+                    applyLive.run();
+                }, sliderRefreshers);
+
+        addQualitySliderRow(rows, R.string.fs_refract_hz_home_label, ExpressiveGlass.REFRACT_HZ_HOME_STEPS,
+                () -> ExpressiveGlass.stepIndex(FeaturePrefs.refractHomeHz(activity), ExpressiveGlass.REFRACT_HZ_HOME_STEPS),
+                idx -> ExpressiveGlass.REFRACT_HZ_HOME_STEPS[idx] + " Hz",
+                val -> {
+                    FeaturePrefs.setRefractHomeHz(activity, val);
+                    applyLive.run();
+                }, sliderRefreshers);
+
+        addQualitySliderRow(rows, R.string.fs_refract_hz_modals_label, ExpressiveGlass.REFRACT_HZ_MODALS_STEPS,
+                () -> ExpressiveGlass.stepIndex(FeaturePrefs.refractModalHz(activity), ExpressiveGlass.REFRACT_HZ_MODALS_STEPS),
+                idx -> ExpressiveGlass.REFRACT_HZ_MODALS_STEPS[idx] + " Hz",
+                val -> {
+                    FeaturePrefs.setRefractModalHz(activity, val);
+                    applyLive.run();
+                }, sliderRefreshers);
+
+        addQualitySliderRow(rows, R.string.fs_refract_hz_basic_label, ExpressiveGlass.REFRACT_HZ_BASIC_STEPS,
+                () -> ExpressiveGlass.stepIndex(FeaturePrefs.refractBasicHz(activity), ExpressiveGlass.REFRACT_HZ_BASIC_STEPS),
+                idx -> ExpressiveGlass.REFRACT_HZ_BASIC_STEPS[idx] + " Hz",
+                val -> {
+                    FeaturePrefs.setRefractBasicHz(activity, val);
+                    applyLive.run();
+                }, sliderRefreshers);
+
+        LinearLayout btnBar = new LinearLayout(activity);
+        btnBar.setOrientation(LinearLayout.HORIZONTAL);
+        btnBar.setGravity(Gravity.END);
+        btnBar.setClipChildren(false);
+        btnBar.setClipToPadding(false);
+        LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
+        bbLp.topMargin = dp(10);
+        box.addView(btnBar, bbLp);
+
+        TextView resetBtn = makeDialogBtn(R.string.fs_refract_reset, 0);
+        LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(-2, -2);
+        rbLp.setMarginEnd(dp(10));
+        btnBar.addView(resetBtn, rbLp);
+
+        TextView doneBtn = makeDialogBtn(android.R.string.ok, 0xFF38BDF8);
+        btnBar.addView(doneBtn, new LinearLayout.LayoutParams(-2, -2));
+
+        ExpressiveGlass.applyAdaptiveContentTheme(box);
+        for (Runnable r : sliderRefreshers) r.run();
+
+        final Dialog dlg = new Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+
+        FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        FrameLayout keyHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dlg.setContentView(keyHost);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            ExpressiveGlass.setWindowDimOnly(w, 0f);
+            w.setLayout(dp(580) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(0);
+        }
+
+        Runnable animateClose = () -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (onBlurParent != null) onBlurParent.accept(false);
+            if (!dlg.isShowing()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dlg.isShowing()) dlg.dismiss();
+            });
+        };
+        dismissRunner[0] = animateClose;
+
+        resetBtn.setOnClickListener(v -> {
+            FeaturePrefs.resetRefractQualityDefaults(activity);
+            applyLive.run();
+        });
+        doneBtn.setOnClickListener(v -> animateClose.run());
+
+        dlg.setOnDismissListener(d1 -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (activeDialog == dlg) activeDialog = null;
+            if (onBlurParent != null) onBlurParent.accept(false);
+        });
+
+        activeDialog = dlg;
+        keyHost.setAlpha(0f);
+        if (!reduce) {
+            keyHost.setScaleX(0.94f);
+            keyHost.setScaleY(0.94f);
+            keyHost.setTranslationY(84f * density);
+        }
+        dlg.show();
+        if (firstSlider != null) firstSlider.requestFocus();
+        keyHost.post(() -> keyHost.postOnAnimation(() -> {
+            if (activeDialog != dlg || !dlg.isShowing() || dismissing[0]
+                    || activity.isFinishing() || activity.isDestroyed()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            if (onBlurParent != null) onBlurParent.accept(true);
+            Motion.revealModal(keyHost, density, reduce);
+        }));
+    }
+
+    private View addQualitySliderRow(LinearLayout parent, int titleRes, int[] steps,
+                                     java.util.function.IntSupplier currentIndexSupplier,
+                                     java.util.function.IntFunction<String> labelFormatter,
+                                     java.util.function.IntConsumer onValueSelected,
+                                     List<Runnable> sliderRefreshers) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(14), dp(11), dp(14), dp(11));
+        row.setFocusable(true);
+        row.setFocusableInTouchMode(true);
+        row.setClickable(true);
+        row.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, true));
+
+        LinearLayout top = new LinearLayout(activity);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(top, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView nameTv = new TextView(activity);
+        nameTv.setText(titleRes);
+        nameTv.setTextColor(Color.WHITE);
+        nameTv.setTextSize(14.5f);
+        nameTv.setTypeface(UiFont.family(nameTv.getContext(), "sans-serif-medium", R.string.font_medium));
+        nameTv.setSingleLine(true);
+        nameTv.setEllipsize(TextUtils.TruncateAt.END);
+        top.addView(nameTv, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView valTv = new TextView(activity);
+        valTv.setTextColor(0xFF7DD3FC);
+        valTv.setTextSize(13.5f);
+        valTv.setTypeface(UiFont.family(valTv.getContext(), "sans-serif-medium", R.string.font_medium));
+        valTv.setSingleLine(true);
+        valTv.setPadding(dp(10), 0, 0, 0);
+        top.addView(valTv, new LinearLayout.LayoutParams(-2, -2));
+
+        LinearLayout trackRow = new LinearLayout(activity);
+        trackRow.setOrientation(LinearLayout.HORIZONTAL);
+        trackRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(-1, -2);
+        trLp.topMargin = dp(8);
+        row.addView(trackRow, trLp);
+
+        TextView leftArrow = new TextView(activity);
+        leftArrow.setText("\u25C0");
+        leftArrow.setTextSize(10f);
+        leftArrow.setPadding(0, 0, dp(8), 0);
+        trackRow.addView(leftArrow, new LinearLayout.LayoutParams(-2, -2));
+
+        LinearLayout track = new LinearLayout(activity);
+        track.setOrientation(LinearLayout.HORIZONTAL);
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setColor(ExpressiveGlass.isLightGlass() ? 0x260F172A : 0x2EFFFFFF);
+        trackBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(4f * density));
+        track.setBackground(trackBg);
+        trackRow.addView(track, new LinearLayout.LayoutParams(0, dp(7), 1f));
+
+        View fill = new View(activity);
+        GradientDrawable fillBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                ExpressiveGlass.isLightGlass()
+                        ? new int[]{0xFF0284C7, 0xFF0369A1}
+                        : new int[]{0xFF38BDF8, 0xFFE0F2FE});
+        fillBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(4f * density));
+        fill.setBackground(fillBg);
+        View rest = new View(activity);
+        track.addView(fill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.5f));
+        track.addView(rest, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.5f));
+
+        TextView rightArrow = new TextView(activity);
+        rightArrow.setText("\u25B6");
+        rightArrow.setTextSize(10f);
+        rightArrow.setPadding(dp(8), 0, 0, 0);
+        trackRow.addView(rightArrow, new LinearLayout.LayoutParams(-2, -2));
+
+        Runnable update = () -> {
+            int idx = Math.max(0, Math.min(steps.length - 1, currentIndexSupplier.getAsInt()));
+            valTv.setText(labelFormatter.apply(idx));
+            float frac = steps.length <= 1 ? 1f : (0.06f + 0.94f * (idx / (float) (steps.length - 1)));
+            ((LinearLayout.LayoutParams) fill.getLayoutParams()).weight = frac;
+            ((LinearLayout.LayoutParams) rest.getLayoutParams()).weight = Math.max(0f, 1f - frac);
+            fill.requestLayout();
+            boolean light = ExpressiveGlass.isLightGlass();
+            int onArrow = light ? 0xCC0F172A : 0xD9FFFFFF;
+            int offArrow = light ? 0x380F172A : 0x38FFFFFF;
+            leftArrow.setTextColor(idx > 0 ? onArrow : offArrow);
+            rightArrow.setTextColor(idx < steps.length - 1 ? onArrow : offArrow);
+            valTv.setTextColor(light ? 0xFF0369A1 : 0xFF7DD3FC);
+        };
+        sliderRefreshers.add(update);
+
+        row.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            int idx = currentIndexSupplier.getAsInt();
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (idx > 0) {
+                    UiClickSound.playMove(activity);
+                    onValueSelected.accept(steps[idx - 1]);
+                }
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (idx < steps.length - 1) {
+                    UiClickSound.playMove(activity);
+                    onValueSelected.accept(steps[idx + 1]);
+                }
+                return true;
+            }
+            return false;
+        });
+        row.setOnClickListener(v -> {
+            int idx = currentIndexSupplier.getAsInt();
+            int next = (idx + 1) % steps.length;
+            Motion.pulseClick(v, animations ? 1.018f : 1f, reducedMotion || !animations);
+            onValueSelected.accept(steps[next]);
+        });
+        if (animations) {
+            Motion.attachPillFocus(row, 1.018f, 1f, density, reducedMotion);
+            FocusRingController.configure(row, 1.018f, 1f, 14f, 0);
+        }
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = parent.getChildCount() == 0 ? dp(2) : dp(8);
+        parent.addView(row, lp);
+        return row;
+    }
+
+    /** Dialog letting Android TV users open system Screen Saver settings OR Google TV users apply Matcher via ADB/secure settings. */
+    private void showScreensaverDefaultDialog() {
+        dismissActiveDialog();
+        final boolean reduce = reducedMotion || !animations;
+        final boolean isMatcherNow = LocalAdbClient.isMatcherDefaultScreensaver(activity);
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClipChildren(false);
+        box.setClipToPadding(false);
+        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.fs_default_screensaver);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20f);
+        title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
+        title.setPadding(dp(6), 0, dp(6), dp(4));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView desc = new TextView(activity);
+        desc.setText(R.string.fs_screensaver_desc);
+        desc.setTextColor(0xB3FFFFFF);
+        desc.setTextSize(13f);
+        desc.setPadding(dp(6), 0, dp(6), dp(12));
+        box.addView(desc, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        rows.setClipToPadding(false);
+        box.addView(rows, new LinearLayout.LayoutParams(-1, -2));
+
+        final Dialog dlg = new Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+
+        final List<View> actionViews = new ArrayList<>();
+        java.util.function.BiConsumer<Integer, Runnable> addChoice = (labelRes, action) -> {
+            TextView tv = new TextView(activity);
+            tv.setText(labelRes);
+            tv.setTextColor(Color.WHITE);
+            tv.setTextSize(15f);
+            tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
+            tv.setPadding(dp(16), dp(12), dp(16), dp(12));
+            tv.setFocusable(true);
+            tv.setFocusableInTouchMode(true);
+            tv.setClickable(true);
+            tv.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, true));
+            tv.setOnClickListener(v -> {
+                if (dismissRunner[0] != null) dismissRunner[0].run();
+                action.run();
+            });
+            if (animations) {
+                Motion.attachPillFocus(tv, 1.02f, 1f, density, reducedMotion);
+                FocusRingController.configure(tv, 1.02f, 1f, 14f, 0);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = rows.getChildCount() == 0 ? 0 : dp(8);
+            rows.addView(tv, lp);
+            actionViews.add(tv);
+        };
+
+        Intent sysDream = new Intent(Settings.ACTION_DREAM_SETTINGS);
+        if (sysDream.resolveActivity(activity.getPackageManager()) != null) {
+            addChoice.accept(R.string.fs_screensaver_open_system, () -> {
+                try {
+                    activity.startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception e) {
+                    Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        addChoice.accept(R.string.fs_screensaver_set_matcher, () -> applyDefaultScreensaverAsync(true));
+        if (isMatcherNow) {
+            addChoice.accept(R.string.fs_screensaver_restore_system, () -> applyDefaultScreensaverAsync(false));
+        }
+
+        LinearLayout btnBar = new LinearLayout(activity);
+        btnBar.setOrientation(LinearLayout.HORIZONTAL);
+        btnBar.setGravity(Gravity.END);
+        LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
+        bbLp.topMargin = dp(12);
+        box.addView(btnBar, bbLp);
+        TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
+        btnBar.addView(closeBtn, new LinearLayout.LayoutParams(-2, -2));
+
+        ExpressiveGlass.applyAdaptiveContentTheme(box);
+
+        FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        FrameLayout keyHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dlg.setContentView(keyHost);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            ExpressiveGlass.setWindowDimOnly(w, 0f);
+            w.setLayout(dp(540) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(0);
+        }
+
+        Runnable animateClose = () -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (onBlurParent != null) onBlurParent.accept(false);
+            if (!dlg.isShowing()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dlg.isShowing()) dlg.dismiss();
+            });
+        };
+        dismissRunner[0] = animateClose;
+        closeBtn.setOnClickListener(v -> animateClose.run());
+
+        dlg.setOnDismissListener(d1 -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (activeDialog == dlg) activeDialog = null;
+            if (onBlurParent != null) onBlurParent.accept(false);
+        });
+
+        activeDialog = dlg;
+        keyHost.setAlpha(0f);
+        if (!reduce) {
+            keyHost.setScaleX(0.94f);
+            keyHost.setScaleY(0.94f);
+            keyHost.setTranslationY(84f * density);
+        }
+        dlg.show();
+        if (!actionViews.isEmpty()) actionViews.get(0).requestFocus();
+        else closeBtn.requestFocus();
+        keyHost.post(() -> keyHost.postOnAnimation(() -> {
+            if (activeDialog != dlg || !dlg.isShowing() || dismissing[0]
+                    || activity.isFinishing() || activity.isDestroyed()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            if (onBlurParent != null) onBlurParent.accept(true);
+            Motion.revealModal(keyHost, density, reduce);
+        }));
+    }
+
+    private void applyDefaultScreensaverAsync(boolean useMatcher) {
+        new Thread(() -> {
+            String err = null;
+            try {
+                LocalAdbClient.setDefaultScreensaver(activity, useMatcher, () -> main.post(() ->
+                        Toast.makeText(activity, R.string.adb_accept_prompt, Toast.LENGTH_LONG).show()));
+            } catch (Exception e) {
+                err = e.getMessage();
+            }
+            final String fErr = err;
+            main.post(() -> {
+                if (fErr == null) {
+                    Toast.makeText(activity, useMatcher
+                            ? R.string.fs_screensaver_set_ok : R.string.fs_screensaver_restore_ok,
+                            Toast.LENGTH_LONG).show();
+                    refresh();
+                } else {
+                    Toast.makeText(activity, fErr, Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "adb-set-screensaver").start();
     }
 
     private int dp(int v) {

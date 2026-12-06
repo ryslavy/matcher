@@ -306,7 +306,7 @@ final class AppLibraryDialog {
     private GradientDrawable surface(int color, int radius, int strokeColor) {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(color);
-        bg.setCornerRadius(dp(radius));
+        bg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(radius)));
         bg.setStroke(dp(1), strokeColor);
         return bg;
     }
@@ -827,7 +827,7 @@ final class AppLibraryDialog {
             float targetScale = carried ? 1.18f : (focused ? 1.12f : 1f);
             float targetLift = carried ? 4f : (focused ? 2f : 0f);
             if (animations) {
-                Motion.animateFocus(row.icon, focused || carried, targetScale, targetLift, density, reducedMotion);
+                Motion.animateFocus(row.icon, focused || carried, targetScale, targetLift, density, reducedMotion || !animations);
             } else {
                 row.icon.setScaleX(1f);
                 row.icon.setScaleY(1f);
@@ -1281,7 +1281,7 @@ final class AppLibraryDialog {
                         if (!dismissingMenu[0] && m != null && m.isShowing()) {
                             dismissingMenu[0] = true;
                             setPanelContentBlur(false);
-                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion, m::dismiss);
+                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion || !animations, m::dismiss);
                         }
                     }
                     return true;
@@ -1374,7 +1374,7 @@ final class AppLibraryDialog {
         row.findViewById(R.id.dot).setVisibility(View.GONE);
         row.findViewById(R.id.status).setVisibility(View.GONE);
         row.setOnClickListener(v -> action.run());
-        Motion.attachRowFocus(row, density, reducedMotion);
+        Motion.attachRowFocus(row, density, reducedMotion || !animations);
         ExpressiveGlass.applyAdaptiveContentTheme(row);
         rows.addView(row);
         row.setOnKeyListener((v, key, event) -> {
@@ -1530,7 +1530,7 @@ final class AppLibraryDialog {
                 iconView.setAlpha(1f);
                 if (animations) {
                     Motion.animateFocus(iconView, focused || carried,
-                            carried ? 1.18f : 1.12f, carried ? 4f : 2f, density, reducedMotion);
+                            carried ? 1.18f : 1.12f, carried ? 4f : 2f, density, reducedMotion || !animations);
                 }
                 if (focused) {
                     selectedPackage = curPkg;

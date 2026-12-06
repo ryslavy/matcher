@@ -214,7 +214,7 @@ final class MediaMiniPlayerDialog {
         artFrame.addView(artFallbackIcon, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
         View artRim = new View(activity);
         GradientDrawable artRimBg = new GradientDrawable();
-        artRimBg.setCornerRadius(dp(16));
+        artRimBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(16)));
         artRimBg.setStroke(Math.max(1, Math.round(1.1f * density)), 0x3DFFFFFF);
         artRim.setBackground(artRimBg);
         artFrame.addView(artRim, new FrameLayout.LayoutParams(-1, -1));
@@ -261,14 +261,14 @@ final class MediaMiniPlayerDialog {
         progressTrack = new FrameLayout(activity);
         progressTrackBg = new GradientDrawable();
         progressTrackBg.setColor(lightGlass ? 0x260F172A : 0x2EFFFFFF);
-        progressTrackBg.setCornerRadius(dp(3));
+        progressTrackBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(3)));
         progressTrack.setBackground(progressTrackBg);
         applyRoundedOutline(progressTrack, dp(3));
 
         progressFill = new View(activity);
         progressFillBg = new GradientDrawable();
         progressFillBg.setColor(lightGlass ? 0xE60F172A : 0xEBFFFFFF);
-        progressFillBg.setCornerRadius(dp(3));
+        progressFillBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(3)));
         progressFill.setBackground(progressFillBg);
         progressTrack.addView(progressFill, new FrameLayout.LayoutParams(0, -1));
         progressBarHost.addView(progressTrack, new FrameLayout.LayoutParams(-1, dp(5), Gravity.CENTER_VERTICAL));
@@ -815,7 +815,7 @@ final class MediaMiniPlayerDialog {
                 int topCol = blendColor(accent, 0xFF1E2636, 0.55f);
                 int botCol = blendColor(accent, 0xFF101520, 0.78f);
                 GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{topCol, botCol});
-                bg.setCornerRadius(dp(16));
+                bg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(16)));
                 artFrame.setBackground(bg);
             }
             artImage.setImageBitmap(null);
@@ -1044,7 +1044,8 @@ final class MediaMiniPlayerDialog {
         v.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        ExpressiveGlass.effectiveRadiusPx(radiusPx));
             }
         });
         v.setClipToOutline(true);

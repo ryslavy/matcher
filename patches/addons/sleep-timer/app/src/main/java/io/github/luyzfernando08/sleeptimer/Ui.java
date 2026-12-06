@@ -52,7 +52,7 @@ final class Ui {
     static GradientDrawable pill(Context ctx, int color) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(ctx, 16));
+        d.setCornerRadius(GlassKit.effectiveRadiusPx(dp(ctx, 16)));
         return d;
     }
 

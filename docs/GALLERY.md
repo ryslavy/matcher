@@ -1,16 +1,17 @@
-# Matcher Visual Gallery — Release `v1.2.2`
+# Matcher Visual Gallery — Release `v1.2.5`
 
-[![Gallery Release](https://img.shields.io/badge/Gallery_Release-v1.2.2-38BDF8?style=for-the-badge)](https://github.com/ryslavy/matcher/releases/tag/v1.2.2)
+[![Gallery Release](https://img.shields.io/badge/Gallery_Release-v1.2.5-38BDF8?style=for-the-badge)](https://github.com/ryslavy/matcher/releases/tag/v1.2.5)
 ![Hardware](https://img.shields.io/badge/Device-Xiaomi_TV_Box_S_3rd_Gen_(Android_14)-1E293B?style=for-the-badge)
 ![Resolution](https://img.shields.io/badge/Resolution-1920x1080-1E293B?style=for-the-badge)
-![Screenshots](https://img.shields.io/badge/Screenshots-54_Screens_(v1.2.2_%2B_v1.1.2_%2B_v1.1.1)-22C55E?style=for-the-badge)
+![Screenshots](https://img.shields.io/badge/Screenshots-58_Screens_(v1.2.5_%2B_v1.2.2_%2B_v1.1.2_%2B_v1.1.1)-22C55E?style=for-the-badge)
 
-> **Version-pinned gallery (`v1.2.2`):** All screenshots below were captured live on a **Xiaomi TV Box S 3rd Gen** (`MiTV-AFMU0`, Android 14 / SDK 34). **Section 0** showcases **Matcher [`v1.2.2`](https://github.com/ryslavy/matcher/releases/tag/v1.2.2)** (7th Glass Style **Liquid Clear**, subtly wider optical glass edges, right-aligned dock dots & folder count, clean Recents without add-on clutter, 3-mode Dock Ambient Glow, and the new Matcher branding) stored under [`docs/gallery/v1.2.2/`](gallery/v1.2.2/). Sections 0b and 1–5 preserve the `v1.1.2` Sharp Home shots ([`docs/gallery/v1.1.2/`](gallery/v1.1.2/)) and the full **43-screen `v1.1.1` reference gallery** ([`docs/gallery/v1.1.1/`](gallery/v1.1.1/)).
+> **Version-pinned gallery (`v1.2.5`):** All screenshots below were captured live on a **Xiaomi TV Box S 3rd Gen** (`MiTV-AFMU0`, Android 14 / SDK 34). **Section 0** showcases **Matcher [`v1.2.5`](https://github.com/ryslavy/matcher/releases/tag/v1.2.5)** (global **Sharp Corners** mode across tiles, Dock, top pills, modals, context menus & living Fresnel focus ring, glare-free **Liquid Clear** refraction, live Home Aerial video glass, configurable Refraction Quality sliders, unified 8 GlassKit add-ons, Android TV `DreamService` screensaver, and Antenna/TNT broadcast tuner inputs) stored under [`docs/gallery/v1.2.5/`](gallery/v1.2.5/). Sections 0a, 0b and 1–5 preserve the `v1.2.2` rounded *Liquid Clear* shots ([`docs/gallery/v1.2.2/`](gallery/v1.2.2/)), `v1.1.2` Sharp Home shots ([`docs/gallery/v1.1.2/`](gallery/v1.1.2/)), and the full **43-screen `v1.1.1` reference gallery** ([`docs/gallery/v1.1.1/`](gallery/v1.1.1/)).
 >
-> *Click any image to view it at full 1920×1080 resolution. Shown in Czech (`cs`); complete 31-locale UI (incl. English) is included out of the box.*
+> *Click any image to view it at full 1920×1080 resolution. Shown in Czech (`cs`); complete 33-locale UI (incl. English) is included out of the box.*
 
 ### Jump to Section
-0. [New in `v1.2.2` — *Liquid Clear* Glass Style, 7-Style Picker & Clean UI (7 + Banner)](#0-new-in-v122--liquid-clear-glass-style-7-style-picker--clean-ui)
+0. [New in `v1.2.5` — *Sharp Corners* Mode, Glare-Free *Liquid Clear* & Live Refraction (4)](#0-new-in-v125--sharp-corners-mode-glare-free-liquid-clear--live-refraction)
+0a. [`v1.2.2` — *Liquid Clear* Rounded Style, 7-Style Picker & Clean UI (7 + Banner)](#0a-v122--liquid-clear-rounded-style-7-style-picker--clean-ui)
 0b. [`v1.1.2` — Sharp Home Mode & Crisp `960×540` Liquid Glass Edges (4)](#0b-v112--sharp-home-mode--crisp-960540-liquid-glass-edges)
 1. [Home Screen, App Grid & Dock (4)](#1-home-screen-app-grid--dock)
 2. [Folders, Context Menus & Material 3 Expressive Nested Blur (8)](#2-folders-context-menus--material-3-expressive-nested-blur)
@@ -20,7 +21,23 @@
 
 ---
 
-## 0. New in `v1.2.2` — *Liquid Clear* Glass Style, 7-Style Picker & Clean UI
+## 0. New in `v1.2.5` — *Sharp Corners* Mode, Glare-Free *Liquid Clear* & Live Refraction
+
+> Toggle **Sharp corners** (*Ostré hrany*) in *Settings → Appearance* for razor-crisp `0 dp` 90° edges uniformly across Home tiles, Dock, top pills, App Switcher, App Library, Context Menus, Folders, the living Fresnel focus ring, and all 8 modular add-ons — paired with glare-free *Liquid Clear* optics, live Home Aerial video wallpapers, and per-surface Refraction Quality sliders.
+
+| `v1.2.5` Home — Sharp Corners *Liquid Clear* Dock, Top Pills & Inputs | `v1.2.5` Recents — Clean App Switcher Over Sharp Home |
+|---|---|
+| ![v1.2.5 Home Sharp Liquid Clear](gallery/v1.2.5/01-home-sharp-liquid-clear.jpg) | ![v1.2.5 Recents Sharp Liquid Clear](gallery/v1.2.5/02-recents-sharp-liquid-clear.jpg) |
+| *Crystal-clear sharp-edged Dock & top bar buttons optically refracting the background wallpaper, with crisp 90° Fresnel glow around the focused tile.* | *Floating Liquid Clear Recents with live Now Playing badge, RAM indicator, sharp 90° focus ring, and zero diagonal corner glare.* |
+
+| `v1.2.5` App Library — Sharp Grid & Optical Edge Refraction | `v1.2.5` Tile Context Menu — Layer-3 Sharp Glass Popup |
+|---|---|
+| ![v1.2.5 App Library Sharp Liquid Clear](gallery/v1.2.5/03-app-library-sharp-liquid-clear.jpg) | ![v1.2.5 Context Menu Sharp Liquid Clear](gallery/v1.2.5/04-context-menu-sharp-liquid-clear.jpg) |
+| *Full app catalog floating cleanly over Home with crisp 90° glass cards and uniform optical bevels.* | *Long-press OK on any tile opens a floating sharp-edged Liquid Glass menu refracting the clock and top pills right behind it.* |
+
+---
+
+## 0a. `v1.2.2` — *Liquid Clear* Rounded Style, 7-Style Picker & Clean UI
 
 > Select **Liquid Clear** (*Čisté tekuté sklo*) in *Launcher Settings → Glass style* for full-surface crystal-clear glass across the Dock and top pills, subtly wider curved Liquid Glass bezels across all surfaces, right-aligned dock dots & folder counts, clean add-on-free Recents, and 3-mode Dock Ambient Glow (*Full / Glow only / Off*).
 

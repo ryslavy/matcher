@@ -93,6 +93,8 @@ final class FrostedPillDrawable extends Drawable {
     private int shaderHeight = -1;
     private int shaderWidth = -1;
     private int shaderSeed = -1;
+    private int shaderOpacity = -1;
+    private boolean shaderFrostedFill = true;
     private int shaderStyle = -1;
 
     FrostedPillDrawable(View host, FrameLayout root, WallpaperPlayer wallpaperPlayer,
@@ -183,22 +185,26 @@ final class FrostedPillDrawable extends Drawable {
         Rect b = getBounds();
         if (b.isEmpty()) return;
         rect.set(b);
-        float r = Math.min(cornerRadiusPx, Math.min(rect.width(), rect.height()) * 0.5f);
+        float r = ExpressiveGlass.effectiveRadiusPx(Math.min(cornerRadiusPx, Math.min(rect.width(), rect.height()) * 0.5f));
 
         // Soft outer elevation shadow matching DockDecoration (keep live frosted glass even when focused!).
         shadow.setColor(0x26000000);
         shadowRect.set(rect);
         shadowRect.inset(-1f * density, -1f * density);
         shadowRect.offset(0, 3f * density);
-        c.drawRoundRect(shadowRect, r + density, r + density, shadow);
+        float shadowR = r > 0.5f ? r + density : 0f;
+        c.drawRoundRect(shadowRect, shadowR, shadowR, shadow);
 
         // True frosted-glass backdrop (or full-surface Liquid Clear crystal interior when STYLE_LIQUID_CLEAR is active).
         boolean located = host.getWidth() > 0 && root.getWidth() > 0 && root.getHeight() > 0 && locateInRoot(rootPos);
         int pillRimRgb = accentColor != 0 ? (accentColor & 0x00FFFFFF) : ExpressiveGlass.tonalRimTint(ExpressiveGlass.dynamicSeedRgb());
-        boolean crystalInteriorDrawn = ExpressiveGlass.isLiquidClear()
+        boolean frostedFill = ExpressiveGlass.isGlassFrostedFillEnabled();
+        int glassOp = ExpressiveGlass.glassOpacity();
+        boolean crystalInteriorDrawn = frostedFill
+                && ExpressiveGlass.isLiquidClear()
                 && ExpressiveGlass.isHomeLiquidOpticsEnabled()
                 && drawLiquidPass(c, r, pillRimRgb, true);
-        Bitmap blurred = wallpaperPlayer != null ? wallpaperPlayer.blurred() : null;
+        Bitmap blurred = (frostedFill && wallpaperPlayer != null) ? wallpaperPlayer.blurred() : null;
         if (!crystalInteriorDrawn && located && blurred != null && !blurred.isRecycled()) {
             if (blurred != sharedBackdropBmp || sharedBackdropShader == null) {
                 sharedBackdropBmp = blurred;
@@ -219,6 +225,7 @@ final class FrostedPillDrawable extends Drawable {
             shaderMatrix.postTranslate(-rootPos[0], -rootPos[1]);
             shaderMatrix.postScale(zoom, zoom, rect.centerX(), rect.centerY());
             sharedBackdropShader.setLocalMatrix(shaderMatrix);
+            backdropPaint.setAlpha(ExpressiveGlass.dockBackdropAlpha(glassOp));
             c.drawRoundRect(rect, r, r, backdropPaint);
         }
         if (located) {
@@ -269,7 +276,8 @@ final class FrostedPillDrawable extends Drawable {
         int h = b.height();
         int seed = ExpressiveGlass.dynamicSeedRgb();
         int style = ExpressiveGlass.glassStyle();
-        if (w != shaderWidth || h != shaderHeight || seed != shaderSeed || style != shaderStyle) {
+        if (w != shaderWidth || h != shaderHeight || seed != shaderSeed || style != shaderStyle
+                || glassOp != shaderOpacity || frostedFill != shaderFrostedFill) {
             if (accentColor != 0) {
                 if (style == ExpressiveGlass.STYLE_FROST) {
                     int deep = ExpressiveGlass.refineLightFocusAccent(accentColor);
@@ -295,7 +303,9 @@ final class FrostedPillDrawable extends Drawable {
                     focusedFill.setColor((0x2C << 24) | (accentColor & 0xFFFFFF));
                 }
             } else {
-                int[] glassCols = ExpressiveGlass.dockGlassColors(style, seed);
+                int[] glassCols = frostedFill
+                        ? ExpressiveGlass.dockGlassColors(style, seed, glassOp)
+                        : ExpressiveGlass.solidOrClearSurfaceColors(style, seed, glassOp);
                 int bounce = ExpressiveGlass.tonalRimTint(seed);
                 int caustic = style == ExpressiveGlass.STYLE_OBSIDIAN ? 0x0C
                         : (style == ExpressiveGlass.STYLE_FROST ? 0x28
@@ -327,6 +337,8 @@ final class FrostedPillDrawable extends Drawable {
             shaderHeight = h;
             shaderSeed = seed;
             shaderStyle = style;
+            shaderOpacity = glassOp;
+            shaderFrostedFill = frostedFill;
         }
 
         c.drawRoundRect(rect, r, r, fill);

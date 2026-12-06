@@ -362,8 +362,8 @@ public class GlassView extends View {
     }
 
     /** Returns a cached half-res pre-blurred outer glow + lift shadow bitmap with a 100% transparent interior. */
-    private Bitmap getOrBuildGlowBitmap(int w, int h, RectF base) {
-        int rKey = Math.round(radius * 2f);
+    private Bitmap getOrBuildGlowBitmap(int w, int h, RectF base, float effRadius) {
+        int rKey = Math.round(effRadius * 2f);
         int styleBits = (flat ? 1 : 0) | (halo ? 2 : 0) | (accented ? 4 : 0) | (lightSurface ? 8 : 0);
         if (currentGlowBmp != null && !currentGlowBmp.isRecycled()
                 && w == cachedGlowW && h == cachedGlowH && rKey == cachedGlowR
@@ -391,20 +391,22 @@ public class GlassView extends View {
         if (!flat) {
             workRect.set(base.left - 1f * density, base.top + 2.5f * density,
                     base.right + 1f * density, base.bottom + 5.5f * density);
-            c.drawRoundRect(workRect, radius + density, radius + density, shadowPaint);
+            float shadowR = effRadius <= 0.5f ? 0f : effRadius + density;
+            c.drawRoundRect(workRect, shadowR, shadowR, shadowPaint);
         }
 
         float scale = flat ? 0.55f : 1.0f;
         float out = 2.0f * density;
         auraPaint.setAlpha(Math.min(255, Math.round(auraBaseAlpha * scale)));
         workRect.set(base.left - out, base.top - out, base.right + out, base.bottom + out);
-        c.drawRoundRect(workRect, radius + out, radius + out, auraPaint);
+        float auraR = effRadius <= 0.5f ? 0f : effRadius + out;
+        c.drawRoundRect(workRect, auraR, auraR, auraPaint);
 
         haloPaint.setAlpha(Math.min(255, Math.round(haloBaseAlpha * scale)));
-        c.drawRoundRect(base, radius, radius, haloPaint);
+        c.drawRoundRect(base, effRadius, effRadius, haloPaint);
 
         // Cleanly punch out the tile interior so artwork stays 100% crisp with zero glow haze.
-        c.drawRoundRect(base, radius, radius, clearPaint);
+        c.drawRoundRect(base, effRadius, effRadius, clearPaint);
         bmp.prepareToDraw();
 
         GLOW_CACHE.put(key, bmp);
@@ -522,12 +524,14 @@ public class GlassView extends View {
         float l = frameCx - hw, r = frameCx + hw, t = frameCy - hh, b = frameCy + hh;
 
         float fullR = Math.min(hw, hh);
-        float flightTargetR = Math.max(baseRadius, fullR * 0.80f);
-        float liquidR = baseRadius + (flightTargetR - baseRadius) * Math.min(1f, frameE * 0.50f) + expandPx;
-        float rTL = clamp(liquidR * (1f - frameBiasX - frameBiasY), 4f, fullR);
-        float rTR = clamp(liquidR * (1f + frameBiasX - frameBiasY), 4f, fullR);
-        float rBR = clamp(liquidR * (1f + frameBiasX + frameBiasY), 4f, fullR);
-        float rBL = clamp(liquidR * (1f - frameBiasX + frameBiasY), 4f, fullR);
+        boolean sharp = baseRadius <= 0.5f;
+        float flightTargetR = sharp ? 0f : Math.max(baseRadius, fullR * 0.80f);
+        float liquidR = sharp ? 0f : (baseRadius + (flightTargetR - baseRadius) * Math.min(1f, frameE * 0.50f) + expandPx);
+        float minR = sharp ? 0f : 4f;
+        float rTL = clamp(liquidR * (1f - frameBiasX - frameBiasY), minR, fullR);
+        float rTR = clamp(liquidR * (1f + frameBiasX - frameBiasY), minR, fullR);
+        float rBR = clamp(liquidR * (1f + frameBiasX + frameBiasY), minR, fullR);
+        float rBL = clamp(liquidR * (1f - frameBiasX + frameBiasY), minR, fullR);
 
         float cTL = rTL * KAPPA, cTR = rTR * KAPPA, cBR = rBR * KAPPA, cBL = rBL * KAPPA;
 
@@ -543,19 +547,19 @@ public class GlassView extends View {
         if (topSpan > 1f) {
             path.quadTo((l + r) * 0.5f, t + frameTopDip * Math.min(1f, topSpan / spanRef), r - rTR, t);
         }
-        path.cubicTo(r - rTR + cTR, t, r, t + rTR - cTR, r, t + rTR);
+        if (rTR > 0.01f) path.cubicTo(r - rTR + cTR, t, r, t + rTR - cTR, r, t + rTR);
         if (rightSpan > 1f) {
             path.quadTo(r - frameRightDip * Math.min(1f, rightSpan / spanRef), (t + b) * 0.5f, r, b - rBR);
         }
-        path.cubicTo(r, b - rBR + cBR, r - rBR + cBR, b, r - rBR, b);
+        if (rBR > 0.01f) path.cubicTo(r, b - rBR + cBR, r - rBR + cBR, b, r - rBR, b);
         if (botSpan > 1f) {
             path.quadTo((l + r) * 0.5f, b - frameBotDip * Math.min(1f, botSpan / spanRef), l + rBL, b);
         }
-        path.cubicTo(l + rBL - cBL, b, l, b - rBL + cBL, l, b - rBL);
+        if (rBL > 0.01f) path.cubicTo(l + rBL - cBL, b, l, b - rBL + cBL, l, b - rBL);
         if (leftSpan > 1f) {
             path.quadTo(l + frameLeftDip * Math.min(1f, leftSpan / spanRef), (t + b) * 0.5f, l, t + rTL);
         }
-        path.cubicTo(l, t + rTL - cTL, l + rTL - cTL, t, l + rTL, t);
+        if (rTL > 0.01f) path.cubicTo(l, t + rTL - cTL, l + rTL - cTL, t, l + rTL, t);
         path.close();
     }
 
@@ -573,11 +577,12 @@ public class GlassView extends View {
         float e = moving ? Math.min(1f, energy) : 0f;
         // Tight settle onset so static micro-details fade in right as liquid deformation converges to rest.
         float settle = 1f - clamp(e * 4.5f, 0f, 1f);
+        float effRadius = ExpressiveGlass.effectiveRadiusPx(radius);
 
         float glowL, glowT, glowR, glowB;
         if (moving) {
             prepareBlobFrame(rect);
-            buildBlobPath(cardPath, rect, radius, 0f);
+            buildBlobPath(cardPath, rect, effRadius, 0f);
             float maxExtra = (INSET_DP - 6f) * density;
             float hw = Math.min(rect.width() * 0.5f + maxExtra, rect.width() * 0.5f * (1f + frameSx));
             float hh = Math.min(rect.height() * 0.5f + maxExtra, rect.height() * 0.5f * (1f + frameSy));
@@ -594,7 +599,7 @@ public class GlassView extends View {
 
         // 1. Pre-baked 2-stage Gaussian bloom + lift shadow (single GPU texture blit, 0 BlurMaskFilter, 0 stencil).
         if (!flat || halo) {
-            Bitmap glowBmp = getOrBuildGlowBitmap(w, h, rect);
+            Bitmap glowBmp = getOrBuildGlowBitmap(w, h, rect, effRadius);
             if (moving) {
                 float kx = (glowR - glowL) / rect.width();
                 float ky = (glowB - glowT) / rect.height();
@@ -616,17 +621,18 @@ public class GlassView extends View {
         if (fineSettle > 0.02f) {
             contrastRim.setAlpha(Math.round((lightSurface ? 0x52 : 0x2E) * fineSettle));
             float outerOffset = rim.getStrokeWidth() * 0.5f + contrastRim.getStrokeWidth() * 0.5f;
+            float outerR = effRadius <= 0.5f ? 0f : effRadius + outerOffset;
             canvas.drawRoundRect(
                     rect.left - outerOffset, rect.top - outerOffset,
                     rect.right + outerOffset, rect.bottom + outerOffset,
-                    radius + outerOffset, radius + outerOffset, contrastRim);
+                    outerR, outerR, contrastRim);
         }
 
         // 4. Primary directional Fresnel crystal bezel (ZERO milky fill over icons or folders).
         if (moving) {
             canvas.drawPath(cardPath, rim);
         } else {
-            canvas.drawRoundRect(rect, radius, radius, rim);
+            canvas.drawRoundRect(rect, effRadius, effRadius, rim);
         }
 
         // 5. Razor-thin top inner bevel catchlight gliding in gently on settle.
@@ -634,7 +640,7 @@ public class GlassView extends View {
             innerCaustic.setAlpha(Math.round(255f * fineSettle));
             float lip = rim.getStrokeWidth() * 0.5f + innerCaustic.getStrokeWidth() * 0.7f;
             workRect.set(rect.left + lip, rect.top + lip, rect.right - lip, rect.bottom - lip);
-            float innerR = Math.max(0f, radius - lip);
+            float innerR = Math.max(0f, effRadius - lip);
             int save = canvas.save();
             canvas.clipRect(workRect.left, workRect.top, workRect.right, workRect.top + workRect.height() * 0.25f);
             canvas.drawRoundRect(workRect, innerR, innerR, innerCaustic);

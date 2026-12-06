@@ -247,7 +247,7 @@ public final class QuickSettingsActivity extends Activity {
         density = getResources().getDisplayMetrics().density;
         rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
         Config cfg = Config.load(this);
-        reducedMotion = cfg.reducedMotion;
+        reducedMotion = cfg.reducedMotion || !cfg.animations;
 
         // Android 17 frosted blur: over Home, MainActivity's cached AGSL GPU blur runs underneath; over external
         // apps, HomeKeyService captures a live GPU HardwareBuffer backdrop blurred with our exact AGSL shader.
@@ -351,8 +351,12 @@ public final class QuickSettingsActivity extends Activity {
                 ExpressiveGlass.startOverlayBackdropFadeIn(backdropView, reducedMotion);
             }
             if (reducedMotion) {
-                panelStage.animate().alpha(1f).setDuration(Motion.REDUCED_MS)
-                        .setInterpolator(Motion.smoothDecel()).start();
+                panelStage.animate().cancel();
+                panelStage.setAlpha(1f);
+                panelStage.setTranslationX(0f);
+                panelStage.setScaleX(1f);
+                panelStage.setScaleY(1f);
+                ExpressiveGlass.invalidateLiquidPanels(panelStage);
             } else {
                 Motion.glidePanel(panelStage,
                         startX, 0f,
@@ -368,12 +372,14 @@ public final class QuickSettingsActivity extends Activity {
         initial.root.post(() -> {
             initial.root.requestFocus();
             initial.root.animate().cancel();
-            initial.root.setScaleX(1.055f);
-            initial.root.setScaleY(1.055f);
+            float initS = reducedMotion ? 1f : 1.055f;
+            float initIconS = reducedMotion ? 1f : 1.12f;
+            initial.root.setScaleX(initS);
+            initial.root.setScaleY(initS);
             initial.root.setTranslationY(reducedMotion ? 0f : -2f * density);
             initial.icon.animate().cancel();
-            initial.icon.setScaleX(1.12f);
-            initial.icon.setScaleY(1.12f);
+            initial.icon.setScaleX(initIconS);
+            initial.icon.setScaleY(initIconS);
             if (focusRing != null) focusRing.moveTo(initial.root, false);
         });
     }
@@ -432,7 +438,7 @@ public final class QuickSettingsActivity extends Activity {
             vpn.setPadding(dp(9), dp(4), dp(9), dp(4));
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(light ? 0x2415803D : 0x281B4D2E);
-            bg.setCornerRadius(dp(11));
+            bg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(11)));
             bg.setStroke(Math.max(1, dp(1)), light ? 0x8815803D : 0x6634C759);
             vpn.setBackground(bg);
             LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(-2, -2);
@@ -494,7 +500,7 @@ public final class QuickSettingsActivity extends Activity {
         mediaArt.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(10));
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(10)));
             }
         });
         mediaArt.setClipToOutline(true);
@@ -775,12 +781,14 @@ public final class QuickSettingsActivity extends Activity {
         refreshTileStates();
         carried.root.requestFocus();
         carried.root.animate().cancel();
-        carried.root.setScaleX(1.055f);
-        carried.root.setScaleY(1.055f);
+        float carriedS = reducedMotion ? 1f : 1.055f;
+        float carriedIconS = reducedMotion ? 1f : 1.12f;
+        carried.root.setScaleX(carriedS);
+        carried.root.setScaleY(carriedS);
         carried.root.setTranslationY(reducedMotion ? 0f : -2f * density);
         carried.icon.animate().cancel();
-        carried.icon.setScaleX(1.12f);
-        carried.icon.setScaleY(1.12f);
+        carried.icon.setScaleX(carriedIconS);
+        carried.icon.setScaleY(carriedIconS);
         reanimateCarriedRing(carried.root, 6);
     }
 
@@ -1442,11 +1450,16 @@ public final class QuickSettingsActivity extends Activity {
         box.setOnFocusChangeListener((v, focused) -> {
             Motion.animateFocus(v, focused, 1.055f, 2f, density, reducedMotion);
             icon.animate().cancel();
-            icon.animate()
-                    .scaleX(focused ? 1.12f : 1f).scaleY(focused ? 1.12f : 1f)
-                    .setDuration(reducedMotion ? Motion.REDUCED_MS : (focused ? 190L : 130L))
-                    .setInterpolator(reducedMotion ? Motion.smoothDecel() : (focused ? Motion.tactileFocus() : Motion.easeOutExpo()))
-                    .start();
+            if (reducedMotion) {
+                icon.setScaleX(1f);
+                icon.setScaleY(1f);
+            } else {
+                icon.animate()
+                        .scaleX(focused ? 1.12f : 1f).scaleY(focused ? 1.12f : 1f)
+                        .setDuration(focused ? 190L : 130L)
+                        .setInterpolator(focused ? Motion.tactileFocus() : Motion.easeOutExpo())
+                        .start();
+            }
         });
 
         TileViews tv = new TileViews(box, icon, title, sub, activeStroke, activeFill);
@@ -1656,8 +1669,9 @@ public final class QuickSettingsActivity extends Activity {
         View animTarget = panelStage != null ? panelStage : panel;
         Motion.cancelPanelAnim(animTarget);
         if (reducedMotion) {
-            animTarget.animate().setStartDelay(0L).alpha(0f).setDuration(Motion.REDUCED_MS)
-                    .withEndAction(completeExit).start();
+            animTarget.animate().cancel();
+            animTarget.setAlpha(0f);
+            completeExit.run();
             return;
         }
         Motion.glidePanel(animTarget,

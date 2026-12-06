@@ -61,12 +61,12 @@ public class QuickActivity extends Activity {
         track.setOrientation(LinearLayout.HORIZONTAL);
         trackBg = new GradientDrawable();
         trackBg.setColor(GlassKit.isLightGlass() ? 0x260F172A : 0x2EFFFFFF);
-        trackBg.setCornerRadius(5f * d);
+        trackBg.setCornerRadius(GlassKit.effectiveRadiusPx(5f * d));
         track.setBackground(trackBg);
         track.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 5f * d);
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), GlassKit.effectiveRadiusPx(5f * d));
             }
         });
         track.setClipToOutline(true);
@@ -74,7 +74,7 @@ public class QuickActivity extends Activity {
         fill = new View(this);
         fillBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 GlassKit.isLightGlass() ? new int[]{0xFFD97706, 0xFF92400E} : new int[]{0xFFF5A524, 0xFFFFFFFF});
-        fillBg.setCornerRadius(5f * d);
+        fillBg.setCornerRadius(GlassKit.effectiveRadiusPx(5f * d));
         fill.setBackground(fillBg);
         GlassKit.applyAdaptiveContentTheme(panel);
         rest = new View(this);

@@ -117,7 +117,7 @@ public class ExpressiveGlassTest {
         assertEquals(ExpressiveGlass.STYLE_CHROMATIC, ExpressiveGlass.styleFromKey(FeaturePrefs.GLASS_CHROMATIC));
         assertEquals(ExpressiveGlass.STYLE_TONAL, ExpressiveGlass.styleFromKey("unknown"));
         assertEquals(ExpressiveGlass.STYLE_FROST, ExpressiveGlass.resolveAutoStyle(true));
-        assertEquals(ExpressiveGlass.STYLE_OBSIDIAN, ExpressiveGlass.resolveAutoStyle(false));
+        assertEquals(ExpressiveGlass.STYLE_TONAL, ExpressiveGlass.resolveAutoStyle(false));
         assertTrue(ExpressiveGlass.isLightGlass(ExpressiveGlass.STYLE_FROST));
         assertTrue(!ExpressiveGlass.isLightGlass(ExpressiveGlass.STYLE_OBSIDIAN));
         assertTrue(ExpressiveGlass.isLiquidClear(ExpressiveGlass.STYLE_LIQUID_CLEAR));
@@ -340,15 +340,102 @@ public class ExpressiveGlassTest {
         assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(false, true, false, true, true));
         assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(true, false, false, true, true));
 
-        // Compact panels (context menus, dropdowns, mini-player) -> live regardless of Home blur
+        // Compact panels (context menus, dropdowns, mini-player, QuickBars) -> true 1:1 60 Hz live refraction
         assertTrue(ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, true, true, false));
         assertTrue(ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, false, true, false));
 
-        // Large modals -> live when Home blur is OFF OR when live Aerial video is active
-        assertTrue(ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, false, false, false));
-        assertTrue(ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, true, false, true));
-        // Large modals over static blurred Home -> keep fast hardware layer cache
+        // Large modals -> always keep locked 60 FPS GPU LAYER_TYPE_HARDWARE (never sawtooth over crisp text)
+        assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, false, false, false));
+        assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, true, false, true));
         assertTrue(!ExpressiveGlass.shouldUseLiveMotionRefraction(true, true, true, false, false));
+    }
+
+    @Test
+    public void sharpCornersOverridesAllEffectiveRadiiCleanly() {
+        boolean prev = ExpressiveGlass.isSharpCornersEnabled();
+        try {
+            ExpressiveGlass.setSharpCornersEnabled(false);
+            assertEquals(24f, ExpressiveGlass.effectiveRadiusPx(24f), 0.001f);
+            assertEquals(18f, ExpressiveGlass.effectiveRadiusDp(18f), 0.001f);
+            assertEquals(0f, ExpressiveGlass.effectiveRadiusPx(-5f), 0.001f);
+
+            ExpressiveGlass.setSharpCornersEnabled(true);
+            assertEquals(0f, ExpressiveGlass.effectiveRadiusPx(24f), 0.001f);
+            assertEquals(0f, ExpressiveGlass.effectiveRadiusDp(18f), 0.001f);
+            assertEquals(0f, ExpressiveGlass.effectiveRadiusPx(100f), 0.001f);
+        } finally {
+            ExpressiveGlass.setSharpCornersEnabled(prev);
+        }
+    }
+
+    @Test
+    public void refractionQualityTiersAndHzSlidersClampAndComputeExactIntervals() {
+        int prevTier = ExpressiveGlass.refractResolutionTier();
+        int prevHome = ExpressiveGlass.refractHomeHz();
+        int prevModal = ExpressiveGlass.refractModalHz();
+        int prevBasic = ExpressiveGlass.refractBasicHz();
+        boolean prevLive = ExpressiveGlass.isLiveMotionRefractionEnabled();
+        try {
+            assertEquals(0, ExpressiveGlass.clampRefractResolutionTier(-4));
+            assertEquals(3, ExpressiveGlass.clampRefractResolutionTier(99));
+            assertEquals(240, ExpressiveGlass.aerialSampleWidthForTier(0));
+            assertEquals(135, ExpressiveGlass.aerialSampleHeightForTier(0));
+            assertEquals(320, ExpressiveGlass.aerialSampleWidthForTier(1));
+            assertEquals(180, ExpressiveGlass.aerialSampleHeightForTier(1));
+            assertEquals(480, ExpressiveGlass.aerialSampleWidthForTier(2));
+            assertEquals(270, ExpressiveGlass.aerialSampleHeightForTier(2));
+            assertEquals(640, ExpressiveGlass.aerialSampleWidthForTier(3));
+            assertEquals(360, ExpressiveGlass.aerialSampleHeightForTier(3));
+
+            ExpressiveGlass.setRefractResolutionTier(2);
+            assertEquals(480, ExpressiveGlass.aerialSampleWidth());
+            assertEquals(270, ExpressiveGlass.aerialSampleHeight());
+            assertTrue("Blur radius grows with resolution tier",
+                    ExpressiveGlass.aerialBlurRadiusForTier(3) > ExpressiveGlass.aerialBlurRadiusForTier(0));
+
+            assertEquals(15, ExpressiveGlass.clampToStep(14, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
+            assertEquals(2, ExpressiveGlass.clampToStep(0, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
+            assertEquals(20, ExpressiveGlass.clampToStep(60, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
+            assertEquals(4, ExpressiveGlass.stepIndex(15, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
+
+            ExpressiveGlass.setLiveMotionRefractionEnabled(true);
+            ExpressiveGlass.setRefractHomeHz(20);
+            ExpressiveGlass.setRefractModalHz(5);
+            ExpressiveGlass.setRefractBasicHz(8);
+            assertEquals(50L, ExpressiveGlass.aerialSampleIntervalMs(false));
+            assertEquals(200L, ExpressiveGlass.aerialSampleIntervalMs(true));
+            assertEquals(125L, ExpressiveGlass.aerialBasicSampleIntervalMs(false));
+            assertEquals(250L, ExpressiveGlass.aerialBasicSampleIntervalMs(true));
+
+            ExpressiveGlass.setLiveMotionRefractionEnabled(false);
+            assertEquals(330L, ExpressiveGlass.aerialSampleIntervalMs(false));
+            assertEquals(500L, ExpressiveGlass.aerialSampleIntervalMs(true));
+        } finally {
+            ExpressiveGlass.setRefractResolutionTier(prevTier);
+            ExpressiveGlass.setRefractHomeHz(prevHome);
+            ExpressiveGlass.setRefractModalHz(prevModal);
+            ExpressiveGlass.setRefractBasicHz(prevBasic);
+            ExpressiveGlass.setLiveMotionRefractionEnabled(prevLive);
+        }
+    }
+
+    @Test
+    public void unifiedGlassOpacityAndCleanShaderHaveNoDiagonalGlare() {
+        String agsl = ExpressiveGlass.LIQUID_GLASS_PANEL_AGSL;
+        assertTrue("Shader must NOT contain top-left diagonal corner glare",
+                !agsl.contains("float diag") && !agsl.contains("float sheen"));
+
+        int warmSeed = 0xD97228;
+        for (int s = ExpressiveGlass.STYLE_TONAL; s <= ExpressiveGlass.STYLE_LIQUID_CLEAR; s++) {
+            int[] f30 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 30, true);
+            int[] f100 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 100, true);
+            assertTrue("Frosted panel alpha grows from 30% to 100% for style " + s,
+                    ((f100[1] >>> 24) & 0xFF) > ((f30[1] >>> 24) & 0xFF));
+            int[] c30 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 30, false);
+            int[] c100 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 100, false);
+            assertTrue("Clean-fill panel alpha grows from 30% to 100% for style " + s,
+                    ((c100[1] >>> 24) & 0xFF) > ((c30[1] >>> 24) & 0xFF));
+        }
     }
 
     @Test

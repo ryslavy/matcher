@@ -323,6 +323,8 @@ public final class LauncherSettingsActivity extends Activity {
             if (!animations) advancedEffects = false;
             choices.edit().putBoolean("animations", animations)
                     .putBoolean("advanced_effects", advancedEffects).apply();
+            if (focusRing != null) focusRing.setAnimationsEnabled(animations);
+            if (featureSettings != null) featureSettings.setAnimationsEnabled(animations);
             changed();
             refresh();
         });
@@ -354,6 +356,8 @@ public final class LauncherSettingsActivity extends Activity {
             clockFormat = current.clockFormat;
             animations = current.animations;
             advancedEffects = current.animations && current.advancedEffects;
+            if (focusRing != null) focusRing.setAnimationsEnabled(animations);
+            if (featureSettings != null) featureSettings.setAnimationsEnabled(animations);
             MainActivity.applyDockOpacityPreference(dockOpacity);
             changed();
             refresh();
@@ -428,7 +432,7 @@ public final class LauncherSettingsActivity extends Activity {
             if (overHome) {
                 MainActivity.startBackdropBlurFadeInIfOpen();
             } else {
-                ExpressiveGlass.startOverlayBackdropFadeIn(backdropView, reducedMotion);
+                ExpressiveGlass.startOverlayBackdropFadeIn(backdropView, reduce);
             }
             Motion.revealModal(panelStage, density, reduce);
             if (openDiagnosticsOnReveal && featureSettings != null) {
@@ -573,6 +577,7 @@ public final class LauncherSettingsActivity extends Activity {
             ExpressiveGlass.applyLuminousTitle((TextView) panel.getChildAt(0), density, false);
         }
         ExpressiveGlass.applyAdaptiveContentTheme(panel);
+        panel.invalidateOutline();
         if (focusRing != null) focusRing.refreshStyle();
         if (!overHome && backdropView != null && backdropView.getChildCount() > 0
                 && backdropView.getChildAt(0) instanceof android.widget.ImageView
@@ -586,7 +591,7 @@ public final class LauncherSettingsActivity extends Activity {
     private void applyCapturedBackdrop(boolean deferFadeStart, boolean startOpaque) {
         if (backdrop == null) return;
         backdropView = ExpressiveGlass.attachOverlayBackdrop(
-                backdrop, backdropView, density, reducedMotion, deferFadeStart, startOpaque);
+                backdrop, backdropView, density, reducedMotion || !animations, deferFadeStart, startOpaque);
         if (backdropView != null) {
             backdropGenOnCreate = ExpressiveGlass.overlayBackdropGeneration();
             ExpressiveGlass.setWindowDimOnly(getWindow(), 0f);

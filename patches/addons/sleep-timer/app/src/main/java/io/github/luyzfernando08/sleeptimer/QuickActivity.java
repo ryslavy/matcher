@@ -70,7 +70,7 @@ public class QuickActivity extends Activity {
         for (int i = 0; i < stepDots.length; i++) {
             View dot = new View(this);
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(3f * density);
+            bg.setCornerRadius(GlassKit.effectiveRadiusPx(3f * density));
             dot.setBackground(bg);
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 5));
             if (i < stepDots.length - 1) dlp.setMarginEnd(Ui.dp(this, 6));

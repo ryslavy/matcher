@@ -997,7 +997,7 @@ final class RecentsDialog {
             card.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(16));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(16)));
                 }
             });
             card.setClipToOutline(true);
@@ -1022,7 +1022,7 @@ final class RecentsDialog {
             playingBadge.setPadding(dp(9), dp(4), dp(9), dp(4));
             GradientDrawable playBg = new GradientDrawable();
             playBg.setColor(0xC413281A);
-            playBg.setCornerRadius(dp(12));
+            playBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(12)));
             playBg.setStroke(Math.max(1, dp(1)), 0xCC34C759);
             playingBadge.setBackground(playBg);
             playingBadge.setVisibility(View.GONE);
@@ -1034,7 +1034,7 @@ final class RecentsDialog {
             FrameLayout closeOverlay = new FrameLayout(activity);
             GradientDrawable armedRim = new GradientDrawable();
             armedRim.setColor(0x73000000);
-            armedRim.setCornerRadius(dp(16));
+            armedRim.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(16)));
             armedRim.setStroke(dp(2), 0xE6EF4444);
             closeOverlay.setBackground(armedRim);
             closeOverlay.setVisibility(View.GONE);
@@ -1043,7 +1043,7 @@ final class RecentsDialog {
             closeBadge.setPadding(dp(11), dp(5), dp(11), dp(5));
             GradientDrawable closeBg = new GradientDrawable();
             closeBg.setColor(0xF0D9382E);
-            closeBg.setCornerRadius(dp(14));
+            closeBg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(14)));
             closeBg.setStroke(Math.max(1, dp(1)), 0x99FFFFFF);
             closeBadge.setBackground(closeBg);
             closeOverlay.addView(closeBadge, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));

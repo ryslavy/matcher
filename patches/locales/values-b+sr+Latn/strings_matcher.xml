@@ -332,6 +332,7 @@
     <string name="fs_refract_res_balanced">Uravnoteženo</string>
     <string name="fs_refract_res_high">Visoko</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Izvorna</string>
     <string name="fs_refract_hz_home_label">Osvežavanje — Dock i pilule</string>
     <string name="fs_refract_hz_modals_label">Osvežavanje — Prozori i dodaci</string>
     <string name="fs_refract_hz_basic_label">Osvežavanje — Osnovni režim (bez optike)</string>

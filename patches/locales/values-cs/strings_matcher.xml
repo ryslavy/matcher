@@ -333,6 +333,7 @@
     <string name="fs_refract_res_balanced">Vyvážené</string>
     <string name="fs_refract_res_high">Vysoké</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Nativní</string>
     <string name="fs_refract_hz_home_label">Obnovování — Dock a pilulky</string>
     <string name="fs_refract_hz_modals_label">Obnovování — Okna, menu a doplňky</string>
     <string name="fs_refract_hz_basic_label">Obnovování — Základní režim (bez optiky)</string>

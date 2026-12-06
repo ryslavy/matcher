@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Balansert</string>
     <string name="fs_refract_res_high">Høy</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Opprinnelig</string>
     <string name="fs_refract_hz_home_label">Oppdatering — Dock og knapper</string>
     <string name="fs_refract_hz_modals_label">Oppdatering — Vinduer og tillegg</string>
     <string name="fs_refract_hz_basic_label">Oppdatering — Grunnmodus (uten optikk)</string>

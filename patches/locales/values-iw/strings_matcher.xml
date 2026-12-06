@@ -333,6 +333,7 @@
     <string name="fs_refract_res_balanced">מאוזן</string>
     <string name="fs_refract_res_high">גבוה</string>
     <string name="fs_refract_res_ultra">אולטרה</string>
+    <string name="fs_refract_res_native">מקורית</string>
     <string name="fs_refract_hz_home_label">קצב רענון — דוק וכפתורים</string>
     <string name="fs_refract_hz_modals_label">קצב רענון — חלונות ותוספים</string>
     <string name="fs_refract_hz_basic_label">קצב רענון — מצב בסיסי (ללא אופטיקה)</string>

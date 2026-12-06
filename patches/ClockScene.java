@@ -194,28 +194,40 @@ final class ClockScene {
     @Nullable
     private Bitmap washBitmap;
 
-    // Live Aerial video & screensaver wallpaper backdrop for real-time Liquid Glass refraction on mediaCard.
-    // Zero artificial FPS cap: natural atomic busy-gate runs at full native video / display refresh rate.
-    private static final int VIDEO_SAMPLE_W = 360;
-    private static final int VIDEO_SAMPLE_H = 202;
+    // Live Aerial video & screensaver wallpaper backdrop for real-time Liquid Glass refraction on mediaCard & clock.
+    // Follows the user's Live Refraction Quality sliders (resolution up to Native 1920x1080 + Home/Basic Hz up to 60 Hz)
+    // with a decoupled <= 480x270 Skia blur stage (zero full-res Java int[] copies).
     private final AtomicBoolean videoSampleBusy = new AtomicBoolean(false);
     private int videoBufSlot;
+    private int videoSampleW;
+    private int videoSampleH;
+    private int videoBlurW;
+    private int videoBlurH;
     @Nullable
     private Bitmap[] videoSharpBufs;
     @Nullable
     private Bitmap[] videoBlurBufs;
     @Nullable
-    private int[] videoPxScratch;
+    private Bitmap videoBlurStageBmp;
+    @Nullable
+    private Canvas videoBlurStageCanvas;
+    @Nullable
+    private int[] videoBlurPxScratch;
     @Nullable
     private int[] videoTmpScratch;
+    private final Paint videoFastDownscalePaint = new Paint();
+    private final Rect videoBlurDstRect = new Rect();
+    private boolean videoFirstFrameSampled;
+    private long lastVideoSampleMs;
     private static final double OLED_DRIFT_PERIOD_MS = 600_000.0;
     private static final long OLED_DRIFT_TICK_MS = 2_000L;
     @Nullable
     private final LiquidClockView liquidClockView;
     private long driftStartMs;
-    private long lastClockSampleMs;
+    private boolean clockWallpaperEnabled;
     @Nullable
     private ExpressiveGlass.RefractionBackdrop wallpaperBackdrop;
+    private boolean wallpaperBackdropOwned;
     @Nullable
     private ValueAnimator glowAnimator;
 
@@ -307,6 +319,12 @@ final class ClockScene {
         ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(appCtx));
         ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(appCtx));
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(appCtx));
+        ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(appCtx));
+        ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(appCtx));
+        ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(appCtx));
+        ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(appCtx));
+        ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(appCtx));
+        videoFastDownscalePaint.setFilterBitmap(false);
         content = root.findViewById(R.id.dreamContent);
         View rawClk = root.findViewById(R.id.dreamClock);
         liquidClockView = rawClk instanceof LiquidClockView ? (LiquidClockView) rawClk : null;
@@ -464,23 +482,59 @@ final class ClockScene {
         }
     }
 
-    private void ensureVideoSampleBuffers() {
-        if (videoSharpBufs != null && videoBlurBufs != null) return;
+    /** Returns the user-configured sampling interval for screensaver live Aerial refraction (0 ms at 60 Hz). */
+    static long screensaverSampleIntervalMs(boolean opticsOn) {
+        return opticsOn
+                ? ExpressiveGlass.aerialSampleIntervalMs(false)
+                : ExpressiveGlass.aerialBasicSampleIntervalMs(false);
+    }
+
+    private void ensureVideoSampleBuffers(int w, int h, int bw, int bh) {
+        boolean needStage = (bw != w || bh != h);
+        if (videoSharpBufs != null && videoBlurBufs != null
+                && videoSharpBufs[0] != null && !videoSharpBufs[0].isRecycled()
+                && videoBlurBufs[0] != null && !videoBlurBufs[0].isRecycled()
+                && videoSampleW == w && videoSampleH == h && videoBlurW == bw && videoBlurH == bh
+                && (!needStage || (videoBlurStageBmp != null && !videoBlurStageBmp.isRecycled()
+                && videoBlurStageBmp.getWidth() == bw && videoBlurStageBmp.getHeight() == bh
+                && videoBlurStageCanvas != null))
+                && videoBlurPxScratch != null && videoBlurPxScratch.length == bw * bh
+                && videoTmpScratch != null && videoTmpScratch.length == bw * bh) {
+            return;
+        }
         try {
             videoSharpBufs = new Bitmap[]{
-                    Bitmap.createBitmap(VIDEO_SAMPLE_W, VIDEO_SAMPLE_H, Bitmap.Config.ARGB_8888),
-                    Bitmap.createBitmap(VIDEO_SAMPLE_W, VIDEO_SAMPLE_H, Bitmap.Config.ARGB_8888)
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888),
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             };
             videoBlurBufs = new Bitmap[]{
-                    Bitmap.createBitmap(VIDEO_SAMPLE_W, VIDEO_SAMPLE_H, Bitmap.Config.ARGB_8888),
-                    Bitmap.createBitmap(VIDEO_SAMPLE_W, VIDEO_SAMPLE_H, Bitmap.Config.ARGB_8888)
+                    Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888),
+                    Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
             };
-            int n = VIDEO_SAMPLE_W * VIDEO_SAMPLE_H;
-            videoPxScratch = new int[n];
-            videoTmpScratch = new int[n];
+            if (needStage) {
+                videoBlurStageBmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+                videoBlurStageCanvas = new Canvas(videoBlurStageBmp);
+            } else {
+                videoBlurStageBmp = null;
+                videoBlurStageCanvas = null;
+            }
+            int bn = bw * bh;
+            videoBlurPxScratch = new int[bn];
+            videoTmpScratch = new int[bn];
+            videoSampleW = w;
+            videoSampleH = h;
+            videoBlurW = bw;
+            videoBlurH = bh;
         } catch (OutOfMemoryError ignored) {
             videoSharpBufs = null;
             videoBlurBufs = null;
+            videoBlurStageBmp = null;
+            videoBlurStageCanvas = null;
+            videoBlurPxScratch = null;
+            videoTmpScratch = null;
+            if (w > 320 || h > 180) {
+                ensureVideoSampleBuffers(320, 180, 320, 180);
+            }
         }
     }
 
@@ -491,19 +545,26 @@ final class ClockScene {
                 && mediaCard.getVisibility() == View.VISIBLE && mediaCard.getAlpha() > 0.01f;
         boolean clockLiquid = liquidClockView != null && FeaturePrefs.isLiquidClockEnabled(appCtx);
         if (!cardVisible && !clockLiquid) return;
-        if (!cardVisible) {
-            long now = SystemClock.uptimeMillis();
-            if (now - lastClockSampleMs < 120L) return;
-            lastClockSampleMs = now;
-        }
+        boolean opticsOn = ExpressiveGlass.isHomeLiquidOpticsEnabled();
+        if (!opticsOn && !ExpressiveGlass.isGlassFrostedFillEnabled()) return;
+        long now = SystemClock.uptimeMillis();
+        long intervalMs = videoFirstFrameSampled ? screensaverSampleIntervalMs(opticsOn) : 0L;
+        if (intervalMs > 0L && now - lastVideoSampleMs < intervalMs) return;
         if (!videoSampleBusy.compareAndSet(false, true)) return;
+        lastVideoSampleMs = now;
         int rootW = rootView.getWidth();
         int rootH = rootView.getHeight();
         if (rootW <= 0 || rootH <= 0) {
             videoSampleBusy.set(false);
             return;
         }
-        ensureVideoSampleBuffers();
+        int tier = ExpressiveGlass.refractResolutionTier();
+        int wantW = ExpressiveGlass.aerialSampleWidthForTier(tier, rootW, rootH);
+        int wantH = ExpressiveGlass.aerialSampleHeightForTier(tier, rootW, rootH);
+        int wantBw = ExpressiveGlass.aerialBlurWidthForSample(wantW);
+        int wantBh = ExpressiveGlass.aerialBlurHeightForSample(wantH);
+        final int blurR = ExpressiveGlass.aerialBlurRadiusForTier(tier);
+        ensureVideoSampleBuffers(wantW, wantH, wantBw, wantBh);
         if (videoSharpBufs == null || videoBlurBufs == null) {
             videoSampleBusy.set(false);
             return;
@@ -512,6 +573,12 @@ final class ClockScene {
         videoBufSlot ^= 1;
         final Bitmap sharp = videoSharpBufs[slot];
         final Bitmap blur = videoBlurBufs[slot];
+        final Bitmap stageBmp = videoBlurStageBmp;
+        final Canvas stageCanvas = videoBlurStageCanvas;
+        final int sampleW = videoSampleW;
+        final int sampleH = videoSampleH;
+        final int blurW = videoBlurW;
+        final int blurH = videoBlurH;
         if (sharp == null || blur == null || sharp.isRecycled() || blur.isRecycled()) {
             videoSampleBusy.set(false);
             return;
@@ -522,18 +589,30 @@ final class ClockScene {
             videoSampleBusy.set(false);
             return;
         }
-        final int[] px = videoPxScratch;
+        final int[] blurPx = videoBlurPxScratch;
         final int[] tmp = videoTmpScratch;
+        final int bn = blurW * blurH;
         ExpressiveGlass.runOnRefractThread(() -> {
             try {
                 if (!started || !aerialVideoActive) return;
                 if (cardVisible) {
-                    if (!ExpressiveGlass.blurInto(sharp, blur, px, tmp, 14)) return;
+                    if (blurPx == null || tmp == null || blurPx.length < bn || tmp.length < bn) return;
+                    if (blurW == sampleW && blurH == sampleH) {
+                        sharp.getPixels(blurPx, 0, blurW, 0, 0, blurW, blurH);
+                    } else if (stageBmp != null && stageCanvas != null && !stageBmp.isRecycled()) {
+                        videoBlurDstRect.set(0, 0, blurW, blurH);
+                        stageCanvas.drawBitmap(sharp, null, videoBlurDstRect, videoFastDownscalePaint);
+                        stageBmp.getPixels(blurPx, 0, blurW, 0, 0, blurW, blurH);
+                    } else {
+                        return;
+                    }
+                    if (!ExpressiveGlass.blurPixelsInto(blurPx, blur, tmp, blurW, blurH, blurR, 2)) return;
                 }
                 ExpressiveGlass.RefractionBackdrop next =
                         ExpressiveGlass.wrapBackdrop(sharp, blur, rootW, rootH);
                 handler.post(() -> {
                     if (started && aerialVideoActive) {
+                        videoFirstFrameSampled = true;
                         if (mediaCard != null) ExpressiveGlass.setPanelBackdrop(mediaCard, next);
                         if (liquidClockView != null) liquidClockView.setCustomBackdrop(next);
                     }
@@ -574,6 +653,7 @@ final class ClockScene {
         appLabels = cfg.appLabels != null ? cfg.appLabels : Collections.emptyMap();
         glowOff = !cfg.clockGlow;
         if (glowOff) ambientGlowView.setBackground(null);
+        clockWallpaperEnabled = cfg.clockWallpaper;
         if (!cfg.clockWallpaper) return;
 
         List<File> immichPhotos = ImmichSyncManager.listLocalPhotos(ctx);
@@ -634,6 +714,12 @@ final class ClockScene {
         mediaCard.setAlpha(0f);
 
         if (appCtx != null) {
+            boolean safeMode = CrashWatchdog.isSafeModeActive(appCtx);
+            ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(appCtx));
+            ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(appCtx));
+            ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(appCtx));
+            ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(appCtx));
+            ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(appCtx));
             if (mediaTracker == null) {
                 mediaTracker = new MediaSessionTracker(appCtx, this::onMediaUpdated);
             }
@@ -673,7 +759,17 @@ final class ClockScene {
             liquidClockView.setLiquidEnabled(FeaturePrefs.isLiquidClockEnabled(appCtx), true);
         }
         clockRefresh.start();
-        if (wallpaperFile != null && !wallpaperShown) loadWallpaper();
+        videoFirstFrameSampled = false;
+        lastVideoSampleMs = 0L;
+        if (wallpaperFile != null && !wallpaperShown) {
+            applyHomeWallpaperBackdropSeedIfEmpty();
+            loadWallpaper();
+        } else if (clockWallpaperEnabled && !wallpaperShown) {
+            applyHomeWallpaperFallback();
+        } else if (!aerialVideoActive && wallpaperBackdrop != null) {
+            ExpressiveGlass.setPanelBackdrop(mediaCard, wallpaperBackdrop);
+            if (liquidClockView != null) liquidClockView.setCustomBackdrop(wallpaperBackdrop);
+        }
         if (appCtx != null) {
             aerialForce1080pFallback = false;
             aerialEnabled = !usingImmichPhotos && AerialCatalog.isEnabled(appCtx);
@@ -731,13 +827,21 @@ final class ClockScene {
         if (liquidClockView != null) liquidClockView.setCustomBackdrop(null);
         final Bitmap[] sharpToFree = videoSharpBufs;
         final Bitmap[] blurToFree = videoBlurBufs;
-        final ExpressiveGlass.RefractionBackdrop wpToFree = wallpaperBackdrop;
+        final Bitmap stageToFree = videoBlurStageBmp;
+        final ExpressiveGlass.RefractionBackdrop wpToFree = wallpaperBackdropOwned ? wallpaperBackdrop : null;
         videoSharpBufs = null;
         videoBlurBufs = null;
-        videoPxScratch = null;
+        videoBlurStageBmp = null;
+        videoBlurStageCanvas = null;
+        videoBlurPxScratch = null;
         videoTmpScratch = null;
+        videoSampleW = 0;
+        videoSampleH = 0;
+        videoBlurW = 0;
+        videoBlurH = 0;
         wallpaperBackdrop = null;
-        if (sharpToFree != null || blurToFree != null || wpToFree != null) {
+        wallpaperBackdropOwned = false;
+        if (sharpToFree != null || blurToFree != null || stageToFree != null || wpToFree != null) {
             ExpressiveGlass.runOnRefractThread(() -> {
                 if (sharpToFree != null) {
                     for (Bitmap b : sharpToFree) if (b != null && !b.isRecycled()) b.recycle();
@@ -745,6 +849,7 @@ final class ClockScene {
                 if (blurToFree != null) {
                     for (Bitmap b : blurToFree) if (b != null && !b.isRecycled()) b.recycle();
                 }
+                if (stageToFree != null && !stageToFree.isRecycled()) stageToFree.recycle();
                 if (wpToFree != null) {
                     if (!wpToFree.sharp.isRecycled()) wpToFree.sharp.recycle();
                     if (!wpToFree.blur.isRecycled()) wpToFree.blur.recycle();
@@ -867,6 +972,8 @@ final class ClockScene {
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && started && player == aerialPlayer) {
                     aerialRetryCount = 0;
                     aerialVideoActive = true;
+                    videoFirstFrameSampled = false;
+                    lastVideoSampleMs = 0L;
                     if (videoView != null) videoView.animate().alpha(1f).setDuration(1100).start();
                     if (videoScrim != null) videoScrim.animate().alpha(1f).setDuration(1100).start();
                     // Soften album-art wash once live 1080p Aerial video appears so scenery stays vivid.
@@ -984,8 +1091,12 @@ final class ClockScene {
 
     private void hideAerialVideo() {
         aerialVideoActive = false;
-        ExpressiveGlass.setPanelBackdrop(mediaCard, wallpaperBackdrop);
-        if (liquidClockView != null) liquidClockView.setCustomBackdrop(wallpaperBackdrop);
+        if (wallpaperBackdrop == null && clockWallpaperEnabled) {
+            applyHomeWallpaperFallback();
+        } else {
+            ExpressiveGlass.setPanelBackdrop(mediaCard, wallpaperBackdrop);
+            if (liquidClockView != null) liquidClockView.setCustomBackdrop(wallpaperBackdrop);
+        }
         if (videoView != null) videoView.animate().alpha(0f).setDuration(500).start();
         if (videoScrim != null) videoScrim.animate().alpha(0f).setDuration(500).start();
         if (aerialLocationBox != null) aerialLocationBox.setVisibility(View.GONE);
@@ -1286,6 +1397,13 @@ final class ClockScene {
                     prevWash.recycle();
                 }
                 artWashView.animate().alpha(aerialVideoActive ? 0.14f : 0.32f).setDuration(900).start();
+                if (!aerialVideoActive && wallpaperBackdrop == null && tinyWash != null && !tinyWash.isRecycled()) {
+                    int rw = rootView.getWidth() > 0 ? rootView.getWidth() : 1920;
+                    int rh = rootView.getHeight() > 0 ? rootView.getHeight() : 1080;
+                    ExpressiveGlass.RefractionBackdrop washBg = ExpressiveGlass.wrapBackdrop(tinyWash, tinyWash, rw, rh);
+                    ExpressiveGlass.setPanelBackdrop(mediaCard, washBg);
+                    if (liquidClockView != null) liquidClockView.setCustomBackdrop(washBg);
+                }
             } else {
                 Drawable icon = loadAppIcon(pkg);
                 int accent = AppAdapter.vividColor(icon);
@@ -1371,6 +1489,86 @@ final class ClockScene {
         }
     }
 
+    /** Uses Home's already-decoded wallpaper (e.g. Picsum or static photo) as instant Frame-0 refraction until disk decode finishes. */
+    private void applyHomeWallpaperBackdropSeedIfEmpty() {
+        if (wallpaperBackdrop != null) return;
+        ExpressiveGlass.RefractionBackdrop homeWp = ExpressiveGlass.homeWallpaperRefraction();
+        if (homeWp != null && !homeWp.sharp.isRecycled() && !homeWp.blur.isRecycled()) {
+            wallpaperBackdrop = homeWp;
+            wallpaperBackdropOwned = false;
+            if (!aerialVideoActive) {
+                ExpressiveGlass.setPanelBackdrop(mediaCard, homeWp);
+                if (liquidClockView != null) liquidClockView.setCustomBackdrop(homeWp);
+            }
+        }
+    }
+
+    /**
+     * When no local wallpaper file is active (e.g. Home is displaying an online Picsum photo or Aerial
+     * is disabled/unavailable), mirrors Home's active photo into both the screensaver background and the
+     * Liquid Glass backdrop of mediaCard + LiquidClockView.
+     */
+    private void applyHomeWallpaperFallback() {
+        ExpressiveGlass.RefractionBackdrop homeWp = ExpressiveGlass.homeWallpaperRefraction();
+        if (homeWp == null || homeWp.sharp.isRecycled() || homeWp.blur.isRecycled()) return;
+        Resources res = wallpaperRes != null ? wallpaperRes : rootView.getResources();
+        DisplayMetrics dm = res.getDisplayMetrics();
+        int w = dm.widthPixels, h = dm.heightPixels;
+        int shade = wallpaperShade;
+        wallpaperShown = true;
+        GradientDrawable vignette = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x42000000, 0x1A000000, 0x6E000000});
+        wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        wallpaperView.setImageDrawable(new LayerDrawable(new Drawable[]{
+                new BitmapDrawable(res, homeWp.sharp),
+                new ColorDrawable(shade),
+                vignette}));
+        setGlow(glowColor);
+        // Set shared Home backdrop immediately on Frame 0, then refine with matching screensaver dim shade off-thread.
+        ExpressiveGlass.RefractionBackdrop prevOwned = wallpaperBackdropOwned ? wallpaperBackdrop : null;
+        wallpaperBackdrop = homeWp;
+        wallpaperBackdropOwned = false;
+        if (!aerialVideoActive) {
+            ExpressiveGlass.setPanelBackdrop(mediaCard, homeWp);
+            if (liquidClockView != null) liquidClockView.setCustomBackdrop(homeWp);
+        }
+        if (prevOwned != null) {
+            ExpressiveGlass.runOnRefractThread(() -> {
+                if (!prevOwned.sharp.isRecycled()) prevOwned.sharp.recycle();
+                if (!prevOwned.blur.isRecycled()) prevOwned.blur.recycle();
+            });
+        }
+        if (shade != 0) {
+            final int gen = ++wallpaperGeneration;
+            ExpressiveGlass.runOnRefractThread(() -> {
+                if (homeWp.sharp.isRecycled()) return;
+                ExpressiveGlass.RefractionBackdrop shaded =
+                        buildWallpaperRefraction(homeWp.sharp, shade, w, h, false);
+                if (shaded == null) return;
+                handler.post(() -> {
+                    if (!started || gen != wallpaperGeneration) {
+                        if (!shaded.sharp.isRecycled()) shaded.sharp.recycle();
+                        if (!shaded.blur.isRecycled()) shaded.blur.recycle();
+                        return;
+                    }
+                    ExpressiveGlass.RefractionBackdrop oldOwned = wallpaperBackdropOwned ? wallpaperBackdrop : null;
+                    wallpaperBackdrop = shaded;
+                    wallpaperBackdropOwned = true;
+                    if (!aerialVideoActive) {
+                        ExpressiveGlass.setPanelBackdrop(mediaCard, shaded);
+                        if (liquidClockView != null) liquidClockView.setCustomBackdrop(shaded);
+                    }
+                    if (oldOwned != null && oldOwned != shaded) {
+                        ExpressiveGlass.runOnRefractThread(() -> {
+                            if (!oldOwned.sharp.isRecycled()) oldOwned.sharp.recycle();
+                            if (!oldOwned.blur.isRecycled()) oldOwned.blur.recycle();
+                        });
+                    }
+                });
+            });
+        }
+    }
+
     private void loadWallpaper() {
         File file = wallpaperFile;
         int shade = wallpaperShade;
@@ -1381,8 +1579,9 @@ final class ClockScene {
         new Thread(() -> {
             Bitmap bmp = decode(file, w, h);
             if (bmp == null) return;
-            // Build matching dimmed backdrop for mediaCard's Liquid Glass refraction when Aerial video is off.
-            ExpressiveGlass.RefractionBackdrop wpBg = buildWallpaperRefraction(bmp, shade, w, h);
+            boolean fitCenter = usingImmichPhotos && bmp.getHeight() > bmp.getWidth();
+            // Build matching dimmed backdrop for mediaCard & LiquidClockView when Aerial video is off.
+            ExpressiveGlass.RefractionBackdrop wpBg = buildWallpaperRefraction(bmp, shade, w, h, fitCenter);
             handler.post(() -> {
                 if (generation != wallpaperGeneration || wallpaperShown) {
                     bmp.recycle();
@@ -1393,22 +1592,23 @@ final class ClockScene {
                     return;
                 }
                 wallpaperShown = true;
-                ExpressiveGlass.RefractionBackdrop oldWpBg = wallpaperBackdrop;
+                ExpressiveGlass.RefractionBackdrop oldOwned = wallpaperBackdropOwned ? wallpaperBackdrop : null;
                 wallpaperBackdrop = wpBg;
+                wallpaperBackdropOwned = (wpBg != null);
                 if (!aerialVideoActive && wpBg != null) {
                     ExpressiveGlass.setPanelBackdrop(mediaCard, wpBg);
                     if (liquidClockView != null) liquidClockView.setCustomBackdrop(wpBg);
                 }
-                if (oldWpBg != null && oldWpBg != wpBg) {
+                if (oldOwned != null && oldOwned != wpBg) {
                     ExpressiveGlass.runOnRefractThread(() -> {
-                        if (!oldWpBg.sharp.isRecycled()) oldWpBg.sharp.recycle();
-                        if (!oldWpBg.blur.isRecycled()) oldWpBg.blur.recycle();
+                        if (!oldOwned.sharp.isRecycled()) oldOwned.sharp.recycle();
+                        if (!oldOwned.blur.isRecycled()) oldOwned.blur.recycle();
                     });
                 }
                 // Soft vertical vignette over the dimmed mood wallpaper keeps typography ultra-crisp.
                 GradientDrawable vignette = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                         new int[]{0x42000000, 0x1A000000, 0x6E000000});
-                wallpaperView.setScaleType(usingImmichPhotos && bmp.getHeight() > bmp.getWidth()
+                wallpaperView.setScaleType(fitCenter
                         ? ImageView.ScaleType.FIT_CENTER
                         : ImageView.ScaleType.CENTER_CROP);
                 wallpaperView.setImageDrawable(new LayerDrawable(new Drawable[]{
@@ -1421,24 +1621,41 @@ final class ClockScene {
     }
 
     @Nullable
-    private static ExpressiveGlass.RefractionBackdrop buildWallpaperRefraction(Bitmap src, int shade, int screenW, int screenH) {
+    private static ExpressiveGlass.RefractionBackdrop buildWallpaperRefraction(
+            Bitmap src, int shade, int screenW, int screenH, boolean fitCenter) {
         try {
             int sw = src.getWidth(), sh = src.getHeight();
-            Rect crop;
-            if (screenW > 0 && screenH > 0 && (long) sw * screenH > (long) screenW * sh) {
-                int cw = Math.max(1, Math.round(sh * (float) screenW / screenH));
-                int left = Math.max(0, (sw - cw) / 2);
-                crop = new Rect(left, 0, Math.min(sw, left + cw), sh);
-            } else if (screenW > 0 && screenH > 0) {
-                int ch = Math.max(1, Math.round(sw * (float) screenH / screenW));
-                int top = Math.max(0, (sh - ch) / 2);
-                crop = new Rect(0, top, sw, Math.min(sh, top + ch));
-            } else {
-                crop = new Rect(0, 0, sw, sh);
-            }
-            Bitmap sharp = Bitmap.createBitmap(ExpressiveGlass.REFRACT_SHARP_W, ExpressiveGlass.REFRACT_SHARP_H, Bitmap.Config.ARGB_8888);
+            int tier = ExpressiveGlass.refractResolutionTier();
+            int targetW = Math.max(ExpressiveGlass.REFRACT_SHARP_W,
+                    ExpressiveGlass.aerialSampleWidthForTier(tier, screenW, screenH));
+            int targetH = Math.max(ExpressiveGlass.REFRACT_SHARP_H,
+                    ExpressiveGlass.aerialSampleHeightForTier(tier, screenW, screenH));
+            Bitmap sharp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(sharp);
-            c.drawBitmap(src, crop, new Rect(0, 0, sharp.getWidth(), sharp.getHeight()), new Paint(Paint.FILTER_BITMAP_FLAG));
+            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+            if (fitCenter && sw > 0 && sh > 0) {
+                c.drawColor(Color.BLACK);
+                float scale = Math.min(targetW / (float) sw, targetH / (float) sh);
+                int dw = Math.max(1, Math.round(sw * scale));
+                int dh = Math.max(1, Math.round(sh * scale));
+                int dl = (targetW - dw) / 2;
+                int dt = (targetH - dh) / 2;
+                c.drawBitmap(src, null, new Rect(dl, dt, dl + dw, dt + dh), paint);
+            } else {
+                Rect crop;
+                if (screenW > 0 && screenH > 0 && (long) sw * screenH > (long) screenW * sh) {
+                    int cw = Math.max(1, Math.round(sh * (float) screenW / screenH));
+                    int left = Math.max(0, (sw - cw) / 2);
+                    crop = new Rect(left, 0, Math.min(sw, left + cw), sh);
+                } else if (screenW > 0 && screenH > 0) {
+                    int ch = Math.max(1, Math.round(sw * (float) screenH / screenW));
+                    int top = Math.max(0, (sh - ch) / 2);
+                    crop = new Rect(0, top, sw, Math.min(sh, top + ch));
+                } else {
+                    crop = new Rect(0, 0, sw, sh);
+                }
+                c.drawBitmap(src, crop, new Rect(0, 0, targetW, targetH), paint);
+            }
             if (shade != 0) c.drawColor(shade);
             Bitmap blur = ExpressiveGlass.makeFastBlurred(sharp, ExpressiveGlass.REFRACT_BLUR_W, ExpressiveGlass.REFRACT_BLUR_H, true);
             if (blur == null) {

@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">สมดุล</string>
     <string name="fs_refract_res_high">สูง</string>
     <string name="fs_refract_res_ultra">อัลตรา</string>
+    <string name="fs_refract_res_native">เนทีฟ</string>
     <string name="fs_refract_hz_home_label">รีเฟรช — ด็อกและปุ่มด้านบน</string>
     <string name="fs_refract_hz_modals_label">รีเฟรช — หน้าต่างและส่วนเสริม</string>
     <string name="fs_refract_hz_basic_label">รีเฟรช — โหมดพื้นฐาน (ไม่ใช้เลนส์)</string>

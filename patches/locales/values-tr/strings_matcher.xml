@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Dengeli</string>
     <string name="fs_refract_res_high">Yüksek</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Doğal</string>
     <string name="fs_refract_hz_home_label">Yenileme — Dock ve düğmeler</string>
     <string name="fs_refract_hz_modals_label">Yenileme — Pencereler ve eklentiler</string>
     <string name="fs_refract_hz_basic_label">Yenileme — Temel mod (optiksiz)</string>

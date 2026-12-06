@@ -33,15 +33,22 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.security.MessageDigest;
+import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 /**
  * GitHub Releases OTA self-updater for {@code com.gathin.tvhome} and installed modular add-ons.
@@ -571,44 +578,249 @@ final class SelfUpdater {
         }
     }
 
+    private static final int APK_SIG_BLOCK_V2_ID = 0x7109871a;
+    private static final int APK_SIG_BLOCK_V3_ID = 0xf05368c0;
+    private static final byte[] APK_SIG_BLOCK_MAGIC = new byte[]{
+            'A', 'P', 'K', ' ', 'S', 'i', 'g', ' ', 'B', 'l', 'o', 'c', 'k', ' ', '4', '2'
+    };
+
+    /**
+     * Flags for reading APK/package signing certificates across Android 8-15.
+     * Android 9 (API 28, e.g. Xiaomi Mi Box S) has an AOSP bug in ApplicationPackageManager.getPackageArchiveInfo()
+     * where passing only GET_SIGNING_CERTIFICATES skips collectCertificates() and leaves signingInfo/signatures null.
+     */
+    @SuppressWarnings("deprecation")
+    static int signatureLookupFlags(int sdkInt) {
+        return sdkInt >= 28
+                ? (PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES)
+                : PackageManager.GET_SIGNATURES;
+    }
+
     @SuppressWarnings("deprecation")
     private static void verifyApkSignatureAndVersion(Context app, String expectedPackage, File apk) throws Exception {
         PackageManager pm = app.getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= 28
-                ? PackageManager.GET_SIGNING_CERTIFICATES
-                : PackageManager.GET_SIGNATURES;
-        PackageInfo archive = pm.getPackageArchiveInfo(apk.getPath(), flags);
+        int flags = signatureLookupFlags(Build.VERSION.SDK_INT);
+        PackageInfo archive = readArchivePackageInfo(pm, apk.getPath(), flags);
         if (archive == null) throw new IOException("Invalid APK file");
         if (!expectedPackage.equals(archive.packageName)) {
             throw new IOException("APK package mismatch: " + archive.packageName);
         }
         String archiveCert = certSha256(archive);
         if (archiveCert.isEmpty()) {
+            // Pure-Java fallback (APK Signing Block v2/v3 + JAR v1) for OEM ROMs whose getPackageArchiveInfo
+            // fails to populate signingInfo/signatures (e.g. Android 9/10 TV boxes).
+            archiveCert = extractApkCertSha256(apk);
+        }
+        if (archiveCert.isEmpty()) {
             throw new IOException("Downloaded APK has no readable signing certificate");
         }
-        PackageInfo current = null;
-        try {
-            current = pm.getPackageInfo(expectedPackage, flags);
-        } catch (PackageManager.NameNotFoundException ignored) {
-        }
+        PackageInfo current = readInstalledPackageInfo(pm, expectedPackage, flags);
         if (current != null) {
             long currentCode = Build.VERSION.SDK_INT >= 28 ? current.getLongVersionCode() : current.versionCode;
             long archiveCode = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
             if (archiveCode < currentCode) {
                 throw new IOException("Downloaded APK has an older versionCode");
             }
-            String installedCert = certSha256(current);
+            String installedCert = readInstalledCertSha256(pm, current, expectedPackage);
             if (installedCert.isEmpty() || !installedCert.equals(archiveCert)) {
                 throw new IOException("Signing certificate mismatch — installed build uses a different signing key");
             }
         } else {
             // Fresh install of an official Matcher add-on: require exact match with Matcher launcher's own signing key!
-            PackageInfo selfInfo = pm.getPackageInfo(app.getPackageName(), flags);
-            String selfCert = certSha256(selfInfo);
+            PackageInfo selfInfo = readInstalledPackageInfo(pm, app.getPackageName(), flags);
+            String selfCert = selfInfo != null ? readInstalledCertSha256(pm, selfInfo, app.getPackageName()) : "";
             if (selfCert.isEmpty() || !selfCert.equals(archiveCert)) {
                 throw new IOException("Add-on signing certificate does not match Matcher launcher");
             }
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Nullable
+    private static PackageInfo readArchivePackageInfo(PackageManager pm, String apkPath, int primaryFlags) {
+        PackageInfo info = pm.getPackageArchiveInfo(apkPath, primaryFlags);
+        if (info != null && !certSha256(info).isEmpty()) return info;
+        PackageInfo legacy = pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNATURES);
+        if (legacy != null && !certSha256(legacy).isEmpty()) return legacy;
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageInfo modern = pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES);
+            if (modern != null && !certSha256(modern).isEmpty()) return modern;
+            if (info == null) info = modern;
+        }
+        return info != null ? info : legacy;
+    }
+
+    @Nullable
+    private static PackageInfo readInstalledPackageInfo(PackageManager pm, String pkg, int flags) {
+        try {
+            return pm.getPackageInfo(pkg, flags);
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String readInstalledCertSha256(PackageManager pm, PackageInfo info, String pkg) {
+        String cert = certSha256(info);
+        if (!cert.isEmpty()) return cert;
+        try {
+            PackageInfo legacy = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+            cert = certSha256(legacy);
+            if (!cert.isEmpty()) return cert;
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        if (info.applicationInfo != null && info.applicationInfo.sourceDir != null) {
+            return extractApkCertSha256(new File(info.applicationInfo.sourceDir));
+        }
+        return "";
+    }
+
+    /**
+     * Pure-Java X.509 signing certificate SHA-256 extractor supporting APK Signature Scheme v2/v3
+     * (ZIP APK Signing Block) with JAR v1 fallback. Used only if Android's PackageManager omits
+     * signatures on older or OEM-modified Android TV builds; Android PackageInstaller still enforces
+     * full cryptographic signature verification on install.
+     */
+    static String extractApkCertSha256(@Nullable File apk) {
+        if (apk == null || !apk.isFile()) return "";
+        String v23 = extractApkSigningBlockCertSha256(apk);
+        if (!v23.isEmpty()) return v23;
+        return extractJarCertSha256(apk);
+    }
+
+    static String extractApkSigningBlockCertSha256(File apk) {
+        try (RandomAccessFile raf = new RandomAccessFile(apk, "r")) {
+            long fileLen = raf.length();
+            if (fileLen < 22L) return "";
+            int searchLen = (int) Math.min(fileLen, 65557L);
+            byte[] tail = new byte[searchLen];
+            raf.seek(fileLen - searchLen);
+            raf.readFully(tail);
+            ByteBuffer tb = ByteBuffer.wrap(tail).order(ByteOrder.LITTLE_ENDIAN);
+            int eocdPos = -1;
+            for (int pos = searchLen - 22; pos >= 0; pos--) {
+                if (tb.getInt(pos) == 0x06054b50) {
+                    int commentLen = tb.getShort(pos + 20) & 0xFFFF;
+                    if (pos + 22 + commentLen == searchLen) {
+                        eocdPos = pos;
+                        break;
+                    }
+                }
+            }
+            if (eocdPos < 0) return "";
+            long cdOffset = tb.getInt(eocdPos + 16) & 0xFFFFFFFFL;
+            if (cdOffset < 32L || cdOffset > fileLen - 22L) return "";
+
+            byte[] footerBytes = new byte[24];
+            raf.seek(cdOffset - 24L);
+            raf.readFully(footerBytes);
+            for (int i = 0; i < 16; i++) {
+                if (footerBytes[8 + i] != APK_SIG_BLOCK_MAGIC[i]) return "";
+            }
+            ByteBuffer fb = ByteBuffer.wrap(footerBytes).order(ByteOrder.LITTLE_ENDIAN);
+            long blockSizeFooter = fb.getLong(0);
+            if (blockSizeFooter < 24L || blockSizeFooter > (8L << 20)) return "";
+            long totalSize = blockSizeFooter + 8L;
+            long blockStart = cdOffset - totalSize;
+            if (blockStart < 0L || totalSize > (8L << 20) + 8L) return "";
+
+            byte[] blockBytes = new byte[(int) totalSize];
+            raf.seek(blockStart);
+            raf.readFully(blockBytes);
+            ByteBuffer bb = ByteBuffer.wrap(blockBytes).order(ByteOrder.LITTLE_ENDIAN);
+            if (bb.getLong(0) != blockSizeFooter) return "";
+
+            int limit = (int) (totalSize - 24L);
+            int p = 8;
+            String foundV2 = "";
+            while (p + 12 <= limit) {
+                long pairLen = bb.getLong(p);
+                p += 8;
+                if (pairLen < 4L || pairLen > limit - p) break;
+                int pairId = bb.getInt(p);
+                int valOff = p + 4;
+                int valLen = (int) (pairLen - 4L);
+                if (pairId == APK_SIG_BLOCK_V3_ID) {
+                    String c = parseV2OrV3FirstCertSha256(bb, valOff, valLen);
+                    if (!c.isEmpty()) return c;
+                } else if (pairId == APK_SIG_BLOCK_V2_ID && foundV2.isEmpty()) {
+                    foundV2 = parseV2OrV3FirstCertSha256(bb, valOff, valLen);
+                }
+                p += (int) pairLen;
+            }
+            return foundV2;
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private static String parseV2OrV3FirstCertSha256(ByteBuffer bb, int off, int len) {
+        int end = off + len;
+        if (off < 0 || len < 24 || end > bb.limit()) return "";
+        int pos = off;
+        int signersLen = bb.getInt(pos);
+        pos += 4;
+        if (signersLen <= 0 || pos + signersLen > end) return "";
+        int signersEnd = pos + signersLen;
+
+        if (pos + 4 > signersEnd) return "";
+        int signerLen = bb.getInt(pos);
+        pos += 4;
+        if (signerLen <= 0 || pos + signerLen > signersEnd) return "";
+        int signerEnd = pos + signerLen;
+
+        if (pos + 4 > signerEnd) return "";
+        int signedDataLen = bb.getInt(pos);
+        pos += 4;
+        if (signedDataLen <= 0 || pos + signedDataLen > signerEnd) return "";
+        int signedDataEnd = pos + signedDataLen;
+
+        // Skip length-prefixed digests sequence
+        if (pos + 4 > signedDataEnd) return "";
+        int digestsLen = bb.getInt(pos);
+        pos += 4;
+        if (digestsLen < 0 || pos + digestsLen > signedDataEnd) return "";
+        pos += digestsLen;
+
+        // Read length-prefixed certificates sequence -> first X.509 DER certificate
+        if (pos + 4 > signedDataEnd) return "";
+        int certsLen = bb.getInt(pos);
+        pos += 4;
+        if (certsLen <= 4 || pos + certsLen > signedDataEnd) return "";
+        int certsEnd = pos + certsLen;
+
+        int certLen = bb.getInt(pos);
+        pos += 4;
+        if (certLen <= 0 || pos + certLen > certsEnd) return "";
+        byte[] certBytes = new byte[certLen];
+        bb.position(pos);
+        bb.get(certBytes);
+        return sha256Hex(certBytes);
+    }
+
+    private static String extractJarCertSha256(File apk) {
+        try (JarFile jf = new JarFile(apk, true)) {
+            byte[] buf = new byte[8192];
+            Enumeration<JarEntry> entries = jf.entries();
+            while (entries.hasMoreElements()) {
+                JarEntry je = entries.nextElement();
+                if (je.isDirectory()) continue;
+                String name = je.getName();
+                if (name.startsWith("META-INF/")) continue;
+                try (InputStream in = jf.getInputStream(je)) {
+                    while (in.read(buf) > 0) {
+                        // Drain entry to populate verified JarEntry certificates
+                    }
+                }
+                Certificate[] certs = je.getCertificates();
+                if (certs != null && certs.length > 0) {
+                    return sha256Hex(certs[0].getEncoded());
+                }
+                break;
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
     }
 
     @SuppressWarnings("deprecation")

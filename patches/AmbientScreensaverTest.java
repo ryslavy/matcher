@@ -132,4 +132,27 @@ public class AmbientScreensaverTest {
         AerialCatalog.Clip favOnly = AerialCatalog.selectClip(with4k, true, true, true, favs, null, rng);
         assertEquals("Favorites-only mode must honor pinned favorite", with4k.get(0).url, favOnly.url);
     }
+
+    @Test
+    public void screensaverSampleIntervalFollowsUserRefractionSliders() {
+        int prevHome = ExpressiveGlass.refractHomeHz();
+        int prevBasic = ExpressiveGlass.refractBasicHz();
+        boolean prevLive = ExpressiveGlass.isLiveMotionRefractionEnabled();
+        try {
+            ExpressiveGlass.setLiveMotionRefractionEnabled(true);
+            ExpressiveGlass.setRefractHomeHz(60);
+            ExpressiveGlass.setRefractBasicHz(30);
+            assertEquals(0L, ClockScene.screensaverSampleIntervalMs(true));
+            assertEquals(33L, ClockScene.screensaverSampleIntervalMs(false));
+
+            ExpressiveGlass.setRefractHomeHz(12);
+            ExpressiveGlass.setRefractBasicHz(8);
+            assertEquals(83L, ClockScene.screensaverSampleIntervalMs(true));
+            assertEquals(125L, ClockScene.screensaverSampleIntervalMs(false));
+        } finally {
+            ExpressiveGlass.setRefractHomeHz(prevHome);
+            ExpressiveGlass.setRefractBasicHz(prevBasic);
+            ExpressiveGlass.setLiveMotionRefractionEnabled(prevLive);
+        }
+    }
 }

@@ -377,7 +377,7 @@ public class ExpressiveGlassTest {
         boolean prevLive = ExpressiveGlass.isLiveMotionRefractionEnabled();
         try {
             assertEquals(0, ExpressiveGlass.clampRefractResolutionTier(-4));
-            assertEquals(3, ExpressiveGlass.clampRefractResolutionTier(99));
+            assertEquals(ExpressiveGlass.REFRACT_RES_TIER_NATIVE, ExpressiveGlass.clampRefractResolutionTier(99));
             assertEquals(240, ExpressiveGlass.aerialSampleWidthForTier(0));
             assertEquals(135, ExpressiveGlass.aerialSampleHeightForTier(0));
             assertEquals(320, ExpressiveGlass.aerialSampleWidthForTier(1));
@@ -386,6 +386,24 @@ public class ExpressiveGlassTest {
             assertEquals(270, ExpressiveGlass.aerialSampleHeightForTier(2));
             assertEquals(640, ExpressiveGlass.aerialSampleWidthForTier(3));
             assertEquals(360, ExpressiveGlass.aerialSampleHeightForTier(3));
+            assertEquals(960, ExpressiveGlass.aerialSampleWidthForTier(4));
+            assertEquals(540, ExpressiveGlass.aerialSampleHeightForTier(4));
+            assertEquals(1280, ExpressiveGlass.aerialSampleWidthForTier(5));
+            assertEquals(720, ExpressiveGlass.aerialSampleHeightForTier(5));
+            // Native tier resolves display dimensions capped proportionally at 1920x1080
+            assertEquals(1920, ExpressiveGlass.aerialSampleWidthForTier(6, 1920, 1080));
+            assertEquals(1080, ExpressiveGlass.aerialSampleHeightForTier(6, 1920, 1080));
+            assertEquals(1920, ExpressiveGlass.aerialSampleWidthForTier(6, 3840, 2160));
+            assertEquals(1080, ExpressiveGlass.aerialSampleHeightForTier(6, 3840, 2160));
+            assertEquals(1280, ExpressiveGlass.aerialSampleWidthForTier(6, 1280, 720));
+            assertEquals(720, ExpressiveGlass.aerialSampleHeightForTier(6, 1280, 720));
+            // Decoupled blur plane stays capped at 480x270; add-on SHM plane caps at 960x540
+            assertEquals(320, ExpressiveGlass.aerialBlurWidthForSample(320));
+            assertEquals(480, ExpressiveGlass.aerialBlurWidthForSample(1920));
+            assertEquals(270, ExpressiveGlass.aerialBlurHeightForSample(1080));
+            assertEquals(640, ExpressiveGlass.shmWidthForSample(640));
+            assertEquals(960, ExpressiveGlass.shmWidthForSample(1920));
+            assertEquals(540, ExpressiveGlass.shmHeightForSample(1080));
 
             ExpressiveGlass.setRefractResolutionTier(2);
             assertEquals(480, ExpressiveGlass.aerialSampleWidth());
@@ -395,8 +413,13 @@ public class ExpressiveGlassTest {
 
             assertEquals(15, ExpressiveGlass.clampToStep(14, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
             assertEquals(2, ExpressiveGlass.clampToStep(0, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
-            assertEquals(20, ExpressiveGlass.clampToStep(60, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
+            assertEquals(60, ExpressiveGlass.clampToStep(60, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
+            assertEquals(60, ExpressiveGlass.clampToStep(120, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
+            assertEquals(60, ExpressiveGlass.clampToStep(60, ExpressiveGlass.REFRACT_HZ_MODALS_STEPS));
+            assertEquals(60, ExpressiveGlass.clampToStep(60, ExpressiveGlass.REFRACT_HZ_BASIC_STEPS));
             assertEquals(4, ExpressiveGlass.stepIndex(15, ExpressiveGlass.REFRACT_HZ_HOME_STEPS));
+            assertEquals(0L, ExpressiveGlass.hzToIntervalMs(60));
+            assertEquals(33L, ExpressiveGlass.hzToIntervalMs(30));
 
             ExpressiveGlass.setLiveMotionRefractionEnabled(true);
             ExpressiveGlass.setRefractHomeHz(20);
@@ -406,6 +429,14 @@ public class ExpressiveGlassTest {
             assertEquals(200L, ExpressiveGlass.aerialSampleIntervalMs(true));
             assertEquals(125L, ExpressiveGlass.aerialBasicSampleIntervalMs(false));
             assertEquals(250L, ExpressiveGlass.aerialBasicSampleIntervalMs(true));
+
+            ExpressiveGlass.setRefractHomeHz(60);
+            ExpressiveGlass.setRefractModalHz(60);
+            ExpressiveGlass.setRefractBasicHz(60);
+            assertEquals(0L, ExpressiveGlass.aerialSampleIntervalMs(false));
+            assertEquals(0L, ExpressiveGlass.aerialSampleIntervalMs(true));
+            assertEquals(0L, ExpressiveGlass.aerialBasicSampleIntervalMs(false));
+            assertEquals(33L, ExpressiveGlass.aerialBasicSampleIntervalMs(true));
 
             ExpressiveGlass.setLiveMotionRefractionEnabled(false);
             assertEquals(330L, ExpressiveGlass.aerialSampleIntervalMs(false));
@@ -417,6 +448,27 @@ public class ExpressiveGlassTest {
             ExpressiveGlass.setRefractBasicHz(prevBasic);
             ExpressiveGlass.setLiveMotionRefractionEnabled(prevLive);
         }
+    }
+
+    @Test
+    public void downsampleArgbPreservesCornerAndCenterPixels() {
+        int sw = 8, sh = 4;
+        int[] src = new int[sw * sh];
+        for (int y = 0; y < sh; y++) {
+            for (int x = 0; x < sw; x++) {
+                boolean right = x >= sw / 2;
+                boolean bottom = y >= sh / 2;
+                src[y * sw + x] = !right && !bottom ? 0xFFFF0000
+                        : right && !bottom ? 0xFF00FF00
+                        : !right ? 0xFF0000FF : 0xFFFFFFFF;
+            }
+        }
+        int[] dst = new int[2 * 2];
+        ExpressiveGlass.downsampleArgb(src, sw, sh, dst, 2, 2);
+        assertEquals(0xFFFF0000, dst[0]);
+        assertEquals(0xFF00FF00, dst[1]);
+        assertEquals(0xFF0000FF, dst[2]);
+        assertEquals(0xFFFFFFFF, dst[3]);
     }
 
     @Test

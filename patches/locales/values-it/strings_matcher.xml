@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Bilanciata</string>
     <string name="fs_refract_res_high">Alta</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Nativa</string>
     <string name="fs_refract_hz_home_label">Frequenza — Dock e pulsanti</string>
     <string name="fs_refract_hz_modals_label">Frequenza — Finestre e moduli</string>
     <string name="fs_refract_hz_basic_label">Frequenza — Modalità base (senza ottica)</string>

@@ -154,11 +154,23 @@ jobs:
           VCODE="${{ steps.ver.outputs.version_code }}"
           APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
 
-          # 1. Universal Launcher APK
+          # 1. Universal Launcher APK (re-sign with v1+v2+v3 for full Android 8-15 compatibility)
           (cd cleanyourtv/launcher && ./gradlew assembleRelease --no-daemon --console=plain \
             -PmatcherVersion="$VER" -PmatcherVersionCode="$VCODE")
           cp cleanyourtv/launcher/app/build/outputs/apk/release/app-release.apk \
             "dist/matcher-launcher-v${VER}.apk"
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            "$APKSIGNER" sign \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --v4-signing-enabled false \
+              --ks "$RELEASE_KEYSTORE_PATH" \
+              --ks-pass "env:RELEASE_KEYSTORE_PASSWORD" \
+              --ks-key-alias "$RELEASE_KEY_ALIAS" \
+              --key-pass "env:RELEASE_KEY_PASSWORD" \
+              "dist/matcher-launcher-v${VER}.apk"
+          fi
 
           # 2. All 8 GlassKit Add-ons (sync versionCode/versionName to release tag & sign with same stable key)
           ADDONS="brightness sleep-timer headphones bluetooth-connect quiet-hours weather world-clock capacity-stats"
@@ -180,6 +192,9 @@ jobs:
             cp "$SRC_APK" "$DST_APK"
             if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
               "$APKSIGNER" sign \
+                --v1-signing-enabled true \
+                --v2-signing-enabled true \
+                --v3-signing-enabled true \
                 --v4-signing-enabled false \
                 --ks "$RELEASE_KEYSTORE_PATH" \
                 --ks-pass "env:RELEASE_KEYSTORE_PASSWORD" \

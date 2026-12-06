@@ -315,6 +315,101 @@ public class NewFeaturesTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
+    public void selfUpdaterSignatureFlagsAndV2V3SigningBlockCertExtraction() throws Exception {
+        // Android 9 (API 28) AOSP bug requires GET_SIGNATURES alongside GET_SIGNING_CERTIFICATES
+        int flags28 = SelfUpdater.signatureLookupFlags(28);
+        assertTrue((flags28 & android.content.pm.PackageManager.GET_SIGNATURES) != 0);
+        assertTrue((flags28 & android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES) != 0);
+        assertEquals(android.content.pm.PackageManager.GET_SIGNATURES, SelfUpdater.signatureLookupFlags(26));
+
+        byte[] fakeCertV2 = "MATCHER-TEST-X509-DER-V2".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] fakeCertV3 = "MATCHER-TEST-X509-DER-V3".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        java.io.File tmpV2 = buildSyntheticSignedZip(0x7109871a, fakeCertV2);
+        java.io.File tmpV3 = buildSyntheticSignedZip(0xf05368c0, fakeCertV3);
+        java.io.File bad = java.io.File.createTempFile("matcher-bad-", ".apk");
+        try {
+            assertEquals(SelfUpdater.sha256Hex(fakeCertV2), SelfUpdater.extractApkCertSha256(tmpV2));
+            assertEquals(SelfUpdater.sha256Hex(fakeCertV3), SelfUpdater.extractApkCertSha256(tmpV3));
+            assertEquals("", SelfUpdater.extractApkCertSha256(bad));
+            assertEquals("", SelfUpdater.extractApkCertSha256(null));
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            tmpV2.delete();
+            //noinspection ResultOfMethodCallIgnored
+            tmpV3.delete();
+            //noinspection ResultOfMethodCallIgnored
+            bad.delete();
+        }
+    }
+
+    private static java.io.File buildSyntheticSignedZip(int schemeId, byte[] certBytes) throws Exception {
+        java.io.ByteArrayOutputStream certSeq = new java.io.ByteArrayOutputStream();
+        writeLeInt(certSeq, certBytes.length);
+        certSeq.write(certBytes);
+        byte[] certsPayload = certSeq.toByteArray();
+
+        java.io.ByteArrayOutputStream signedData = new java.io.ByteArrayOutputStream();
+        writeLeInt(signedData, 0); // empty digests
+        writeLeInt(signedData, certsPayload.length);
+        signedData.write(certsPayload);
+        byte[] signedDataBytes = signedData.toByteArray();
+
+        java.io.ByteArrayOutputStream signer = new java.io.ByteArrayOutputStream();
+        writeLeInt(signer, signedDataBytes.length);
+        signer.write(signedDataBytes);
+        byte[] signerBytes = signer.toByteArray();
+
+        java.io.ByteArrayOutputStream signerEntry = new java.io.ByteArrayOutputStream();
+        writeLeInt(signerEntry, signerBytes.length);
+        signerEntry.write(signerBytes);
+        byte[] signerEntryBytes = signerEntry.toByteArray();
+
+        java.io.ByteArrayOutputStream schemeVal = new java.io.ByteArrayOutputStream();
+        writeLeInt(schemeVal, signerEntryBytes.length);
+        schemeVal.write(signerEntryBytes);
+        byte[] schemeValBytes = schemeVal.toByteArray();
+
+        // APK Signing Block: [size64] [pairLen64, pairId32, pairVal] [size64] ["APK Sig Block 42"]
+        long pairLen = 4L + schemeValBytes.length;
+        long blockSizeFooter = 8L + pairLen + 24L;
+        java.io.ByteArrayOutputStream block = new java.io.ByteArrayOutputStream();
+        writeLeLong(block, blockSizeFooter);
+        writeLeLong(block, pairLen);
+        writeLeInt(block, schemeId);
+        block.write(schemeValBytes);
+        writeLeLong(block, blockSizeFooter);
+        block.write("APK Sig Block 42".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        byte[] blockBytes = block.toByteArray();
+
+        java.io.File out = java.io.File.createTempFile("matcher-sig-", ".apk");
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+            byte[] dummyPrefix = new byte[16];
+            fos.write(dummyPrefix);
+            fos.write(blockBytes);
+            int cdOffset = dummyPrefix.length + blockBytes.length;
+            // Minimal ZIP EOCD (22 bytes, commentLen=0, cdOffset pointing right after APK Sig Block)
+            java.nio.ByteBuffer eocd = java.nio.ByteBuffer.allocate(22).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            eocd.putInt(0, 0x06054b50);
+            eocd.putInt(16, cdOffset);
+            eocd.putShort(20, (short) 0);
+            fos.write(eocd.array());
+        }
+        return out;
+    }
+
+    private static void writeLeInt(java.io.ByteArrayOutputStream out, int v) {
+        out.write(v & 0xFF);
+        out.write((v >>> 8) & 0xFF);
+        out.write((v >>> 16) & 0xFF);
+        out.write((v >>> 24) & 0xFF);
+    }
+
+    private static void writeLeLong(java.io.ByteArrayOutputStream out, long v) {
+        for (int i = 0; i < 8; i++) out.write((int) ((v >>> (i * 8)) & 0xFFL));
+    }
+
+    @Test
     public void picsumWallpapersUrlRedirectMagicAndIntervalValidation() {
         assertTrue(PicsumWallpapers.isAllowedHttpsUrl("https://picsum.photos/1920/1080"));
         assertTrue(PicsumWallpapers.isAllowedHttpsUrl("https://fastly.picsum.photos/id/10/1920/1080.jpg?hmac=abc"));

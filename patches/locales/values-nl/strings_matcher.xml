@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Gebalanceerd</string>
     <string name="fs_refract_res_high">Hoog</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Origineel</string>
     <string name="fs_refract_hz_home_label">Verversing — Dock &amp; knoppen</string>
     <string name="fs_refract_hz_modals_label">Verversing — Vensters &amp; add-ons</string>
     <string name="fs_refract_hz_basic_label">Verversing — Basismodus (zonder optiek)</string>

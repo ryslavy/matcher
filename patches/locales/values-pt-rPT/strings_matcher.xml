@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Equilibrada</string>
     <string name="fs_refract_res_high">Alta</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Nativa</string>
     <string name="fs_refract_hz_home_label">Taxa — Dock e botões</string>
     <string name="fs_refract_hz_modals_label">Taxa — Janelas e módulos</string>
     <string name="fs_refract_hz_basic_label">Taxa — Modo básico (sem ótica)</string>

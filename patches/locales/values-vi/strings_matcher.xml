@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Cân bằng</string>
     <string name="fs_refract_res_high">Cao</string>
     <string name="fs_refract_res_ultra">Siêu nét</string>
+    <string name="fs_refract_res_native">Gốc</string>
     <string name="fs_refract_hz_home_label">Tần số — Thanh dock &amp; nút trên</string>
     <string name="fs_refract_hz_modals_label">Tần số — Cửa sổ &amp; tiện ích</string>
     <string name="fs_refract_hz_basic_label">Tần số — Chế độ cơ bản (tắt quang học)</string>

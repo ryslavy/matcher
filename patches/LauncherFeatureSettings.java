@@ -123,6 +123,13 @@ final class LauncherFeatureSettings {
         }
     }
 
+    void refreshActiveDialogBackdrop() {
+        Dialog d = activeDialog;
+        if (d != null && d.isShowing() && d.getWindow() != null) {
+            ExpressiveGlass.invalidateLiquidPanels(d.getWindow().getDecorView());
+        }
+    }
+
     private void buildAll() {
         // ---- Tab 0: Appearance & Liquid Glass ----
         activeTarget = tabHosts.appearanceDynamic;
@@ -1866,9 +1873,10 @@ final class LauncherFeatureSettings {
     }
 
     private String refractQualitySummary() {
+        android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         int tier = FeaturePrefs.refractResolutionTier(activity);
-        int w = ExpressiveGlass.aerialSampleWidthForTier(tier);
-        int h = ExpressiveGlass.aerialSampleHeightForTier(tier);
+        int w = ExpressiveGlass.aerialSampleWidthForTier(tier, dm.widthPixels, dm.heightPixels);
+        int h = ExpressiveGlass.aerialSampleHeightForTier(tier, dm.widthPixels, dm.heightPixels);
         return w + "\u00D7" + h + " \u00B7 "
                 + FeaturePrefs.refractHomeHz(activity) + "/"
                 + FeaturePrefs.refractModalHz(activity) + "/"
@@ -1921,7 +1929,8 @@ final class LauncherFeatureSettings {
             refresh();
         };
 
-        final int[] resIndices = {0, 1, 2, 3};
+        final android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        final int[] resIndices = {0, 1, 2, 3, 4, 5, 6};
         final int[] resLabelRes = {
                 R.string.fs_refract_res_low,
                 R.string.fs_refract_res_balanced,
@@ -1930,9 +1939,21 @@ final class LauncherFeatureSettings {
         };
         View firstSlider = addQualitySliderRow(rows, R.string.fs_refract_res_label, resIndices,
                 () -> FeaturePrefs.refractResolutionTier(activity),
-                idx -> activity.getString(resLabelRes[idx]) + " ("
-                        + ExpressiveGlass.aerialSampleWidthForTier(idx) + "\u00D7"
-                        + ExpressiveGlass.aerialSampleHeightForTier(idx) + ")",
+                idx -> {
+                    int w = ExpressiveGlass.aerialSampleWidthForTier(idx, dm.widthPixels, dm.heightPixels);
+                    int h = ExpressiveGlass.aerialSampleHeightForTier(idx, dm.widthPixels, dm.heightPixels);
+                    String name;
+                    if (idx < resLabelRes.length) {
+                        name = activity.getString(resLabelRes[idx]);
+                    } else if (idx == 4) {
+                        name = "qHD";
+                    } else if (idx == 5) {
+                        name = "HD";
+                    } else {
+                        name = activity.getString(R.string.fs_refract_res_native);
+                    }
+                    return name + " (" + w + "\u00D7" + h + ")";
+                },
                 val -> {
                     FeaturePrefs.setRefractResolutionTier(activity, val);
                     applyLive.run();

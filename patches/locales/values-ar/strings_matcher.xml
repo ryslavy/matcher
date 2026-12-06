@@ -335,6 +335,7 @@
     <string name="fs_refract_res_balanced">متوازن</string>
     <string name="fs_refract_res_high">عالي</string>
     <string name="fs_refract_res_ultra">فائق</string>
+    <string name="fs_refract_res_native">أصلية</string>
     <string name="fs_refract_hz_home_label">التحديث — الشريط والأزرار</string>
     <string name="fs_refract_hz_modals_label">التحديث — النوافذ والإضافات</string>
     <string name="fs_refract_hz_basic_label">التحديث — الوضع الأساسي (دون بصريات)</string>

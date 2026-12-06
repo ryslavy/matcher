@@ -336,6 +336,7 @@
     <string name="fs_refract_res_balanced">Balanced</string>
     <string name="fs_refract_res_high">High</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Native</string>
     <string name="fs_refract_hz_home_label">Refresh rate — Dock &amp; pills</string>
     <string name="fs_refract_hz_modals_label">Refresh rate — Windows &amp; add-ons</string>
     <string name="fs_refract_hz_basic_label">Refresh rate — Basic mode (no optics)</string>

@@ -68,6 +68,12 @@ public final class LauncherSettingsActivity extends Activity {
         if (a != null && !a.isFinishing() && !a.isDestroyed()) {
             if (a.overHome) {
                 ExpressiveGlass.invalidateLiquidPanels(a.backdrop);
+                if (a.subDialog != null && a.subDialog.isShowing() && a.subDialog.getWindow() != null) {
+                    ExpressiveGlass.invalidateLiquidPanels(a.subDialog.getWindow().getDecorView());
+                }
+                if (a.featureSettings != null) {
+                    a.featureSettings.refreshActiveDialogBackdrop();
+                }
             } else {
                 a.applyCapturedBackdrop(false, false);
             }

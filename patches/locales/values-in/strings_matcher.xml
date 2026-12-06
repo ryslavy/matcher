@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Seimbang</string>
     <string name="fs_refract_res_high">Tinggi</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Asli</string>
     <string name="fs_refract_hz_home_label">Penyegaran — Dock &amp; tombol</string>
     <string name="fs_refract_hz_modals_label">Penyegaran — Jendela &amp; add-on</string>
     <string name="fs_refract_hz_basic_label">Penyegaran — Mode dasar (tanpa optik)</string>

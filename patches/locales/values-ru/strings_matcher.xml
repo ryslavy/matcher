@@ -333,6 +333,7 @@
     <string name="fs_refract_res_balanced">Сбалансированное</string>
     <string name="fs_refract_res_high">Высокое</string>
     <string name="fs_refract_res_ultra">Ультра</string>
+    <string name="fs_refract_res_native">Нативное</string>
     <string name="fs_refract_hz_home_label">Частота — Док и кнопки</string>
     <string name="fs_refract_hz_modals_label">Частота — Окна и модули</string>
     <string name="fs_refract_hz_basic_label">Частота — Базовый режим (без оптики)</string>

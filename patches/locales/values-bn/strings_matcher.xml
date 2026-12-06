@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">সুষম</string>
     <string name="fs_refract_res_high">উচ্চ</string>
     <string name="fs_refract_res_ultra">আল্ট্রা</string>
+    <string name="fs_refract_res_native">নেটিভ</string>
     <string name="fs_refract_hz_home_label">রিফ্রেশ রেট — ডক ও পিলস</string>
     <string name="fs_refract_hz_modals_label">রিফ্রেশ রেট — উইন্ডো ও অ্যাড-অন</string>
     <string name="fs_refract_hz_basic_label">রিফ্রেশ রেট — বেসিক মোড (অপটিক্স ছাড়া)</string>

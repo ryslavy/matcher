@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">均衡</string>
     <string name="fs_refract_res_high">高</string>
     <string name="fs_refract_res_ultra">超高</string>
+    <string name="fs_refract_res_native">原生</string>
     <string name="fs_refract_hz_home_label">刷新率 — 底部栏与胶囊按钮</string>
     <string name="fs_refract_hz_modals_label">刷新率 — 窗口、菜单与插件</string>
     <string name="fs_refract_hz_basic_label">刷新率 — 基础模式（无光学）</string>

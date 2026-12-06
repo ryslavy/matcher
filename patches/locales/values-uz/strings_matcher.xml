@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Muvozanatli</string>
     <string name="fs_refract_res_high">Yuqori</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Asl</string>
     <string name="fs_refract_hz_home_label">Yangilanish — Dock va tugmalar</string>
     <string name="fs_refract_hz_modals_label">Yangilanish — Oynalar va modullar</string>
     <string name="fs_refract_hz_basic_label">Yangilanish — Oddiy rejim (optikasiz)</string>

@@ -361,6 +361,7 @@ final class ExpressiveGlass {
     static final String SHM_INTERFACE_TOKEN = "com.gathin.tvhome.ILiveBackdropShm";
     static final int SHM_TX_GET_HANDLE = android.os.IBinder.FIRST_CALL_TRANSACTION + 17;
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
+    static final String ACTION_ADDON_BACKDROP_UPDATED = "com.gathin.tvhome.ACTION_ADDON_BACKDROP_UPDATED";
 
     /** Cross-process SharedMemory header layout for live ~15 Hz Aerial video+UI backdrop streaming into add-ons. */
     static final int SHM_MAGIC = 0x4D544C47; // "MTLG"
@@ -641,6 +642,14 @@ final class ExpressiveGlass {
     }
 
     static void setHomeWallpaperBackdrop(@Nullable Bitmap sharp, @Nullable Bitmap blur, int screenW, int screenH) {
+        // Invalidate any prior Home live-window snapshot, nested backdrop & cached add-on JPEG so open
+        // modals/popups (Media Mini-Player, Folders, Recents, Control Center, Settings) immediately switch
+        // to the newly loaded wallpaper instead of clinging to a stale PixelCopy of the old wallpaper.
+        homeLiveRefraction = null;
+        nestedRefraction = null;
+        nestedSourcePanel = null;
+        cachedJpegBytes = null;
+        cachedJpegVersion = -1;
         if (sharp == null || blur == null || sharp.isRecycled() || blur.isRecycled()) {
             homeWallpaperRefraction = null;
             return;
@@ -804,12 +813,20 @@ final class ExpressiveGlass {
         return 50L;
     }
 
-    static final int[] REFRACT_RES_W = {240, 320, 480, 640};
-    static final int[] REFRACT_RES_H = {135, 180, 270, 360};
-    static final int[] REFRACT_BLUR_R = {8, 10, 14, 18};
-    static final int[] REFRACT_HZ_HOME_STEPS = {2, 4, 8, 12, 15, 20};
-    static final int[] REFRACT_HZ_MODALS_STEPS = {1, 2, 4, 5, 8, 12};
-    static final int[] REFRACT_HZ_BASIC_STEPS = {1, 3, 5, 8, 12};
+    static final int REFRACT_RES_TIER_NATIVE = 6;
+    static final int MAX_AERIAL_NATIVE_W = 1920;
+    static final int MAX_AERIAL_NATIVE_H = 1080;
+    static final int MAX_AERIAL_BLUR_W = 480;
+    static final int MAX_AERIAL_BLUR_H = 270;
+    static final int MAX_SHM_W = 960;
+    static final int MAX_SHM_H = 540;
+
+    static final int[] REFRACT_RES_W = {240, 320, 480, 640, 960, 1280, 0};
+    static final int[] REFRACT_RES_H = {135, 180, 270, 360, 540, 720, 0};
+    static final int[] REFRACT_BLUR_R = {8, 10, 14, 14, 14, 14, 14};
+    static final int[] REFRACT_HZ_HOME_STEPS = {2, 4, 8, 12, 15, 20, 30, 45, 60};
+    static final int[] REFRACT_HZ_MODALS_STEPS = {1, 2, 4, 5, 8, 12, 15, 20, 30, 45, 60};
+    static final int[] REFRACT_HZ_BASIC_STEPS = {1, 3, 5, 8, 12, 15, 20, 30, 60};
 
     private static volatile boolean sharpCornersEnabled = false;
     private static volatile int refractResolutionTier = 1;
@@ -870,15 +887,80 @@ final class ExpressiveGlass {
     }
 
     static int aerialSampleWidthForTier(int tier) {
-        return REFRACT_RES_W[clampRefractResolutionTier(tier)];
+        return aerialSampleWidthForTier(tier, MAX_AERIAL_NATIVE_W, MAX_AERIAL_NATIVE_H);
     }
 
     static int aerialSampleHeightForTier(int tier) {
-        return REFRACT_RES_H[clampRefractResolutionTier(tier)];
+        return aerialSampleHeightForTier(tier, MAX_AERIAL_NATIVE_W, MAX_AERIAL_NATIVE_H);
+    }
+
+    static int aerialSampleWidthForTier(int tier, int screenW, int screenH) {
+        int t = clampRefractResolutionTier(tier);
+        int fixed = REFRACT_RES_W[t];
+        if (fixed > 0) return fixed;
+        int sw = screenW > 0 ? screenW : MAX_AERIAL_NATIVE_W;
+        int sh = screenH > 0 ? screenH : MAX_AERIAL_NATIVE_H;
+        float scale = Math.min(1f, Math.min(MAX_AERIAL_NATIVE_W / (float) sw, MAX_AERIAL_NATIVE_H / (float) sh));
+        int w = Math.max(240, Math.round(sw * scale));
+        return (w & ~1);
+    }
+
+    static int aerialSampleHeightForTier(int tier, int screenW, int screenH) {
+        int t = clampRefractResolutionTier(tier);
+        int fixed = REFRACT_RES_H[t];
+        if (fixed > 0) return fixed;
+        int sw = screenW > 0 ? screenW : MAX_AERIAL_NATIVE_W;
+        int sh = screenH > 0 ? screenH : MAX_AERIAL_NATIVE_H;
+        float scale = Math.min(1f, Math.min(MAX_AERIAL_NATIVE_W / (float) sw, MAX_AERIAL_NATIVE_H / (float) sh));
+        int h = Math.max(135, Math.round(sh * scale));
+        return (h & ~1);
     }
 
     static int aerialBlurRadiusForTier(int tier) {
         return REFRACT_BLUR_R[clampRefractResolutionTier(tier)];
+    }
+
+    /** Caps the soft blurred plane at 480x270 so even 720p / Native 1080p sharp sampling blurs in < 0.7 ms. */
+    static int aerialBlurWidthForSample(int sampleW) {
+        return Math.max(64, Math.min(sampleW, MAX_AERIAL_BLUR_W));
+    }
+
+    static int aerialBlurHeightForSample(int sampleH) {
+        return Math.max(36, Math.min(sampleH, MAX_AERIAL_BLUR_H));
+    }
+
+    /** Caps cross-process add-on SharedMemory planes at 960x540 (compatible with GlassKit & low ashmem footprint). */
+    static int shmWidthForSample(int sampleW) {
+        return Math.max(64, Math.min(sampleW, MAX_SHM_W));
+    }
+
+    static int shmHeightForSample(int sampleH) {
+        return Math.max(36, Math.min(sampleH, MAX_SHM_H));
+    }
+
+    /** Fast fixed-point nearest/center ARGB downsample (zero allocations, ~0.3 ms for 1920x1080 -> 480x270). */
+    static void downsampleArgb(int[] src, int sw, int sh, int[] dst, int dw, int dh) {
+        if (sw == dw && sh == dh) {
+            System.arraycopy(src, 0, dst, 0, Math.min(src.length, dst.length));
+            return;
+        }
+        int stepX = (sw << 16) / Math.max(1, dw);
+        int stepY = (sh << 16) / Math.max(1, dh);
+        int syFixed = stepY >> 1;
+        for (int y = 0; y < dh; y++) {
+            int sy = syFixed >>> 16;
+            if (sy >= sh) sy = sh - 1;
+            int srcRow = sy * sw;
+            int dstRow = y * dw;
+            int sxFixed = stepX >> 1;
+            for (int x = 0; x < dw; x++) {
+                int sx = sxFixed >>> 16;
+                if (sx >= sw) sx = sw - 1;
+                dst[dstRow + x] = src[srcRow + sx];
+                sxFixed += stepX;
+            }
+            syFixed += stepY;
+        }
     }
 
     static int aerialSampleWidth() {
@@ -918,6 +1000,7 @@ final class ExpressiveGlass {
     }
 
     static long hzToIntervalMs(int hz) {
+        if (hz >= 60) return 0L;
         return Math.max(16L, Math.round(1000.0 / Math.max(1, hz)));
     }
 

@@ -5,8 +5,10 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -122,6 +124,7 @@ final class GlassKit {
     private static final String SHM_INTERFACE_TOKEN = "com.gathin.tvhome.ILiveBackdropShm";
     private static final int SHM_TX_GET_HANDLE = IBinder.FIRST_CALL_TRANSACTION + 17;
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
+    static final String ACTION_ADDON_BACKDROP_UPDATED = "com.gathin.tvhome.ACTION_ADDON_BACKDROP_UPDATED";
 
     /** Cross-process SharedMemory header layout matching Launcher's ExpressiveGlass/WallpaperPlayer verbatim. */
     private static final int SHM_MAGIC = 0x4D544C47; // "MTLG"
@@ -137,7 +140,7 @@ final class GlassKit {
     private static final int SHM_OFF_SEED = 28;
     private static final int SHM_OFF_SCREEN_W = 32;
     private static final int SHM_OFF_SCREEN_H = 36;
-    private static final long SHM_POLL_MS = 68L;
+    private static final long SHM_POLL_MS = 16L;
 
     static final int STYLE_TONAL = 0;
     static final int STYLE_OBSIDIAN = 1;
@@ -1040,6 +1043,86 @@ final class GlassKit {
         }
     }
 
+    private static final int MAX_LIVE_BACKDROP_JPEG_BYTES = 262_144;
+    private static final WeakHashMap<Activity, BroadcastReceiver> BACKDROP_RECEIVERS = new WeakHashMap<>();
+
+    /**
+     * Listens for live wallpaper changes broadcast by Matcher while this add-on floats over Home
+     * (static / slideshow / Picsum / Immich / mood wallpapers). Aerial video uses SharedMemory instead.
+     */
+    private static void registerBackdropUpdateReceiver(Activity activity, boolean overHome) {
+        if (!overHome || activity == null || activity.isFinishing() || activity.isDestroyed() || activeLiveShm != null) {
+            return;
+        }
+        if (BACKDROP_RECEIVERS.containsKey(activity)) return;
+        final WeakReference<Activity> actRef = new WeakReference<>(activity);
+        final BroadcastReceiver rx = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent bIntent) {
+                if (bIntent == null || !ACTION_ADDON_BACKDROP_UPDATED.equals(bIntent.getAction())) return;
+                if (activeLiveShm != null) return;
+                Activity a = actRef.get();
+                if (a == null || a.isFinishing() || a.isDestroyed()) return;
+                byte[] jpeg = bIntent.getByteArrayExtra(EXTRA_BACKDROP_JPEG);
+                if (jpeg == null || jpeg.length == 0 || jpeg.length > MAX_LIVE_BACKDROP_JPEG_BYTES) return;
+                final int seed = bIntent.getIntExtra(EXTRA_WALLPAPER_SEED, 0) & 0x00FFFFFF;
+                final boolean overSharp = bIntent.getBooleanExtra(EXTRA_OVER_SHARP_BACKDROP, false);
+                final android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+                final int sw = dm.widthPixels, sh = dm.heightPixels;
+                backdropExec().execute(() -> {
+                    if (activeLiveShm != null) return;
+                    try {
+                        BitmapFactory.Options opts = new BitmapFactory.Options();
+                        opts.inMutable = false;
+                        Bitmap sharp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, opts);
+                        if (sharp == null) return;
+                        Bitmap blur = makeFastBlurred(sharp, overSharp ? 240 : 360, overSharp ? 135 : 202);
+                        if (blur == null) return;
+                        if (activeLiveShm != null) return;
+                        if (seed != 0) activeWallpaperSeed = seed;
+                        activeSharpOnly = sharp;
+                        activeBackdrop = new RefractionBackdrop(sharp, blur, sw, sh, ++backdropVersionCounter, true);
+                        MAIN_HANDLER.post(() -> {
+                            Activity live = actRef.get();
+                            if (live != null && !live.isFinishing() && !live.isDestroyed() && live.getWindow() != null) {
+                                invalidateLiquidPanels(live.getWindow().peekDecorView());
+                            }
+                        });
+                    } catch (RuntimeException | OutOfMemoryError ignored) {
+                    }
+                });
+            }
+        };
+        IntentFilter filter = new IntentFilter(ACTION_ADDON_BACKDROP_UPDATED);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                activity.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                activity.registerReceiver(rx, filter);
+            }
+            BACKDROP_RECEIVERS.put(activity, rx);
+            Window win = activity.getWindow();
+            View decor = win != null ? win.getDecorView() : null;
+            if (decor != null) {
+                decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    @Override public void onViewAttachedToWindow(View v) { }
+                    @Override public void onViewDetachedFromWindow(View v) {
+                        v.removeOnAttachStateChangeListener(this);
+                        Activity a = actRef.get();
+                        if (a != null) {
+                            BroadcastReceiver removed = BACKDROP_RECEIVERS.remove(a);
+                            if (removed != null) {
+                                try { a.unregisterReceiver(removed); } catch (RuntimeException ignored) { }
+                            }
+                        }
+                    }
+                });
+            }
+        } catch (RuntimeException ignored) {
+            BACKDROP_RECEIVERS.remove(activity);
+        }
+    }
+
     /**
      * Decodes launcher-captured backdrop JPEG off the hot blur path (immutable Bitmap so HWUI RenderThread
      * upload never races with background blur generation). When floating over sharp Home (full-screen Home
@@ -1054,6 +1137,7 @@ final class GlassKit {
         if (attachLiveShmFromIntent(activity, intent, overHome)) {
             return overHome;
         }
+        registerBackdropUpdateReceiver(activity, overHome);
         byte[] jpeg = intent != null ? intent.getByteArrayExtra(EXTRA_BACKDROP_JPEG) : null;
         if (jpeg != null && jpeg.length > 0) {
             try {
@@ -1107,6 +1191,7 @@ final class GlassKit {
         if (attachLiveShmFromIntent(activity, intent, overHome)) {
             return overHome;
         }
+        registerBackdropUpdateReceiver(activity, overHome);
         byte[] jpeg = intent != null ? intent.getByteArrayExtra(EXTRA_BACKDROP_JPEG) : null;
         if (jpeg != null && jpeg.length > 0) {
             try {

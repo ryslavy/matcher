@@ -4,6 +4,36 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.2.6` — Instant Live Wallpaper Sync, Native / 60 Hz Refraction, Skia Video Sampler, Screensaver Refraction Link & Android 9 OTA Signing Fix
+
+### Highlights
+- **Android 9 (API 28) / Mi Box S In-App Add-on & OTA Signing Fix (`SelfUpdater`, `launcher-app-build.gradle`, `release.yml`):**
+  - Fixed `"Downloaded APK has no readable signing certificate"` on Android 9 (API 28, e.g. Xiaomi Mi Box S / Mi Box 4) caused by AOSP's `ApplicationPackageManager.getPackageArchiveInfo()` ignoring `GET_SIGNING_CERTIFICATES` unless `GET_SIGNATURES` is passed alongside it.
+  - Added combined signature lookup flags (`GET_SIGNING_CERTIFICATES | GET_SIGNATURES`), multi-flag `PackageManager` fallback, and a pure-Java X.509 certificate extractor reading APK Signing Block v2/v3 (`0x7109871a` / `0xf05368c0`) and JAR v1 directly.
+  - Unified all 9 release APKs (Launcher + all 8 add-ons) on **v1 + v2 + v3** APK signatures for seamless compatibility across Android 8–15.
+- **Instant Live Wallpaper Propagation Across Every Open Surface (`ExpressiveGlass`, `WallpaperPlayer`, `MainActivity`, `LauncherSettingsActivity`, `LauncherFeatureSettings`, all 8 `GlassKit` add-ons):**
+  - Fixed open overlays (Home Media Mini-Player, Folders, Context Menus, Inputs, Recents, App Library, Control Center, Settings + nested sub-dialogs, `LiquidClockView`, and open add-ons) staying pinned to the previous wallpaper until closed & reopened.
+  - `ExpressiveGlass.setHomeWallpaperBackdrop(...)` now clears stale `homeLiveRefraction`, `nestedRefraction`, and `cachedJpegBytes` immediately; `WallpaperPlayer` adds an `onWallpaperSettled` callback firing after the 280 ms crossfade overlay clears so sharp-Home `PixelCopy` never captures the fading old frame; and open add-ons over static wallpapers receive live `ACTION_ADDON_BACKDROP_UPDATED` broadcasts while Aerial add-on `SharedMemory` polling speeds up from `68 ms` to `16 ms`.
+- **Expanded Live Refraction Quality Sliders — Up to Native (`1920×1080`) & `60 Hz` (`ExpressiveGlass`, `LauncherFeatureSettings`, `WallpaperPlayer`, `ClockScene`, all 33 locales):**
+  - Expanded sampling resolution from 4 tiers to **7 tiers**: `240×135`, `320×180` (default), `480×270`, `640×360`, `qHD (960×540)`, `HD (1280×720)`, and **`Native`** (display resolution capped at `1920×1080`, localized across all 33 languages via `fs_refract_res_native`), while keeping the soft blur plane decoupled at `<= 480×270` and add-on `SharedMemory` capped at `<= 960×540`.
+  - Expanded all 3 refresh-rate sliders up to **`60 Hz`** (`0 ms` unthrottled 1:1 interval): Home (`2–60 Hz`), Windows/Menus/Add-ons (`1–60 Hz`), and Basic mode (`1–60 Hz`), preserving safe defaults (`320×180 · 12/5/8 Hz`) for 2 GB RAM boxes.
+- **Native Skia Aerial Video Sampling & Zero Full-Res `int[]` Copies (`WallpaperPlayer`):**
+  - Eliminated ~41 MB of full-resolution Java `int[]` buffers (`aerialPxScratch`, `aerialRawPxCopy`, `aerialCompPxScratch`, `aerialUiPxA/B`), replacing full-res Java pixel loops with native Skia C++/SIMD `Canvas.drawBitmap` (`SRC` + `SrcOver`) UI composition and `<= 480×270` blur staging, and skipping the redundant raw Home blur pass when Home is covered by the blurred backdrop veil behind an open window.
+- **Screensaver Media Card & Clock Linked to Refraction Sliders + Photo Fallback (`ClockScene`):**
+  - Connected `ClockScene` (both manual Ambient Screensaver and system Android TV `ClockDream`) to the user's *Live refraction quality* resolution & Hz sliders with the same decoupled `<= 480×270` Skia blur stage (skipping blur entirely when only the glass clock is shown).
+  - When Aerial video is off, loading, or unavailable, the screensaver now automatically uses the active photo backdrop (local collection, Immich with portrait `FIT_CENTER` alignment, or Home's active online Picsum photo via `ExpressiveGlass.homeWallpaperRefraction()`, falling back to album-art wash when no photo is configured).
+- **423 Passing Unit Tests & 256/256 Add-on Locale Validations:** Added tests in `NewFeaturesTest`, `ExpressiveGlassTest`, and `AmbientScreensaverTest` (`423/423` JVM unit tests passing across 57 suites).
+
+### Feature → Files Map (`v1.2.6`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **Android 9 / Mi Box S OTA & Add-on Signing Fix + v1/v2/v3** | `SelfUpdater.java`, `launcher-app-build.gradle`, `NewFeaturesTest.java` (+ `.github/workflows/release.yml`) | Rebuild/re-sign with v1+v2+v3 |
+| **Instant Live Wallpaper Sync Across All Open Surfaces** | `ExpressiveGlass.java`, `WallpaperPlayer.java`, `MainActivity.java`, `LauncherSettingsActivity.java`, `LauncherFeatureSettings.java` | Yes (all 8 `patches/addons/*/…/GlassKit.java`) |
+| **Native (`1920×1080`) & `60 Hz` Refraction Sliders + Skia Sampler** | `ExpressiveGlass.java`, `WallpaperPlayer.java`, `LauncherFeatureSettings.java`, `ExpressiveGlassTest.java`, `patches/locales/values*/strings_matcher.xml` | Yes (all 8 `GlassKit.java` `SHM_POLL_MS = 16L`) |
+| **Screensaver Refraction Slider Sync & Photo Backdrop Fallback** | `ClockScene.java`, `AmbientScreensaverTest.java` | No |
+
+---
+
 ## `v1.2.5` — Live Home Aerial Video Glass, Sharp Corners Mode, Refraction Quality Sliders, Unified Add-ons, Android TV Screensaver & Antenna TNT Inputs
 
 ### Highlights

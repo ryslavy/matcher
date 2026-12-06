@@ -333,6 +333,7 @@
     <string name="fs_refract_res_balanced">Zrównoważona</string>
     <string name="fs_refract_res_high">Wysoka</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Natywna</string>
     <string name="fs_refract_hz_home_label">Odświeżanie — Dock i przyciski</string>
     <string name="fs_refract_hz_modals_label">Odświeżanie — Okna i dodatki</string>
     <string name="fs_refract_hz_basic_label">Odświeżanie — Tryb podstawowy (bez optyki)</string>

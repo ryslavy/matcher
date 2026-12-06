@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Tasapainoinen</string>
     <string name="fs_refract_res_high">Korkea</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Natiivi</string>
     <string name="fs_refract_hz_home_label">Päivitys — Dock ja painikkeet</string>
     <string name="fs_refract_hz_modals_label">Päivitys — Ikkunat ja lisäosat</string>
     <string name="fs_refract_hz_basic_label">Päivitys — Perustila (ei optiikkaa)</string>

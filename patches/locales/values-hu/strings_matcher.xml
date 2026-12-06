@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">Kiegyensúlyozott</string>
     <string name="fs_refract_res_high">Magas</string>
     <string name="fs_refract_res_ultra">Ultra</string>
+    <string name="fs_refract_res_native">Natív</string>
     <string name="fs_refract_hz_home_label">Frissítés — Dock és gombok</string>
     <string name="fs_refract_hz_modals_label">Frissítés — Ablakok és bővítmények</string>
     <string name="fs_refract_hz_basic_label">Frissítés — Alap mód (optika nélkül)</string>

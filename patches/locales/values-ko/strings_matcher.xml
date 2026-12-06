@@ -331,6 +331,7 @@
     <string name="fs_refract_res_balanced">균형</string>
     <string name="fs_refract_res_high">높음</string>
     <string name="fs_refract_res_ultra">울트라</string>
+    <string name="fs_refract_res_native">네이티브</string>
     <string name="fs_refract_hz_home_label">주사율 — 독 및 상단 버튼</string>
     <string name="fs_refract_hz_modals_label">주사율 — 창, 메뉴 및 애드온</string>
     <string name="fs_refract_hz_basic_label">주사율 — 기본 모드 (광학 꺼짐)</string>

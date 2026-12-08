@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Tidigare skärmsläckare återställd ✓</string>
     <string name="input_antenna_tnt">Antenn / Live-TV</string>
     <string name="fs_force_antenna_tnt">Visa alltid Antenn / TV i Ingångar</string>
+    <string name="fs_window_anim">Fönsteranimering</string>
+    <string name="fs_window_anim_title">Stil för fönsteranimering</string>
+    <string name="window_anim_liquid_rise">Flytande lyft</string>
+    <string name="window_anim_liquid_rise_sub">Mjuk glasglidning uppåt (standard)</string>
+    <string name="window_anim_depth_zoom">Djupzoom</string>
+    <string name="window_anim_depth_zoom_sub">Centrerad rumslig zoom med subtilt djup</string>
+    <string name="window_anim_side_slide">Sidoglidning</string>
+    <string name="window_anim_side_slide_sub">Stilren horisontell panelglidning</string>
+    <string name="window_anim_elastic_pop">Elastisk pop</string>
+    <string name="window_anim_elastic_pop_sub">Lekfull fjädrande inbromsning</string>
+    <string name="window_anim_soft_fade">Mjuk toning</string>
+    <string name="window_anim_soft_fade_sub">Lugn övertoning med lätt skala</string>
+    <string name="window_anim_instant_fade">Snabb toning</string>
+    <string name="window_anim_instant_fade_sub">Rappt skifte utan förflyttning</string>
+    <string name="tile_remove_from_dock">Ta bort från dockan</string>
+    <string name="dock_overflow_warn_title">Överskrida dockans platser?</string>
+    <string name="dock_overflow_warn_body">Din layout visar %1$d dockplatser (%2$d fästa). Om du lägger till fler appar aktiveras horisontell rullning i dockan.</string>
+    <string name="dock_overflow_btn_add">Lägg till i dockan</string>
+    <string name="dock_overflow_btn_replace">Ersätt en befintlig dockplats</string>
+    <string name="dock_overflow_max_toast">Dockgräns nådd (%1$d appar)</string>
 </resources>

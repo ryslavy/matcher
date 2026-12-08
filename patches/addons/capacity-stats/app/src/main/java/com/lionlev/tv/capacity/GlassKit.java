@@ -51,7 +51,9 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -120,7 +122,15 @@ final class GlassKit {
     static final String EXTRA_GLASS_FROSTED_FILL = "com.gathin.tvhome.GLASS_FROSTED_FILL";
     static final String EXTRA_SHARP_CORNERS = "com.gathin.tvhome.SHARP_CORNERS";
     static final String EXTRA_ANIMATIONS = "com.gathin.tvhome.ANIMATIONS";
+    static final String EXTRA_WINDOW_ANIM = "com.gathin.tvhome.WINDOW_ANIM";
     static final String EXTRA_FONT = "com.gathin.tvhome.FONT";
+
+    static final int WINDOW_ANIM_LIQUID_RISE = 0;
+    static final int WINDOW_ANIM_DEPTH_ZOOM = 1;
+    static final int WINDOW_ANIM_SIDE_SLIDE = 2;
+    static final int WINDOW_ANIM_ELASTIC_POP = 3;
+    static final int WINDOW_ANIM_SOFT_FADE = 4;
+    static final int WINDOW_ANIM_INSTANT_FADE = 5;
     static final String EXTRA_LIVE_SHM_BUNDLE = "com.gathin.tvhome.LIVE_SHM_BUNDLE";
     static final String EXTRA_LIVE_SHM_BINDER = "com.gathin.tvhome.LIVE_SHM_BINDER";
     static final String EXTRA_LIVE_SHM_SESSION = "com.gathin.tvhome.LIVE_SHM_SESSION";
@@ -394,6 +404,7 @@ final class GlassKit {
     private static volatile boolean glassFrostedFillEnabled = true;
     private static volatile boolean sharpCornersEnabled = false;
     private static volatile boolean animationsEnabled = true;
+    private static volatile int windowAnimStyle = WINDOW_ANIM_LIQUID_RISE;
     private static volatile boolean nestedMenuBlurEnabled = true;
     private static volatile boolean liquidOpticsEnabled = true;
     private static volatile boolean liveMotionRefractionEnabled = true;
@@ -513,9 +524,71 @@ final class GlassKit {
         return wp != 0 ? wp : DEFAULT_SEED_RGB;
     }
 
-    private static void readGlassStyleFromIntent(Intent intent) {
+    private static final String THEME_CACHE_PREFS = "glasskit_theme_cache";
+    private static final String BACKDROP_CACHE_FILE = "glasskit_last_backdrop.jpg";
+
+    private static void restoreCachedTheme(Activity activity) {
+        if (activity == null) return;
+        try {
+            android.content.SharedPreferences sp = activity.getApplicationContext()
+                    .getSharedPreferences(THEME_CACHE_PREFS, Context.MODE_PRIVATE);
+            if (!sp.contains("glass_style")) return;
+            int raw = sp.getInt("glass_style", STYLE_LIQUID_CLEAR);
+            int clamped = (raw >= STYLE_TONAL && raw <= STYLE_LIQUID_CLEAR) ? raw : STYLE_LIQUID_CLEAR;
+            if (activeGlassStyle != clamped) {
+                activeGlassStyle = clamped;
+                synchronized (BACKDROP_EFFECT_CACHE) {
+                    BACKDROP_EFFECT_CACHE.clear();
+                    backdropEffectCacheStyle = -1;
+                }
+            }
+            int seed = sp.getInt("wallpaper_seed", 0) & 0x00FFFFFF;
+            if (seed != 0) activeWallpaperSeed = seed;
+            nestedMenuBlurEnabled = sp.getBoolean("nested_menu_blur", true);
+            liquidOpticsEnabled = sp.getBoolean("liquid_optics", true);
+            liveMotionRefractionEnabled = sp.getBoolean("live_motion_refraction", true);
+            glassOpacity = Math.max(30, Math.min(100, sp.getInt("glass_opacity", 70)));
+            glassFrostedFillEnabled = sp.getBoolean("glass_frosted_fill", true);
+            sharpCornersEnabled = sp.getBoolean("sharp_corners", false);
+            animationsEnabled = sp.getBoolean("animations", true);
+            int wa = sp.getInt("window_anim", WINDOW_ANIM_LIQUID_RISE);
+            windowAnimStyle = (wa >= WINDOW_ANIM_LIQUID_RISE && wa <= WINDOW_ANIM_INSTANT_FADE)
+                    ? wa : WINDOW_ANIM_LIQUID_RISE;
+            activeFont = sp.getString("font", "");
+            activeLocaleTag = sp.getString("locale", "");
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private static void saveCachedTheme(Activity activity) {
+        if (activity == null) return;
+        try {
+            activity.getApplicationContext()
+                    .getSharedPreferences(THEME_CACHE_PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt("glass_style", activeGlassStyle)
+                    .putInt("wallpaper_seed", activeWallpaperSeed)
+                    .putBoolean("nested_menu_blur", nestedMenuBlurEnabled)
+                    .putBoolean("liquid_optics", liquidOpticsEnabled)
+                    .putBoolean("live_motion_refraction", liveMotionRefractionEnabled)
+                    .putInt("glass_opacity", glassOpacity)
+                    .putBoolean("glass_frosted_fill", glassFrostedFillEnabled)
+                    .putBoolean("sharp_corners", sharpCornersEnabled)
+                    .putBoolean("animations", animationsEnabled)
+                    .putInt("window_anim", windowAnimStyle)
+                    .putString("font", activeFont != null ? activeFont : "")
+                    .putString("locale", activeLocaleTag != null ? activeLocaleTag : "")
+                    .apply();
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private static void readGlassStyleFromIntent(Activity activity, Intent intent) {
+        restoreCachedTheme(activity);
         if (intent == null) return;
+        boolean anyStyleExtra = false;
         if (intent.hasExtra(EXTRA_GLASS_STYLE)) {
+            anyStyleExtra = true;
             int raw = intent.getIntExtra(EXTRA_GLASS_STYLE, STYLE_TONAL);
             int clamped = (raw >= STYLE_TONAL && raw <= STYLE_LIQUID_CLEAR) ? raw : STYLE_TONAL;
             if (activeGlassStyle != clamped) {
@@ -527,38 +600,57 @@ final class GlassKit {
             }
         }
         if (intent.hasExtra(EXTRA_WALLPAPER_SEED)) {
+            anyStyleExtra = true;
             int seed = intent.getIntExtra(EXTRA_WALLPAPER_SEED, 0) & 0x00FFFFFF;
             if (seed != 0) activeWallpaperSeed = seed;
         }
         if (intent.hasExtra(EXTRA_NESTED_MENU_BLUR)) {
+            anyStyleExtra = true;
             nestedMenuBlurEnabled = intent.getBooleanExtra(EXTRA_NESTED_MENU_BLUR, true);
         }
         if (intent.hasExtra(EXTRA_LIQUID_OPTICS)) {
+            anyStyleExtra = true;
             liquidOpticsEnabled = intent.getBooleanExtra(EXTRA_LIQUID_OPTICS, true);
         }
         if (intent.hasExtra(EXTRA_LIVE_MOTION_REFRACTION)) {
+            anyStyleExtra = true;
             liveMotionRefractionEnabled = intent.getBooleanExtra(EXTRA_LIVE_MOTION_REFRACTION, true);
         }
         if (intent.hasExtra(EXTRA_GLASS_OPACITY)) {
+            anyStyleExtra = true;
             int rawOp = intent.getIntExtra(EXTRA_GLASS_OPACITY, 70);
             glassOpacity = Math.max(30, Math.min(100, rawOp));
         }
         if (intent.hasExtra(EXTRA_GLASS_FROSTED_FILL)) {
+            anyStyleExtra = true;
             glassFrostedFillEnabled = intent.getBooleanExtra(EXTRA_GLASS_FROSTED_FILL, true);
         }
         if (intent.hasExtra(EXTRA_SHARP_CORNERS)) {
+            anyStyleExtra = true;
             sharpCornersEnabled = intent.getBooleanExtra(EXTRA_SHARP_CORNERS, false);
         }
         if (intent.hasExtra(EXTRA_ANIMATIONS)) {
+            anyStyleExtra = true;
             animationsEnabled = intent.getBooleanExtra(EXTRA_ANIMATIONS, true);
         }
+        if (intent.hasExtra(EXTRA_WINDOW_ANIM)) {
+            anyStyleExtra = true;
+            int s = intent.getIntExtra(EXTRA_WINDOW_ANIM, WINDOW_ANIM_LIQUID_RISE);
+            windowAnimStyle = (s >= WINDOW_ANIM_LIQUID_RISE && s <= WINDOW_ANIM_INSTANT_FADE)
+                    ? s : WINDOW_ANIM_LIQUID_RISE;
+        }
         if (intent.hasExtra(EXTRA_FONT)) {
+            anyStyleExtra = true;
             String f = intent.getStringExtra(EXTRA_FONT);
             activeFont = f == null ? "" : f.trim();
         }
         if (intent.hasExtra(EXTRA_LOCALE)) {
+            anyStyleExtra = true;
             String tag = intent.getStringExtra(EXTRA_LOCALE);
             activeLocaleTag = tag == null ? "" : tag.trim();
+        }
+        if (anyStyleExtra) {
+            saveCachedTheme(activity);
         }
     }
 
@@ -685,6 +777,7 @@ final class GlassKit {
         to.putExtra(EXTRA_GLASS_FROSTED_FILL, glassFrostedFillEnabled);
         to.putExtra(EXTRA_SHARP_CORNERS, sharpCornersEnabled);
         to.putExtra(EXTRA_ANIMATIONS, animationsEnabled);
+        to.putExtra(EXTRA_WINDOW_ANIM, windowAnimStyle);
         to.putExtra(EXTRA_NESTED_MENU_BLUR, nestedMenuBlurEnabled);
         to.putExtra(EXTRA_LIQUID_OPTICS, liquidOpticsEnabled);
         to.putExtra(EXTRA_LIVE_MOTION_REFRACTION, liveMotionRefractionEnabled);
@@ -1132,16 +1225,55 @@ final class GlassKit {
      * backdrop blur disabled), synchronously builds a 240x135 blur (~2.5ms) so Frame 0 renders silky frosted
      * glass inside the panel immediately with zero smoked-to-frosted flash.
      */
+    private static void persistBackdropJpegAsync(Context ctx, byte[] jpeg) {
+        if (ctx == null || jpeg == null || jpeg.length == 0) return;
+        final Context app = ctx.getApplicationContext();
+        final byte[] copy = jpeg.clone();
+        backdropExec().execute(() -> {
+            java.io.File out = new java.io.File(app.getCacheDir(), BACKDROP_CACHE_FILE);
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+                fos.write(copy);
+            } catch (java.io.IOException | RuntimeException ignored) {
+            }
+        });
+    }
+
+    private static byte[] readCachedBackdropJpeg(Context ctx) {
+        if (ctx == null) return null;
+        java.io.File file = new java.io.File(ctx.getApplicationContext().getCacheDir(), BACKDROP_CACHE_FILE);
+        if (!file.isFile() || file.length() <= 0 || file.length() > 512_000) return null;
+        try (java.io.FileInputStream fis = new java.io.FileInputStream(file)) {
+            byte[] buf = new byte[(int) file.length()];
+            int read = 0;
+            while (read < buf.length) {
+                int n = fis.read(buf, read, buf.length - read);
+                if (n < 0) break;
+                read += n;
+            }
+            return read == buf.length ? buf : null;
+        } catch (java.io.IOException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
     static boolean installBackdropFromIntent(Activity activity, Intent intent) {
-        readGlassStyleFromIntent(intent);
+        readGlassStyleFromIntent(activity, intent);
         applyLocaleOverride(activity, intent);
         final boolean overHome = intent != null && intent.getBooleanExtra(EXTRA_OVER_HOME, false);
         final boolean overSharp = overHome && intent != null && intent.getBooleanExtra(EXTRA_OVER_SHARP_BACKDROP, false);
+        byte[] jpeg = intent != null ? intent.getByteArrayExtra(EXTRA_BACKDROP_JPEG) : null;
+        if (jpeg != null && jpeg.length > 0) {
+            persistBackdropJpegAsync(activity, jpeg);
+        }
         if (attachLiveShmFromIntent(activity, intent, overHome)) {
             return overHome;
         }
         registerBackdropUpdateReceiver(activity, overHome);
-        byte[] jpeg = intent != null ? intent.getByteArrayExtra(EXTRA_BACKDROP_JPEG) : null;
+        if (jpeg == null || jpeg.length == 0) {
+            // Launched externally without launcher extras (e.g. ADB / Assistant / third-party intent):
+            // reuse the last cached Home wallpaper backdrop so Liquid Glass refraction stays rich, never raw-transparent.
+            jpeg = readCachedBackdropJpeg(activity);
+        }
         if (jpeg != null && jpeg.length > 0) {
             try {
                 BitmapFactory.Options opts = new BitmapFactory.Options();
@@ -1188,14 +1320,20 @@ final class GlassKit {
 
     /** Synchronously decodes + blurs a tiny 240x135 backdrop (~3ms) for QuickBars so Frame 0 never snaps unblurred. */
     static boolean installQuickBarBackdropFromIntent(Activity activity, Intent intent) {
-        readGlassStyleFromIntent(intent);
+        readGlassStyleFromIntent(activity, intent);
         applyLocaleOverride(activity, intent);
         final boolean overHome = intent != null && intent.getBooleanExtra(EXTRA_OVER_HOME, false);
+        byte[] jpeg = intent != null ? intent.getByteArrayExtra(EXTRA_BACKDROP_JPEG) : null;
+        if (jpeg != null && jpeg.length > 0) {
+            persistBackdropJpegAsync(activity, jpeg);
+        }
         if (attachLiveShmFromIntent(activity, intent, overHome)) {
             return overHome;
         }
         registerBackdropUpdateReceiver(activity, overHome);
-        byte[] jpeg = intent != null ? intent.getByteArrayExtra(EXTRA_BACKDROP_JPEG) : null;
+        if (jpeg == null || jpeg.length == 0) {
+            jpeg = readCachedBackdropJpeg(activity);
+        }
         if (jpeg != null && jpeg.length > 0) {
             try {
                 BitmapFactory.Options opts = new BitmapFactory.Options();
@@ -2037,13 +2175,15 @@ final class GlassKit {
     }
 
     private static void glidePanel(View view,
+                                   float fromTx, float toTx,
                                    float fromTy, float toTy,
                                    float fromScale, float toScale,
                                    boolean entering,
                                    long durationMs,
                                    Interpolator curve,
                                    Runnable onEnd,
-                                   boolean allowHwLayer) {
+                                   boolean allowHwLayer,
+                                   boolean fullAlphaFade) {
         cancelPanelAnim(view);
         final List<View> liquidTargets = new ArrayList<>(2);
         collectLiquidPanels(view, liquidTargets);
@@ -2063,6 +2203,7 @@ final class GlassKit {
         } else if (!liquidTargets.isEmpty()) {
             setLiquidRestingCoords(liquidTargets, false);
         }
+        view.setTranslationX(fromTx);
         view.setTranslationY(fromTy);
         view.setScaleX(fromScale);
         view.setScaleY(fromScale);
@@ -2077,17 +2218,26 @@ final class GlassKit {
         anim.addUpdateListener(a -> {
             float raw = (float) a.getAnimatedValue();
             float k = curve.getInterpolation(raw);
+            view.setTranslationX(fromTx + (toTx - fromTx) * k);
             view.setTranslationY(fromTy + (toTy - fromTy) * k);
             float s = fromScale + (toScale - fromScale) * k;
             view.setScaleX(s);
             view.setScaleY(s);
             if (entering) {
-                float ramp = useHwLayer ? 0.42f : 0.30f;
-                float ak = Math.min(1f, raw / ramp);
-                view.setAlpha(ak * (2f - ak));
+                if (fullAlphaFade) {
+                    view.setAlpha(curve.getInterpolation(raw));
+                } else {
+                    float ramp = useHwLayer ? 0.42f : 0.30f;
+                    float ak = Math.min(1f, raw / ramp);
+                    view.setAlpha(ak * (2f - ak));
+                }
             } else {
-                float ft = Math.max(0f, (raw - 0.35f) / 0.65f);
-                view.setAlpha(1f - ft * ft);
+                if (fullAlphaFade) {
+                    view.setAlpha(Math.max(0f, 1f - curve.getInterpolation(raw)));
+                } else {
+                    float ft = Math.max(0f, (raw - 0.35f) / 0.65f);
+                    view.setAlpha(1f - ft * ft);
+                }
             }
             if (!useHwLayer) {
                 invalidateCached(liquidTargets);
@@ -2124,6 +2274,7 @@ final class GlassKit {
                 if (PANEL_ANIMS.get(view) == anim) PANEL_ANIMS.remove(view);
                 restoreLayer();
                 if (!canceled) {
+                    view.setTranslationX(toTx);
                     view.setTranslationY(toTy);
                     view.setScaleX(toScale);
                     view.setScaleY(toScale);
@@ -2135,6 +2286,10 @@ final class GlassKit {
         });
         PANEL_ANIMS.put(view, anim);
         anim.start();
+    }
+
+    private static boolean isRtlLayout(View v) {
+        return v != null && v.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
     }
 
     static void revealModal(View view, float density) {
@@ -2153,23 +2308,42 @@ final class GlassKit {
             view.setAlpha(1f);
             view.setScaleX(1f);
             view.setScaleY(1f);
+            view.setTranslationX(0f);
             view.setTranslationY(0f);
             if (shouldRun != null) view.post(shouldRun);
             invalidateLiquidPanels(view);
             return;
         }
         view.setAlpha(0f);
-        view.setScaleX(0.94f);
-        view.setScaleY(0.94f);
-        view.setTranslationY(84f * density);
         view.post(() -> view.postOnAnimation(() -> {
             if (!view.isAttachedToWindow()) return;
             if (shouldRun != null) shouldRun.run();
             if (isClosing(view)) return;
             view.setPivotX(view.getWidth() / 2f);
             view.setPivotY(view.getHeight() / 2f);
-            glidePanel(view, 84f * density, 0f, 0.94f, 1f, true, 330L, EASE_OUT_EXPO, null,
-                    !shouldUseLiveMotionRefraction(isCompactPanel, overSharpHome));
+            boolean allowHw = !shouldUseLiveMotionRefraction(isCompactPanel, overSharpHome);
+            switch (windowAnimStyle) {
+                case WINDOW_ANIM_DEPTH_ZOOM:
+                    glidePanel(view, 0f, 0f, 0f, 0f, 0.87f, 1f, true, 310L, EASE_OUT_EXPO, null, allowHw, false);
+                    break;
+                case WINDOW_ANIM_SIDE_SLIDE: {
+                    float dx = (isRtlLayout(view) ? -140f : 140f) * density;
+                    glidePanel(view, dx, 0f, 0f, 0f, 0.97f, 1f, true, 300L, EASE_OUT_EXPO, null, allowHw, false);
+                    break;
+                }
+                case WINDOW_ANIM_ELASTIC_POP:
+                    glidePanel(view, 0f, 0f, 32f * density, 0f, 0.86f, 1f, true, 360L, SPRING_POP, null, allowHw, false);
+                    break;
+                case WINDOW_ANIM_SOFT_FADE:
+                    glidePanel(view, 0f, 0f, 0f, 0f, 0.985f, 1f, true, 280L, SMOOTH_DECEL, null, allowHw, true);
+                    break;
+                case WINDOW_ANIM_INSTANT_FADE:
+                    glidePanel(view, 0f, 0f, 0f, 0f, 1f, 1f, true, 95L, SMOOTH_DECEL, null, true, true);
+                    break;
+                default:
+                    glidePanel(view, 0f, 0f, 84f * density, 0f, 0.94f, 1f, true, 330L, EASE_OUT_EXPO, null, allowHw, false);
+                    break;
+            }
         }));
     }
 
@@ -2188,8 +2362,35 @@ final class GlassKit {
         }
         view.setPivotX(view.getWidth() / 2f);
         view.setPivotY(view.getHeight() / 2f);
-        glidePanel(view, view.getTranslationY(), 72f * density, view.getScaleX(), 0.94f, false, 220L, EASE_IN_EXIT, onEnd,
-                !shouldUseLiveMotionRefraction(isCompactPanel, overSharpHome));
+        boolean allowHw = !shouldUseLiveMotionRefraction(isCompactPanel, overSharpHome);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 0f,
+                        view.getScaleX(), 0.89f, false, 210L, EASE_IN_EXIT, onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SIDE_SLIDE: {
+                float dx = (isRtlLayout(view) ? -120f : 120f) * density;
+                glidePanel(view, view.getTranslationX(), dx, view.getTranslationY(), 0f,
+                        view.getScaleX(), 0.97f, false, 210L, EASE_IN_EXIT, onEnd, allowHw, false);
+                break;
+            }
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 26f * density,
+                        view.getScaleX(), 0.88f, false, 200L, EASE_IN_EXIT, onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 0f,
+                        view.getScaleX(), 0.985f, false, 200L, SMOOTH_DECEL, onEnd, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 0f,
+                        view.getScaleX(), 1f, false, 80L, SMOOTH_DECEL, onEnd, true, true);
+                break;
+            default:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 72f * density,
+                        view.getScaleX(), 0.94f, false, 220L, EASE_IN_EXIT, onEnd, allowHw, false);
+                break;
+        }
     }
 
     static void revealBottomBar(View view, float density) {
@@ -2199,20 +2400,39 @@ final class GlassKit {
             view.setAlpha(1f);
             view.setScaleX(1f);
             view.setScaleY(1f);
+            view.setTranslationX(0f);
             view.setTranslationY(0f);
             invalidateLiquidPanels(view);
             return;
         }
         view.setAlpha(0f);
-        view.setScaleX(0.95f);
-        view.setScaleY(0.95f);
-        view.setTranslationY(76f * density);
         view.post(() -> view.postOnAnimation(() -> {
             if (!view.isAttachedToWindow() || isClosing(view)) return;
             view.setPivotX(view.getWidth() / 2f);
             view.setPivotY(view.getHeight());
-            glidePanel(view, 76f * density, 0f, 0.95f, 1f, true, 300L, EASE_OUT_EXPO, null,
-                    !shouldUseLiveMotionRefraction(true, true));
+            boolean allowHw = !shouldUseLiveMotionRefraction(true, true);
+            switch (windowAnimStyle) {
+                case WINDOW_ANIM_DEPTH_ZOOM:
+                    glidePanel(view, 0f, 0f, 0f, 0f, 0.88f, 1f, true, 280L, EASE_OUT_EXPO, null, allowHw, false);
+                    break;
+                case WINDOW_ANIM_SIDE_SLIDE: {
+                    float dx = (isRtlLayout(view) ? -120f : 120f) * density;
+                    glidePanel(view, dx, 0f, 0f, 0f, 0.97f, 1f, true, 280L, EASE_OUT_EXPO, null, allowHw, false);
+                    break;
+                }
+                case WINDOW_ANIM_ELASTIC_POP:
+                    glidePanel(view, 0f, 0f, 34f * density, 0f, 0.88f, 1f, true, 330L, SPRING_POP, null, allowHw, false);
+                    break;
+                case WINDOW_ANIM_SOFT_FADE:
+                    glidePanel(view, 0f, 0f, 0f, 0f, 0.985f, 1f, true, 250L, SMOOTH_DECEL, null, allowHw, true);
+                    break;
+                case WINDOW_ANIM_INSTANT_FADE:
+                    glidePanel(view, 0f, 0f, 0f, 0f, 1f, 1f, true, 85L, SMOOTH_DECEL, null, true, true);
+                    break;
+                default:
+                    glidePanel(view, 0f, 0f, 76f * density, 0f, 0.95f, 1f, true, 300L, EASE_OUT_EXPO, null, allowHw, false);
+                    break;
+            }
         }));
     }
 
@@ -2224,8 +2444,35 @@ final class GlassKit {
             if (onEnd != null) onEnd.run();
             return;
         }
-        glidePanel(view, view.getTranslationY(), 64f * density, view.getScaleX(), 0.95f, false, 210L, EASE_IN_EXIT, onEnd,
-                !shouldUseLiveMotionRefraction(true, true));
+        boolean allowHw = !shouldUseLiveMotionRefraction(true, true);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 0f,
+                        view.getScaleX(), 0.90f, false, 195L, EASE_IN_EXIT, onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SIDE_SLIDE: {
+                float dx = (isRtlLayout(view) ? -100f : 100f) * density;
+                glidePanel(view, view.getTranslationX(), dx, view.getTranslationY(), 0f,
+                        view.getScaleX(), 0.97f, false, 195L, EASE_IN_EXIT, onEnd, allowHw, false);
+                break;
+            }
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 24f * density,
+                        view.getScaleX(), 0.89f, false, 190L, EASE_IN_EXIT, onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 0f,
+                        view.getScaleX(), 0.985f, false, 185L, SMOOTH_DECEL, onEnd, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 0f,
+                        view.getScaleX(), 1f, false, 75L, SMOOTH_DECEL, onEnd, true, true);
+                break;
+            default:
+                glidePanel(view, view.getTranslationX(), 0f, view.getTranslationY(), 64f * density,
+                        view.getScaleX(), 0.95f, false, 210L, EASE_IN_EXIT, onEnd, allowHw, false);
+                break;
+        }
     }
 
     static View makeDivider(Context ctx, int topMarginDp, int bottomMarginDp) {
@@ -3153,7 +3400,120 @@ final class GlassKit {
         backdrop.setOnClickListener(v -> modal.dismiss());
         backdrop.setFocusable(false);
         backdrop.setFocusableInTouchMode(false);
+        installPointerSupport(panel);
         return modal;
+    }
+
+    private static final int TAG_POINTER_INSTALLED = 0x7F0A5010;
+    private static final int TAG_CUSTOM_TOUCH = 0x7F0A5011;
+
+    /**
+     * Installs seamless USB/Bluetooth mouse &amp; Air-Mouse support across an add-on panel or dialog:
+     * touch-mode hover-to-focus (driving GlassKit's 60 FPS focus ring), single-click activation,
+     * right-click context menus (with native Back fallback), and smooth scroll-wheel scrolling.
+     */
+    static void installPointerSupport(View root) {
+        if (root == null) return;
+        attachPointerView(root);
+        if (root instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) root;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                installPointerSupport(vg.getChildAt(i));
+            }
+            if (!Boolean.TRUE.equals(vg.getTag(TAG_POINTER_INSTALLED))) {
+                vg.setTag(TAG_POINTER_INSTALLED, Boolean.TRUE);
+                vg.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+                    @Override
+                    public void onChildViewAdded(View parent, View child) {
+                        installPointerSupport(child);
+                    }
+
+                    @Override
+                    public void onChildViewRemoved(View parent, View child) { }
+                });
+            }
+        }
+    }
+
+    private static void attachPointerView(View view) {
+        if (view instanceof EditText) return;
+        if (view.isFocusable() || view.isLongClickable()) {
+            if (view.isFocusable() && !view.isFocusableInTouchMode()) {
+                view.setFocusableInTouchMode(true);
+            }
+            view.setOnHoverListener((v, event) -> {
+                int action = event.getActionMasked();
+                if ((action == MotionEvent.ACTION_HOVER_ENTER || action == MotionEvent.ACTION_HOVER_MOVE)
+                        && (event.getSource() & InputDevice.SOURCE_CLASS_POINTER) != 0
+                        && v.isFocusable() && v.isEnabled() && !v.isFocused()) {
+                    if (!v.isFocusableInTouchMode()) v.setFocusableInTouchMode(true);
+                    v.requestFocus();
+                }
+                return false;
+            });
+            if (!Boolean.TRUE.equals(view.getTag(TAG_CUSTOM_TOUCH))) {
+                view.setOnTouchListener((v, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                            && (event.getSource() & InputDevice.SOURCE_CLASS_POINTER) != 0
+                            && v.isFocusable() && v.isEnabled() && !v.isFocused()) {
+                        if (!v.isFocusableInTouchMode()) v.setFocusableInTouchMode(true);
+                        v.requestFocus();
+                    }
+                    return false;
+                });
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                view.setOnContextClickListener(v -> {
+                    if (!v.isEnabled() || !v.isLongClickable()) return false;
+                    if (v.isFocusable() && !v.isFocused()) {
+                        if (!v.isFocusableInTouchMode()) v.setFocusableInTouchMode(true);
+                        v.requestFocus();
+                    }
+                    return v.performLongClick();
+                });
+            }
+        }
+        if (view instanceof ScrollView || view instanceof HorizontalScrollView) {
+            view.setOnGenericMotionListener((v, event) -> {
+                if (event.getAction() != MotionEvent.ACTION_SCROLL
+                        || (event.getSource() & InputDevice.SOURCE_CLASS_POINTER) == 0) {
+                    return false;
+                }
+                float vScroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+                float hScroll = event.getAxisValue(MotionEvent.AXIS_HSCROLL);
+                if (vScroll == 0f && hScroll == 0f) return false;
+                int step = Math.round(76f * v.getResources().getDisplayMetrics().density);
+                if (v instanceof ScrollView) {
+                    ((ScrollView) v).smoothScrollBy(0, Math.round(-vScroll * step));
+                    return true;
+                }
+                float delta = hScroll != 0f ? hScroll : -vScroll;
+                ((HorizontalScrollView) v).smoothScrollBy(Math.round(delta * step), 0);
+                return true;
+            });
+        }
+    }
+
+    /** Enables mouse wheel stepping (-1 / +1) on add-on slider rows and quick bars. */
+    static void attachWheelStep(View target, IntConsumer onStep) {
+        if (target == null || onStep == null) return;
+        target.setOnGenericMotionListener((v, event) -> {
+            if (event.getAction() != MotionEvent.ACTION_SCROLL
+                    || (event.getSource() & InputDevice.SOURCE_CLASS_POINTER) == 0) {
+                return false;
+            }
+            float vScroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+            float hScroll = event.getAxisValue(MotionEvent.AXIS_HSCROLL);
+            float delta = hScroll != 0f ? hScroll : vScroll;
+            if (Math.abs(delta) < 0.05f) return false;
+            onStep.accept(delta > 0f ? 1 : -1);
+            return true;
+        });
+    }
+
+    /** Marks a view as managing its own pointer touch listener so {@link #installPointerSupport} preserves it. */
+    static void markCustomTouch(View view) {
+        if (view != null) view.setTag(TAG_CUSTOM_TOUCH, Boolean.TRUE);
     }
 
     /** Registers an extra dismiss hook without overwriting GlassKit's internal blur/animation cleanup listener. */
@@ -3244,6 +3604,7 @@ final class GlassKit {
             w.setWindowAnimations(0);
         }
         dialog.setOnShowListener(d2 -> {
+            installPointerSupport(panel);
             applyAdaptiveContentTheme(panel);
             ring.refreshStyle();
         });

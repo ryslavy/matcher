@@ -41,6 +41,7 @@ final class FeaturePrefs {
     static final String KEY_DOCK_AMBIENT_GLOW = "dock_ambient_glow";
     static final String KEY_DOCK_AMBIENT_GLOW_MODE = "dock_ambient_glow_mode";
     static final String KEY_GLASS_MATERIAL = "glass_material";
+    static final String KEY_WINDOW_ANIM = "window_animation_style";
     static final String KEY_RECENTS_ADDONS = "recents_addons_mode";
     static final String KEY_UI_SOUNDS = "ui_click_sounds";
 
@@ -59,6 +60,13 @@ final class FeaturePrefs {
     static final String GLASS_LIQUID = "liquid";
     static final String GLASS_CHROMATIC = "chromatic";
     static final String GLASS_AUTO = "auto";
+
+    static final String ANIM_LIQUID_RISE = "liquid_rise";
+    static final String ANIM_DEPTH_ZOOM = "depth_zoom";
+    static final String ANIM_SIDE_SLIDE = "side_slide";
+    static final String ANIM_ELASTIC_POP = "elastic_pop";
+    static final String ANIM_SOFT_FADE = "soft_fade";
+    static final String ANIM_INSTANT_FADE = "instant_fade";
     static final String KEY_OLED_DRIFT = "oled_screensaver_drift";
     static final String KEY_AERIAL_4K = "aerial_4k_enabled";
     static final String KEY_AERIAL_FAVORITES = "aerial_favorite_urls";
@@ -106,6 +114,7 @@ final class FeaturePrefs {
     static final String KEY_LAST_STOCK_LAUNCHER = "last_stock_launcher";
     static final String KEY_LAST_SCREENSAVER = "last_system_screensaver";
     static final String KEY_FORCE_ANTENNA_TNT = "force_antenna_tnt";
+    static final String KEY_DOCK_OVERFLOW_HINT_SHOWN = "dock_overflow_hint_shown";
     static final String KEY_REVISION = "feature_prefs_rev";
 
     static final String DEFAULT_UPDATER_REPO = "ryslavy/matcher";
@@ -262,6 +271,14 @@ final class FeaturePrefs {
         bumpRevision(ctx);
     }
 
+    static boolean isDockOverflowHintShown(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_DOCK_OVERFLOW_HINT_SHOWN, false);
+    }
+
+    static void setDockOverflowHintShown(Context ctx, boolean shown) {
+        prefs(ctx).edit().putBoolean(KEY_DOCK_OVERFLOW_HINT_SHOWN, shown).apply();
+    }
+
     static String dockAmbientGlowMode(Context ctx, boolean themeDefault) {
         SharedPreferences p = prefs(ctx);
         String raw = p.getString(KEY_DOCK_AMBIENT_GLOW_MODE, null);
@@ -348,6 +365,38 @@ final class FeaturePrefs {
             isDay = hour >= 7 && hour < 19;
         }
         return ExpressiveGlass.resolveAutoStyle(isDay);
+    }
+
+    static String windowAnimationStyle(Context ctx) {
+        return normalizeWindowAnimationStyle(prefs(ctx).getString(KEY_WINDOW_ANIM, ANIM_LIQUID_RISE));
+    }
+
+    static String normalizeWindowAnimationStyle(@Nullable String raw) {
+        if (raw == null || raw.isEmpty()) return ANIM_LIQUID_RISE;
+        switch (raw.toLowerCase(Locale.US)) {
+            case ANIM_DEPTH_ZOOM:
+                return ANIM_DEPTH_ZOOM;
+            case ANIM_SIDE_SLIDE:
+                return ANIM_SIDE_SLIDE;
+            case ANIM_ELASTIC_POP:
+                return ANIM_ELASTIC_POP;
+            case ANIM_SOFT_FADE:
+                return ANIM_SOFT_FADE;
+            case ANIM_INSTANT_FADE:
+                return ANIM_INSTANT_FADE;
+            default:
+                return ANIM_LIQUID_RISE;
+        }
+    }
+
+    static void setWindowAnimationStyle(Context ctx, @Nullable String style) {
+        String clean = normalizeWindowAnimationStyle(style);
+        prefs(ctx).edit().putString(KEY_WINDOW_ANIM, clean).apply();
+        bumpRevision(ctx);
+    }
+
+    static int resolveWindowAnimationStyle(Context ctx) {
+        return Motion.windowAnimFromKey(windowAnimationStyle(ctx));
     }
 
     static String recentsAddonsMode(Context ctx) {

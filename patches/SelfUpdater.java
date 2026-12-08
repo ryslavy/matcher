@@ -908,7 +908,7 @@ final class SelfUpdater {
             if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
             Context app = context.getApplicationContext();
             Config.invalidateCache();
-            ServiceRepair.forceRebindAfterUpdate(app);
+            ServiceRepair.forceRebindAfterUpdate(app, goAsync());
             scheduleWeeklyIfEnabled(app);
             FeaturePrefs.clearLauncherUpdateAvailable(app);
             FeaturePrefs.setJustUpdatedVersion(app, installedVersionName(app));

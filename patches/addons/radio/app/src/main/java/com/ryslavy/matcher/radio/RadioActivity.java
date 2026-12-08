@@ -2,6 +2,7 @@ package com.ryslavy.matcher.radio;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -121,6 +122,12 @@ public final class RadioActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (modal != null) modal.onNewIntent(intent);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (modal != null) modal.onResume();
@@ -180,7 +187,7 @@ public final class RadioActivity extends Activity {
     private void buildUi() {
         float d = modal.density;
         LinearLayout panel = modal.panel;
-        panel.setPadding(dp(24), dp(18), dp(24), dp(16));
+        panel.setPadding(dp(12), dp(18), dp(12), dp(16));
 
         // ---- Header Row ----
         LinearLayout header = new LinearLayout(this);
@@ -221,7 +228,10 @@ public final class RadioActivity extends Activity {
             showAddOrEditDialog(null);
         });
         header.addView(btnAdd, new LinearLayout.LayoutParams(-2, dp(38)));
-        panel.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams headLp = new LinearLayout.LayoutParams(-1, -2);
+        headLp.leftMargin = dp(12);
+        headLp.rightMargin = dp(12);
+        panel.addView(header, headLp);
 
         // ---- Now Playing Bar (auto-shown while active or paused) ----
         nowPlayingCard = new LinearLayout(this);
@@ -280,10 +290,18 @@ public final class RadioActivity extends Activity {
         addMiniControl(nowPlayingCard, btnStop, 0);
 
         LinearLayout.LayoutParams npLp = new LinearLayout.LayoutParams(-1, -2);
+        npLp.leftMargin = dp(12);
+        npLp.rightMargin = dp(12);
         npLp.topMargin = dp(12);
         panel.addView(nowPlayingCard, npLp);
 
-        panel.addView(GlassKit.makeDivider(this, 10, 8));
+        View divider = GlassKit.makeDivider(this, 10, 8);
+        LinearLayout.LayoutParams divLp = (LinearLayout.LayoutParams) divider.getLayoutParams();
+        if (divLp != null) {
+            divLp.leftMargin = dp(12);
+            divLp.rightMargin = dp(12);
+        }
+        panel.addView(divider);
 
         // ---- Scrollable Station List ----
         listScroll = new ScrollView(this);
@@ -299,7 +317,9 @@ public final class RadioActivity extends Activity {
         listContainer.setOrientation(LinearLayout.VERTICAL);
         listContainer.setClipChildren(false);
         listContainer.setClipToPadding(false);
-        listContainer.setPadding(dp(4), dp(4), dp(4), dp(8));
+        // 12dp horizontal gutter inside listScroll keeps 1.015x focused/clicked station rows completely unclipped
+        // while staying flush with the 24dp-inset header and Now Playing card at rest.
+        listContainer.setPadding(dp(12), dp(8), dp(12), dp(10));
         listScroll.addView(listContainer, new FrameLayout.LayoutParams(-1, -2));
 
         LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(-1, 0, 1f);
@@ -307,7 +327,10 @@ public final class RadioActivity extends Activity {
 
         footerHint = GlassKit.makeHint(this, getString(R.string.radio_hint_menu));
         footerHint.setPadding(dp(4), dp(6), dp(4), 0);
-        panel.addView(footerHint, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(-1, -2);
+        footLp.leftMargin = dp(12);
+        footLp.rightMargin = dp(12);
+        panel.addView(footerHint, footLp);
 
         GlassKit.applyAdaptiveContentTheme(panel);
     }
@@ -945,13 +968,13 @@ public final class RadioActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         GlassKit.applyPanelSurface(box, d, 24f, true, false, 0x163858);
-        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        box.setPadding(dp(12), dp(18), dp(12), dp(16));
         box.setClipChildren(false);
         box.setClipToPadding(false);
 
         TextView title = GlassKit.makeTitle(this, getString(R.string.radio_search_title));
         title.setTextSize(20f);
-        title.setPadding(dp(4), 0, dp(4), dp(10));
+        title.setPadding(dp(14), 0, dp(14), dp(10));
         box.addView(title);
 
         LinearLayout searchBar = new LinearLayout(this);
@@ -968,10 +991,13 @@ public final class RadioActivity extends Activity {
 
         TextView goBtn = GlassKit.makePillButton(this, getString(R.string.radio_search_go), ACCENT_SKY);
         searchBar.addView(goBtn, new LinearLayout.LayoutParams(-2, dp(42)));
-        box.addView(searchBar, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(-1, -2);
+        sbLp.leftMargin = dp(10);
+        sbLp.rightMargin = dp(10);
+        box.addView(searchBar, sbLp);
 
         TextView statusTv = GlassKit.makeSubtitle(this, getString(R.string.radio_search_prompt));
-        statusTv.setPadding(dp(4), dp(10), dp(4), dp(6));
+        statusTv.setPadding(dp(14), dp(10), dp(14), dp(6));
         box.addView(statusTv, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView resScroll = new ScrollView(this);
@@ -987,7 +1013,7 @@ public final class RadioActivity extends Activity {
         resultsBox.setOrientation(LinearLayout.VERTICAL);
         resultsBox.setClipChildren(false);
         resultsBox.setClipToPadding(false);
-        resultsBox.setPadding(dp(4), dp(2), dp(4), dp(6));
+        resultsBox.setPadding(dp(10), dp(6), dp(10), dp(8));
         resScroll.addView(resultsBox, new FrameLayout.LayoutParams(-1, -2));
         box.addView(resScroll, new LinearLayout.LayoutParams(-1, dp(240)));
 

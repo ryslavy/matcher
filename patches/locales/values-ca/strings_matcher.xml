@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Estalvi de pantalla anterior restaurat ✓</string>
     <string name="input_antenna_tnt">Antena / TDT</string>
     <string name="fs_force_antenna_tnt">Mostra sempre Antena / TDT a les entrades</string>
+    <string name="fs_window_anim">Animació de finestres</string>
+    <string name="fs_window_anim_title">Estil d\'animació de finestres</string>
+    <string name="window_anim_liquid_rise">Elevació líquida</string>
+    <string name="window_anim_liquid_rise_sub">Lliscament suau cap amunt (per defecte)</string>
+    <string name="window_anim_depth_zoom">Zoom de profunditat</string>
+    <string name="window_anim_depth_zoom_sub">Zoom espacial centrat amb profunditat subtil</string>
+    <string name="window_anim_side_slide">Lliscament lateral</string>
+    <string name="window_anim_side_slide_sub">Entrada horitzontal elegant en panell</string>
+    <string name="window_anim_elastic_pop">Bot elàstic</string>
+    <string name="window_anim_elastic_pop_sub">Aparició dinàmica amb lleuger rebot</string>
+    <string name="window_anim_soft_fade">Fosa suau</string>
+    <string name="window_anim_soft_fade_sub">Transició serena amb lleugera escala</string>
+    <string name="window_anim_instant_fade">Fosa instantània</string>
+    <string name="window_anim_instant_fade_sub">Canvi ràpid sense cap desplaçament</string>
+    <string name="tile_remove_from_dock">Treu del dock</string>
+    <string name="dock_overflow_warn_title">Superar els espais del dock?</string>
+    <string name="dock_overflow_warn_body">El disseny mostra %1$d espais al dock (%2$d fixats). Afegir una altra aplicació activa el desplaçament horitzontal al dock.</string>
+    <string name="dock_overflow_btn_add">Afegeix al dock</string>
+    <string name="dock_overflow_btn_replace">Substitueix un espai del dock</string>
+    <string name="dock_overflow_max_toast">Límit del dock assolit (%1$d aplicacions)</string>
 </resources>

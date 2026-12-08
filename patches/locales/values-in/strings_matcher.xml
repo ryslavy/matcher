@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Screensaver sebelumnya dipulihkan ✓</string>
     <string name="input_antenna_tnt">Antena / TV Langsung</string>
     <string name="fs_force_antenna_tnt">Selalu tampilkan Antena / TV di Input</string>
+    <string name="fs_window_anim">Animasi jendela</string>
+    <string name="fs_window_anim_title">Gaya animasi jendela</string>
+    <string name="window_anim_liquid_rise">Naik Cair</string>
+    <string name="window_anim_liquid_rise_sub">Luncuran kaca halus ke atas (default)</string>
+    <string name="window_anim_depth_zoom">Zoom Kedalaman</string>
+    <string name="window_anim_depth_zoom_sub">Zoom spasial terpusat dengan kedalaman halus</string>
+    <string name="window_anim_side_slide">Geser Samping</string>
+    <string name="window_anim_side_slide_sub">Panel kaca meluncur horizontal elegan</string>
+    <string name="window_anim_elastic_pop">Pantul Elastis</string>
+    <string name="window_anim_elastic_pop_sub">Efek pegas ringan yang dinamis</string>
+    <string name="window_anim_soft_fade">Pudar Lembut</string>
+    <string name="window_anim_soft_fade_sub">Transisi tenang dengan skala lembut</string>
+    <string name="window_anim_instant_fade">Pudar Instan</string>
+    <string name="window_anim_instant_fade_sub">Transisi cepat tanpa pergerakan</string>
+    <string name="tile_remove_from_dock">Hapus dari dock</string>
+    <string name="dock_overflow_warn_title">Melebihi slot dock?</string>
+    <string name="dock_overflow_warn_body">Tata letak menampilkan %1$d slot dock (%2$d tersemat). Menambah aplikasi lagi mengaktifkan gulir horizontal halus di dock.</string>
+    <string name="dock_overflow_btn_add">Tambahkan ke dock</string>
+    <string name="dock_overflow_btn_replace">Ganti slot dock yang ada</string>
+    <string name="dock_overflow_max_toast">Batas dock tercapai (%1$d aplikasi)</string>
 </resources>

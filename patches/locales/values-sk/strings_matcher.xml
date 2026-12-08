@@ -349,4 +349,24 @@
     <string name="fs_screensaver_restore_ok">Pôvodný šetrič obnovený ✓</string>
     <string name="input_antenna_tnt">Anténa / TV (DVB-T)</string>
     <string name="fs_force_antenna_tnt">Vždy zobraziť Anténu / TNT vo vstupoch</string>
+    <string name="fs_window_anim">Animácia okien</string>
+    <string name="fs_window_anim_title">Štýl animácie okien</string>
+    <string name="window_anim_liquid_rise">Tekutý výsun</string>
+    <string name="window_anim_liquid_rise_sub">Plynulý sklenený výsun zdola (predvolené)</string>
+    <string name="window_anim_depth_zoom">Hĺbkový zoom</string>
+    <string name="window_anim_depth_zoom_sub">Priestorové priblíženie zo stredu s jemnou hĺbkou</string>
+    <string name="window_anim_side_slide">Bočné vysunutie</string>
+    <string name="window_anim_side_slide_sub">Elegantný vodorovný sklz panelu zo strany</string>
+    <string name="window_anim_elastic_pop">Pružné vyskočenie</string>
+    <string name="window_anim_elastic_pop_sub">Hravé pružinové doskočenie s jemným odrazom</string>
+    <string name="window_anim_soft_fade">Jemné prelínanie</string>
+    <string name="window_anim_soft_fade_sub">Pokojné prelínanie s ľahkým pohybom mierky</string>
+    <string name="window_anim_instant_fade">Rýchle prepnutie</string>
+    <string name="window_anim_instant_fade_sub">Okamžité čisté prelínanie bez posunu</string>
+    <string name="tile_remove_from_dock">Odstrániť z Docku</string>
+    <string name="dock_overflow_warn_title">Prekročiť kapacitu Docku?</string>
+    <string name="dock_overflow_warn_body">Rozloženie má %1$d pozícií v Docku (aktuálne pripnutých %2$d). Pridaním ďalšej aplikácie sa zapne plynulé vodorovné posúvanie v Docku.</string>
+    <string name="dock_overflow_btn_add">Pridať do Docku</string>
+    <string name="dock_overflow_btn_replace">Nahradiť existujúcu pozíciu v Docku</string>
+    <string name="dock_overflow_max_toast">Dosiahnutý limit Docku (%1$d aplikácií)</string>
 </resources>

@@ -373,6 +373,40 @@ final class MediaSessionTracker {
         if (launch == null) launch = pm.getLaunchIntentForPackage(pkg);
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            if (MainActivity.isGlassAddon(pkg)) {
+                final Intent addonLaunch = launch;
+                final boolean overHome = (ctx instanceof MainActivity) || MainActivity.inFront;
+                if (overHome) {
+                    MainActivity.captureLiveHomeBackdropThen(() -> {
+                        try {
+                            MainActivity.setAddonModalOpen(true);
+                            MainActivity.attachAddonBackdropExtras(addonLaunch, true);
+                            ctx.startActivity(addonLaunch);
+                            RecentApps.recordLaunch(ctx, pkg);
+                            if (ctx instanceof android.app.Activity) {
+                                @SuppressWarnings("deprecation")
+                                Runnable noAnim = () -> ((android.app.Activity) ctx).overridePendingTransition(0, 0);
+                                noAnim.run();
+                            }
+                        } catch (RuntimeException ignored) {
+                            MainActivity.setAddonModalOpen(false);
+                        }
+                    });
+                    return true;
+                }
+                MainActivity.attachAddonBackdropExtras(addonLaunch, false);
+                try {
+                    ctx.startActivity(addonLaunch);
+                    RecentApps.recordLaunch(ctx, pkg);
+                    if (ctx instanceof android.app.Activity) {
+                        @SuppressWarnings("deprecation")
+                        Runnable noAnim = () -> ((android.app.Activity) ctx).overridePendingTransition(0, 0);
+                        noAnim.run();
+                    }
+                    return true;
+                } catch (RuntimeException ignored) {
+                }
+            }
             try {
                 ctx.startActivity(launch);
                 RecentApps.recordLaunch(ctx, pkg);

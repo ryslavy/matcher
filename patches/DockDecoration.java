@@ -132,6 +132,17 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final boolean bandAll;
     /** Compact multi-row mode (rows_below_dock >= 2 without dock names): tighten vertical dock inset above Row 1. */
     private final boolean compactMultiRow;
+    /** True when the Dock holds more apps than {@link #dockSize} and renders as a full-span horizontal carousel at pos 0. */
+    private boolean overflowDock;
+
+    void setOverflowDock(boolean overflow) {
+        if (this.overflowDock != overflow) {
+            this.overflowDock = overflow;
+            cachedDockW = -1;
+            cachedDockH = -1;
+            invalidateBackdrop();
+        }
+    }
 
     DockDecoration(int dockSize, float density, boolean translucent, boolean names, int opacity, boolean lightGlass,
                    boolean evenPadding, boolean bandVisible, boolean singleRow, boolean bandAll) {
@@ -329,7 +340,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent,
                                @NonNull RecyclerView.State state) {
         int pos = parent.getChildAdapterPosition(view);
-        if (pos >= 0 && (singleRow || pos < dockSize)) {
+        boolean inDock = overflowDock ? (pos == 0) : (pos >= 0 && (singleRow || pos < dockSize));
+        if (inDock) {
             outRect.top = (int) (6 * density);
             outRect.bottom = (int) ((compactMultiRow ? 18 : 12) * density);
         }
@@ -367,23 +379,48 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private float measureDockRect(RecyclerView parent) {
         boolean any = false;
         int cardWidth = 0;
-        for (int i = 0; i < parent.getChildCount(); i++) {
-            View child = parent.getChildAt(i);
-            int pos = parent.getChildAdapterPosition(child);
-            if (pos < 0 || (!bandAll && pos >= dockSize)) continue;
-            RecyclerView.ViewHolder vh = parent.getChildViewHolder(child);
-            View card = vh instanceof AppAdapter.Holder ? ((AppAdapter.Holder) vh).card : child.findViewById(R.id.card);
-            if (card == null) continue;
-            float l = child.getLeft() + card.getLeft();
-            float t = child.getTop() + card.getTop() + child.getTranslationY();
-            float r = l + card.getWidth();
-            float b = t + card.getHeight();
-            cardWidth = card.getWidth();
-            if (!any) {
-                rect.set(l, t, r, b);
-                any = true;
-            } else {
-                rect.union(l, t, r, b);
+        AppAdapter.DockCarouselHolder carousel = null;
+        View carouselView = null;
+        if (overflowDock && !singleRow) {
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View child = parent.getChildAt(i);
+                if (parent.getChildAdapterPosition(child) != 0) continue;
+                RecyclerView.ViewHolder vh = parent.getChildViewHolder(child);
+                if (vh instanceof AppAdapter.DockCarouselHolder) {
+                    carousel = (AppAdapter.DockCarouselHolder) vh;
+                    carouselView = child;
+                    cardWidth = carousel.cardWidthPx;
+                    float cardInset = Math.max(0f, (carousel.cellWidthPx - cardWidth) * 0.5f);
+                    float l = child.getLeft() + cardInset;
+                    float r = child.getRight() - cardInset;
+                    float t = child.getTop() + carousel.cardTopPx + child.getTranslationY();
+                    float b = t + carousel.cardHeightPx;
+                    if (r > l && b > t) {
+                        rect.set(l, t, r, b);
+                        any = true;
+                    }
+                }
+                break;
+            }
+        } else {
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View child = parent.getChildAt(i);
+                int pos = parent.getChildAdapterPosition(child);
+                if (pos < 0 || (!bandAll && pos >= dockSize)) continue;
+                RecyclerView.ViewHolder vh = parent.getChildViewHolder(child);
+                View card = vh instanceof AppAdapter.Holder ? ((AppAdapter.Holder) vh).card : child.findViewById(R.id.card);
+                if (card == null) continue;
+                float l = child.getLeft() + card.getLeft();
+                float t = child.getTop() + card.getTop() + child.getTranslationY();
+                float r = l + card.getWidth();
+                float b = t + card.getHeight();
+                cardWidth = card.getWidth();
+                if (!any) {
+                    rect.set(l, t, r, b);
+                    any = true;
+                } else {
+                    rect.union(l, t, r, b);
+                }
             }
         }
         if (!any) return -1f;
@@ -409,6 +446,15 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             rect.right = Math.min(rect.right, parent.getWidth() - density);
         }
         rect.bottom += namesRoom;
+        if (carousel != null && carouselView != null) {
+            float localLeft = rect.left - carouselView.getLeft();
+            float localRight = rect.right - carouselView.getLeft();
+            float localBarY = Math.min(carouselView.getHeight() - 5f * density,
+                    Math.max(carousel.cardTopPx + carousel.cardHeightPx + (namesRoom > 0 ? namesRoom + 6f * density : 9f * density),
+                            rect.bottom - carouselView.getTop() - 5f * density));
+            carousel.syncIndicatorGeometry(localLeft, localRight, carousel.cardTopPx,
+                    carousel.cardTopPx + carousel.cardHeightPx, localBarY);
+        }
         return ExpressiveGlass.effectiveRadiusPx(radius);
     }
 

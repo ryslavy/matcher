@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">คืนค่าภาพพักหน้าจอเดิมแล้ว ✓</string>
     <string name="input_antenna_tnt">เสาอากาศ / ทีวีสด</string>
     <string name="fs_force_antenna_tnt">แสดงเสาอากาศ / TV ในช่องสัญญาณเสมอ</string>
+    <string name="fs_window_anim">แอนิเมชันหน้าต่าง</string>
+    <string name="fs_window_anim_title">รูปแบบแอนิเมชันหน้าต่าง</string>
+    <string name="window_anim_liquid_rise">เลื่อนขึ้นนุ่มนวล</string>
+    <string name="window_anim_liquid_rise_sub">กระจกเลื่อนขึ้นอย่างลื่นไหล (ค่าเริ่มต้น)</string>
+    <string name="window_anim_depth_zoom">ซูมมิติลึก</string>
+    <string name="window_anim_depth_zoom_sub">ขยายจากกึ่งกลางพร้อมมิติที่นุ่มนวล</string>
+    <string name="window_anim_side_slide">เลื่อนด้านข้าง</string>
+    <string name="window_anim_side_slide_sub">แผงกระจกเลื่อนเข้าแนวนอนอย่างสง่างาม</string>
+    <string name="window_anim_elastic_pop">เด้งยืดหยุ่น</string>
+    <string name="window_anim_elastic_pop_sub">เปิดหน้าต่างพร้อมแรงเด้งสปริงนุ่มๆ</string>
+    <string name="window_anim_soft_fade">ค่อยๆ จาง</string>
+    <string name="window_anim_soft_fade_sub">จางเข้าออกอย่างสงบพร้อมสเกลเบาๆ</string>
+    <string name="window_anim_instant_fade">เปลี่ยนทันที</string>
+    <string name="window_anim_instant_fade_sub">จางสลับฉับไวโดยไม่มีการเคลื่อนที่</string>
+    <string name="tile_remove_from_dock">นำออกจาก Dock</string>
+    <string name="dock_overflow_warn_title">เกินจำนวนช่องใน Dock หรือไม่?</string>
+    <string name="dock_overflow_warn_body">เลย์เอาต์ของคุณแสดง %1$d ช่องใน Dock (ปักหมุดแล้ว %2$d แอป) การเพิ่มแอปจะเปิดการเลื่อนแนวนอนใน Dock</string>
+    <string name="dock_overflow_btn_add">เพิ่มใน Dock</string>
+    <string name="dock_overflow_btn_replace">แทนที่ช่องเดิมใน Dock</string>
+    <string name="dock_overflow_max_toast">ครบจำนวนสูงสุดของ Dock แล้ว (%1$d แอป)</string>
 </resources>

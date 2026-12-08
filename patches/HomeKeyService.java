@@ -365,8 +365,39 @@ public class HomeKeyService extends AccessibilityService {
         return false;
     }
 
+    /** Self-healing guard for Android 14's 500 ms Accessibility KeyEventDispatcher zombie timeout after updates. */
+    static final long STALE_KEY_LAG_THRESHOLD_MS = 430L;
+    private static final long STALE_KEY_LAG_MAX_MS = 4000L;
+    private static final long STALE_KEY_HEAL_COOLDOWN_MS = 60_000L;
+    private int consecutiveStaleKeyHits;
+    private long lastStaleKeyAtMs;
+    private long lastStaleHealAtMs;
+
+    static boolean isStaleKeyFilterLag(long nowUptimeMs, long eventTimeMs) {
+        long lag = nowUptimeMs - eventTimeMs;
+        return lag >= STALE_KEY_LAG_THRESHOLD_MS && lag <= STALE_KEY_LAG_MAX_MS;
+    }
+
+    private void checkStaleKeyFilterLag(KeyEvent event) {
+        if (!repairRecord || event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return;
+        long now = SystemClock.uptimeMillis();
+        if (isStaleKeyFilterLag(now, event.getEventTime())) {
+            if (now - lastStaleKeyAtMs > 10_000L) consecutiveStaleKeyHits = 0;
+            lastStaleKeyAtMs = now;
+            consecutiveStaleKeyHits++;
+            if (consecutiveStaleKeyHits >= 2 && (now - lastStaleHealAtMs) >= STALE_KEY_HEAL_COOLDOWN_MS) {
+                consecutiveStaleKeyHits = 0;
+                lastStaleHealAtMs = now;
+                ServiceRepair.forceRebindAfterUpdate(this);
+            }
+        } else {
+            consecutiveStaleKeyHits = 0;
+        }
+    }
+
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
+        checkStaleKeyFilterLag(event);
         KeyCaptureListener cap = keyCaptureListener;
         if (cap != null && !isNavigationOrCancelKey(event.getKeyCode())) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {

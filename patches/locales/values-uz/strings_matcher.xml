@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Avvalgi ekran saqlagich tiklandi ✓</string>
     <string name="input_antenna_tnt">Antenna / Jonli TV</string>
     <string name="fs_force_antenna_tnt">Kirishlarda doim Antenna / TV ko\'rsatish</string>
+    <string name="fs_window_anim">Oyna animatsiyasi</string>
+    <string name="fs_window_anim_title">Oyna animatsiyasi uslubi</string>
+    <string name="window_anim_liquid_rise">Suyuq ko\'tarilish</string>
+    <string name="window_anim_liquid_rise_sub">Pastdan ravon shisha siljishi (standart)</string>
+    <string name="window_anim_depth_zoom">Chuqurlik masshtabi</string>
+    <string name="window_anim_depth_zoom_sub">Markazdan nozik chuqurlik bilan kattalashish</string>
+    <string name="window_anim_side_slide">Yondan siljish</string>
+    <string name="window_anim_side_slide_sub">Silliq gorizontal panel chiqishi</string>
+    <string name="window_anim_elastic_pop">Elastik sakrash</string>
+    <string name="window_anim_elastic_pop_sub">Prujinali jonli ochilish</string>
+    <string name="window_anim_soft_fade">Yumshoq paydo bo\'lish</string>
+    <string name="window_anim_soft_fade_sub">Yengil masshtabli sokin o\'tish</string>
+    <string name="window_anim_instant_fade">Tezkor o\'tish</string>
+    <string name="window_anim_instant_fade_sub">Siljishsiz tezkor almashtirish</string>
+    <string name="tile_remove_from_dock">Dokdan olib tashlash</string>
+    <string name="dock_overflow_warn_title">Dok joylaridan oshirilsinmi?</string>
+    <string name="dock_overflow_warn_body">Tartibda %1$d ta dok o\'rni bor (hozir %2$d ta biriktirilgan). Yana ilova qo\'shish dok ichida gorizontal aylantirishni yoqadi.</string>
+    <string name="dock_overflow_btn_add">Dokka qo\'shish</string>
+    <string name="dock_overflow_btn_replace">Mavjud dok o\'rnini almashtirish</string>
+    <string name="dock_overflow_max_toast">Dok chegarasiga yetildi (%1$d ta ilova)</string>
 </resources>

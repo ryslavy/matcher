@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Đã khôi phục trình bảo vệ màn hình cũ ✓</string>
     <string name="input_antenna_tnt">Ăng-ten / Truyền hình trực tiếp</string>
     <string name="fs_force_antenna_tnt">Luôn hiện Ăng-ten / TV trong Ngõ vào</string>
+    <string name="fs_window_anim">Hoạt ảnh cửa sổ</string>
+    <string name="fs_window_anim_title">Kiểu hoạt ảnh cửa sổ</string>
+    <string name="window_anim_liquid_rise">Trượt lỏng lên</string>
+    <string name="window_anim_liquid_rise_sub">Lớp kính trượt mượt từ dưới lên (mặc định)</string>
+    <string name="window_anim_depth_zoom">Thu phóng chiều sâu</string>
+    <string name="window_anim_depth_zoom_sub">Phóng to từ tâm với chiều sâu tinh tế</string>
+    <string name="window_anim_side_slide">Trượt ngang</string>
+    <string name="window_anim_side_slide_sub">Bảng kính trượt ngang mượt mà từ cạnh</string>
+    <string name="window_anim_elastic_pop">Bật đàn hồi</string>
+    <string name="window_anim_elastic_pop_sub">Hiệu ứng nảy lò xo sống động</string>
+    <string name="window_anim_soft_fade">Mờ dịu</string>
+    <string name="window_anim_soft_fade_sub">Chuyển mờ êm ái với tỷ lệ nhẹ</string>
+    <string name="window_anim_instant_fade">Mờ tức thì</string>
+    <string name="window_anim_instant_fade_sub">Chuyển cảnh nhanh gọn không dịch chuyển</string>
+    <string name="tile_remove_from_dock">Gỡ khỏi thanh dock</string>
+    <string name="dock_overflow_warn_title">Vượt quá số ô trên dock?</string>
+    <string name="dock_overflow_warn_body">Bố cục hiển thị %1$d ô trên dock (hiện đã ghim %2$d). Thêm ứng dụng khác sẽ bật cuộn ngang mượt ngay trong dock.</string>
+    <string name="dock_overflow_btn_add">Thêm vào dock</string>
+    <string name="dock_overflow_btn_replace">Thay thế một ô sẵn có trên dock</string>
+    <string name="dock_overflow_max_toast">Đã đạt giới hạn dock (%1$d ứng dụng)</string>
 </resources>

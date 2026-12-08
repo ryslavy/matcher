@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Önceki ekran koruyucu geri yüklendi ✓</string>
     <string name="input_antenna_tnt">Anten / Canlı TV</string>
     <string name="fs_force_antenna_tnt">Girişlerde her zaman Anten / TV göster</string>
+    <string name="fs_window_anim">Pencere animasyonu</string>
+    <string name="fs_window_anim_title">Pencere animasyonu stili</string>
+    <string name="window_anim_liquid_rise">Akışkan Yükseliş</string>
+    <string name="window_anim_liquid_rise_sub">Alttan zarif cam süzülüşü (varsayılan)</string>
+    <string name="window_anim_depth_zoom">Derinlik Yakınlaştırma</string>
+    <string name="window_anim_depth_zoom_sub">İnce derinlikli merkezî uzamsal yakınlaştırma</string>
+    <string name="window_anim_side_slide">Yandan Kaydırma</string>
+    <string name="window_anim_side_slide_sub">Şık yatay cam çekmece kayışı</string>
+    <string name="window_anim_elastic_pop">Esnek Sıçrama</string>
+    <string name="window_anim_elastic_pop_sub">Canlı yaylı yerleşim efekti</string>
+    <string name="window_anim_soft_fade">Yumuşak Geçiş</string>
+    <string name="window_anim_soft_fade_sub">Hafif ölçekli sakin solma geçişi</string>
+    <string name="window_anim_instant_fade">Anlık Geçiş</string>
+    <string name="window_anim_instant_fade_sub">Hareketsiz hızlı geçiş</string>
+    <string name="tile_remove_from_dock">Dock\'tan kaldır</string>
+    <string name="dock_overflow_warn_title">Dock yuvaları aşılsın mı?</string>
+    <string name="dock_overflow_warn_body">Düzeniniz %1$d dock yuvası gösterir (şu an %2$d sabitli). Başka bir uygulama eklemek dock içinde yatay kaydırmayı açar.</string>
+    <string name="dock_overflow_btn_add">Dock\'a ekle</string>
+    <string name="dock_overflow_btn_replace">Mevcut bir dock yuvasını değiştir</string>
+    <string name="dock_overflow_max_toast">Dock sınırına ulaşıldı (%1$d uygulama)</string>
 </resources>

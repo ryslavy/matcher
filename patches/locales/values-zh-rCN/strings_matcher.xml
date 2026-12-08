@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">已恢复先前的系统屏保 ✓</string>
     <string name="input_antenna_tnt">天线 / 直播电视</string>
     <string name="fs_force_antenna_tnt">在信号源中始终显示天线 / 电视</string>
+    <string name="fs_window_anim">窗口动画</string>
+    <string name="fs_window_anim_title">窗口动画风格</string>
+    <string name="window_anim_liquid_rise">液态上浮</string>
+    <string name="window_anim_liquid_rise_sub">优雅的玻璃向上滑入效果（默认）</string>
+    <string name="window_anim_depth_zoom">景深缩放</string>
+    <string name="window_anim_depth_zoom_sub">居中空间缩放，呈现细腻层次感</string>
+    <string name="window_anim_side_slide">侧边滑入</string>
+    <string name="window_anim_side_slide_sub">流畅的水平玻璃抽屉滑入效果</string>
+    <string name="window_anim_elastic_pop">弹性弹出</string>
+    <string name="window_anim_elastic_pop_sub">轻盈的弹簧回弹定格效果</string>
+    <string name="window_anim_soft_fade">柔和淡入</string>
+    <string name="window_anim_soft_fade_sub">宁静淡入淡出，伴随微幅呼吸缩放</string>
+    <string name="window_anim_instant_fade">极速淡切</string>
+    <string name="window_anim_instant_fade_sub">零位移的利落快速淡入淡出</string>
+    <string name="tile_remove_from_dock">从 Dock 移除</string>
+    <string name="dock_overflow_warn_title">超出 Dock 栏位数量？</string>
+    <string name="dock_overflow_warn_body">当前布局显示 %1$d 个 Dock 栏位（已固定 %2$d 个）。继续添加应用将在 Dock 内启用平滑横向滚动。</string>
+    <string name="dock_overflow_btn_add">添加到 Dock</string>
+    <string name="dock_overflow_btn_replace">替换现有 Dock 栏位</string>
+    <string name="dock_overflow_max_toast">已达 Dock 上限（%1$d 个应用）</string>
 </resources>

@@ -348,4 +348,24 @@
     <string name="fs_screensaver_restore_ok">Prethodni čuvar ekrana vraćen ✓</string>
     <string name="input_antenna_tnt">Antena / TV uživo</string>
     <string name="fs_force_antenna_tnt">Uvek prikaži Antenu / TV u ulazima</string>
+    <string name="fs_window_anim">Animacija prozora</string>
+    <string name="fs_window_anim_title">Stil animacije prozora</string>
+    <string name="window_anim_liquid_rise">Tečno podizanje</string>
+    <string name="window_anim_liquid_rise_sub">Glatko klizanje nagore (podrazumevano)</string>
+    <string name="window_anim_depth_zoom">Dubinski zum</string>
+    <string name="window_anim_depth_zoom_sub">Centrirani prostorni zum sa suptilnom dubinom</string>
+    <string name="window_anim_side_slide">Bočno klizanje</string>
+    <string name="window_anim_side_slide_sub">Elegantan horizontalni klizni panel</string>
+    <string name="window_anim_elastic_pop">Elastični skok</string>
+    <string name="window_anim_elastic_pop_sub">Dinamično opružno pojavljivanje</string>
+    <string name="window_anim_soft_fade">Blago pretapanje</string>
+    <string name="window_anim_soft_fade_sub">Mirno pojavljivanje uz blago skaliranje</string>
+    <string name="window_anim_instant_fade">Brzo pretapanje</string>
+    <string name="window_anim_instant_fade_sub">Trenutni prelaz bez pomeranja</string>
+    <string name="tile_remove_from_dock">Ukloni iz doka</string>
+    <string name="dock_overflow_warn_title">Prekoračiti mesta u doku?</string>
+    <string name="dock_overflow_warn_body">Raspored prikazuje %1$d mesta u doku (trenutno zakačeno %2$d). Dodavanje još jedne aplikacije uključuje horizontalno pomeranje u doku.</string>
+    <string name="dock_overflow_btn_add">Dodaj u dok</string>
+    <string name="dock_overflow_btn_replace">Zameni postojeće mesto u doku</string>
+    <string name="dock_overflow_max_toast">Dostignuto ograničenje doka (%1$d aplikacija)</string>
 </resources>

@@ -352,4 +352,24 @@
     <string name="fs_screensaver_restore_ok">Previous screensaver restored ✓</string>
     <string name="input_antenna_tnt">Antenna / Live TV</string>
     <string name="fs_force_antenna_tnt">Always show Antenna / TNT in Inputs</string>
+    <string name="fs_window_anim">Window animation</string>
+    <string name="fs_window_anim_title">Window animation style</string>
+    <string name="window_anim_liquid_rise">Liquid Rise</string>
+    <string name="window_anim_liquid_rise_sub">Graceful upward glass glide (default)</string>
+    <string name="window_anim_depth_zoom">Depth Zoom</string>
+    <string name="window_anim_depth_zoom_sub">Centered spatial zoom with subtle depth</string>
+    <string name="window_anim_side_slide">Side Slide</string>
+    <string name="window_anim_side_slide_sub">Sleek horizontal glass drawer glide</string>
+    <string name="window_anim_elastic_pop">Elastic Pop</string>
+    <string name="window_anim_elastic_pop_sub">Playful spring bounce settle</string>
+    <string name="window_anim_soft_fade">Soft Fade</string>
+    <string name="window_anim_soft_fade_sub">Calm dissolve with gentle breathing scale</string>
+    <string name="window_anim_instant_fade">Instant Fade</string>
+    <string name="window_anim_instant_fade_sub">Snappy cross-fade with zero movement</string>
+    <string name="tile_remove_from_dock">Remove from dock</string>
+    <string name="dock_overflow_warn_title">Exceed dock slots?</string>
+    <string name="dock_overflow_warn_body">Your layout shows %1$d dock slots (%2$d currently pinned). Adding another app enables smooth horizontal scrolling inside the dock.</string>
+    <string name="dock_overflow_btn_add">Add to dock</string>
+    <string name="dock_overflow_btn_replace">Replace an existing dock slot</string>
+    <string name="dock_overflow_max_toast">Dock limit reached (%1$d apps)</string>
 </resources>

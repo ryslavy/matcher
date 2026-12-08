@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Vorige schermbeveiliging hersteld ✓</string>
     <string name="input_antenna_tnt">Antenne / Live-tv</string>
     <string name="fs_force_antenna_tnt">Antenne / TNT altijd tonen bij ingangen</string>
+    <string name="fs_window_anim">Vensteranimatie</string>
+    <string name="fs_window_anim_title">Stijl van vensteranimatie</string>
+    <string name="window_anim_liquid_rise">Vloeiend opkomen</string>
+    <string name="window_anim_liquid_rise_sub">Sierlijke opwaartse glasbeweging (standaard)</string>
+    <string name="window_anim_depth_zoom">Dieptezoom</string>
+    <string name="window_anim_depth_zoom_sub">Gecentreerde ruimtelijke zoom met subtiele diepte</string>
+    <string name="window_anim_side_slide">Zijwaarts schuiven</string>
+    <string name="window_anim_side_slide_sub">Strak horizontaal schuifpaneel</string>
+    <string name="window_anim_elastic_pop">Elastische sprong</string>
+    <string name="window_anim_elastic_pop_sub">Speelse verende landing</string>
+    <string name="window_anim_soft_fade">Zachte fade</string>
+    <string name="window_anim_soft_fade_sub">Rustige overgang met subtiele schaal</string>
+    <string name="window_anim_instant_fade">Directe fade</string>
+    <string name="window_anim_instant_fade_sub">Snelle overgang zonder beweging</string>
+    <string name="tile_remove_from_dock">Uit dock verwijderen</string>
+    <string name="dock_overflow_warn_title">Dock-plekken overschrijden?</string>
+    <string name="dock_overflow_warn_body">Je indeling toont %1$d dock-plekken (%2$d vastgezet). Nog een app toevoegen schakelt horizontaal scrollen in het dock in.</string>
+    <string name="dock_overflow_btn_add">Aan dock toevoegen</string>
+    <string name="dock_overflow_btn_replace">Bestaande dock-plek vervangen</string>
+    <string name="dock_overflow_max_toast">Dock-limiet bereikt (%1$d apps)</string>
 </resources>

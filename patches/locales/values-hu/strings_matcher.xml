@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Előző képernyőkímélő visszaállítva ✓</string>
     <string name="input_antenna_tnt">Antenna / Élő TV</string>
     <string name="fs_force_antenna_tnt">Antenna / TNT mindig látható a bemeneteknél</string>
+    <string name="fs_window_anim">Ablakanimáció</string>
+    <string name="fs_window_anim_title">Ablakanimáció stílusa</string>
+    <string name="window_anim_liquid_rise">Folyékony kiemelkedés</string>
+    <string name="window_anim_liquid_rise_sub">Lágy felfelé sikló üvegmozgás (alapértelmezett)</string>
+    <string name="window_anim_depth_zoom">Mélységi nagyítás</string>
+    <string name="window_anim_depth_zoom_sub">Középről induló térbeli nagyítás finom mélységgel</string>
+    <string name="window_anim_side_slide">Oldalsó becsúszás</string>
+    <string name="window_anim_side_slide_sub">Elegáns vízszintes fiókmozgás</string>
+    <string name="window_anim_elastic_pop">Rugalmas felugrás</string>
+    <string name="window_anim_elastic_pop_sub">Játékos rugós visszapattanás</string>
+    <string name="window_anim_soft_fade">Lágy áttűnés</string>
+    <string name="window_anim_soft_fade_sub">Nyugodt elhalványulás enyhe lélegzéssel</string>
+    <string name="window_anim_instant_fade">Azonnali áttűnés</string>
+    <string name="window_anim_instant_fade_sub">Gyors váltás elmozdulás nélkül</string>
+    <string name="tile_remove_from_dock">Eltávolítás a dokkból</string>
+    <string name="dock_overflow_warn_title">Túlléped a dokk helyeit?</string>
+    <string name="dock_overflow_warn_body">Az elrendezés %1$d dokkhelyet mutat (jelenleg %2$d rögzítve). További alkalmazás hozzáadásával bekapcsol a vízszintes görgetés a dokkban.</string>
+    <string name="dock_overflow_btn_add">Hozzáadás a dokkhoz</string>
+    <string name="dock_overflow_btn_replace">Meglévő dokkhely cseréje</string>
+    <string name="dock_overflow_max_toast">Elérted a dokk korlátját (%1$d alkalmazás)</string>
 </resources>

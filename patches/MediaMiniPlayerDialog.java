@@ -434,6 +434,13 @@ final class MediaMiniPlayerDialog {
         });
         btnOpen.setOnClickListener(v -> {
             MediaController c = selectedController();
+            if (c != null && MainActivity.isGlassAddon(c.getPackageName())) {
+                // Keep Home's blurred backdrop alive during handoff into a Glass add-on (e.g. Matcher Radio).
+                MainActivity.setAddonModalOpen(true);
+                close();
+                MediaSessionTracker.openSessionApp(activity, c);
+                return;
+            }
             close();
             if (c != null) MediaSessionTracker.openSessionApp(activity, c);
         });

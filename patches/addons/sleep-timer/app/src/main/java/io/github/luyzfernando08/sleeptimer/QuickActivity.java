@@ -77,6 +77,8 @@ public class QuickActivity extends Activity {
             steps.addView(dot, dlp);
             stepDots[i] = dot;
             stepDotBgs[i] = bg;
+            final int dotIdx = i;
+            dot.setOnClickListener(v -> selectChoice(dotIdx));
         }
         panel.addView(steps, slp);
 
@@ -90,6 +92,8 @@ public class QuickActivity extends Activity {
         root.addView(panel, lp);
         root.setOnClickListener(v -> dismiss());
         panel.setOnClickListener(v -> closeLater());
+        GlassKit.attachWheelStep(root, this::step);
+        GlassKit.attachWheelStep(panel, this::step);
         setContentView(root);
         GlassKit.revealBottomBar(panel, density);
     }
@@ -178,12 +182,16 @@ public class QuickActivity extends Activity {
         return Timer.MINUTES.length;
     }
 
-    private void step(int direction) {
-        choice = Math.max(0, Math.min(Timer.MINUTES.length, choice + direction));
+    private void selectChoice(int next) {
+        choice = Math.max(0, Math.min(Timer.MINUTES.length, next));
         if (choice == 0) Timer.cancel(this);
         else Timer.start(this, Timer.MINUTES[choice - 1]);
         show();
         closeLater();
+    }
+
+    private void step(int direction) {
+        selectChoice(choice + direction);
     }
 
     private void show() {

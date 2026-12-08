@@ -6,8 +6,8 @@ android {
         applicationId 'com.ryslavy.matcher.radio'
         minSdk 26
         targetSdk 34
-        versionCode 10270
-        versionName '1.2.7'
+        versionCode 10280
+        versionName '1.2.8'
     }
     buildTypes {
         release {

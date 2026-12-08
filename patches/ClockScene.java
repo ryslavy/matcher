@@ -694,12 +694,15 @@ final class ClockScene {
         return featuredPick != null;
     }
 
-    boolean openFeaturedPick(android.app.Activity activity) {
-        if (featuredPick == null) return false;
-        android.content.Intent launch = TrendingPicksRepository.buildLaunchIntent(activity, featuredPick);
+    boolean openFeaturedPick(Context ctx) {
+        if (featuredPick == null || ctx == null) return false;
+        android.content.Intent launch = TrendingPicksRepository.buildLaunchIntent(ctx, featuredPick);
         if (launch == null) return false;
+        if (!(ctx instanceof android.app.Activity)) {
+            launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
         try {
-            activity.startActivity(launch);
+            ctx.startActivity(launch);
             return true;
         } catch (Exception ignored) {
             return false;
@@ -1146,6 +1149,27 @@ final class ClockScene {
 
     boolean hasActiveMedia() {
         return hasMedia && activeMedia != null;
+    }
+
+    /**
+     * Hit-tests a window-space pointer coordinate against the floating Now Playing card.
+     * Returns {@code -1} (left third: previous), {@code 0} (center: play/pause),
+     * {@code +1} (right third: next), or {@link Integer#MIN_VALUE} when outside the card.
+     */
+    int hitMediaCardZone(float x, float y) {
+        if (!hasMedia || mediaCard == null || mediaCard.getVisibility() != View.VISIBLE) {
+            return Integer.MIN_VALUE;
+        }
+        float left = mediaCard.getX();
+        float top = mediaCard.getY();
+        float w = mediaCard.getWidth();
+        float h = mediaCard.getHeight();
+        if (w <= 0f || h <= 0f) return Integer.MIN_VALUE;
+        if (x < left || x > left + w || y < top || y > top + h) return Integer.MIN_VALUE;
+        float rel = (x - left) / w;
+        if (rel < 0.30f) return -1;
+        if (rel > 0.70f) return 1;
+        return 0;
     }
 
     boolean openActiveMediaApp(Context ctx) {

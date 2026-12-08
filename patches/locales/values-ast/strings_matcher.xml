@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Curiapantalles anterior restauráu ✓</string>
     <string name="input_antenna_tnt">Antena / TDT</string>
     <string name="fs_force_antenna_tnt">Amosar siempre Antena / TDT nes entraes</string>
+    <string name="fs_window_anim">Animación de ventanes</string>
+    <string name="fs_window_anim_title">Estilu d\'animación de ventanes</string>
+    <string name="window_anim_liquid_rise">Xubida llíquida</string>
+    <string name="window_anim_liquid_rise_sub">Deslizamientu suave hacia arriba (predetermináu)</string>
+    <string name="window_anim_depth_zoom">Zoom de fondura</string>
+    <string name="window_anim_depth_zoom_sub">Zoom espacial centráu con fondura sutil</string>
+    <string name="window_anim_side_slide">Deslizamientu llateral</string>
+    <string name="window_anim_side_slide_sub">Entrada horizontal elegante en panel</string>
+    <string name="window_anim_elastic_pop">Saltu elásticu</string>
+    <string name="window_anim_elastic_pop_sub">Aparición dinámica con llixeru rebote</string>
+    <string name="window_anim_soft_fade">Esvanecimientu suave</string>
+    <string name="window_anim_soft_fade_sub">Transición sele con escala sutil</string>
+    <string name="window_anim_instant_fade">Esvanecimientu instantáneu</string>
+    <string name="window_anim_instant_fade_sub">Cambéu rápidu ensin movimientu</string>
+    <string name="tile_remove_from_dock">Quitar del dock</string>
+    <string name="dock_overflow_warn_title">¿Superar los buecos del dock?</string>
+    <string name="dock_overflow_warn_body">El diseñu amuesa %1$d buecos nel dock (%2$d fixaos). Amestar otra aplicación activa el desplazamientu horizontal nel dock.</string>
+    <string name="dock_overflow_btn_add">Amestar al dock</string>
+    <string name="dock_overflow_btn_replace">Trocar un buecu del dock</string>
+    <string name="dock_overflow_max_toast">Llímite del dock alcanzáu (%1$d apps)</string>
 </resources>

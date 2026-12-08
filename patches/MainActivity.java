@@ -617,6 +617,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ExpressiveGlass.setGlassOpacity(cfg.dockOpacity);
         ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
         ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
+        Motion.setWindowAnimationStyle(FeaturePrefs.resolveWindowAnimationStyle(this));
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
         homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
         ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
@@ -778,7 +779,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     else parent.smoothScrollBy(dx, 0);
                     return true;
                 }
-                if (dockRow && getPosition(child) < COLUMNS) return false;
+                if (dockRow && (adapter != null && adapter.isOverflowDockActive()
+                        ? getPosition(child) == 0 : getPosition(child) < COLUMNS)) return false;
                 int top = child.getTop() + rect.top;
                 int bottom = top + rect.height();
                 // A row already fully on screen stays put, even inside the bottom padding (the last row
@@ -796,7 +798,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         });
         ((GridLayoutManager) grid.getLayoutManager()).setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
-            @Override public int getSpanSize(int position) { return !singleRow && adapter != null && adapter.isLibraryAt(position) ? COLUMNS : 1; }
+            @Override
+            public int getSpanSize(int position) {
+                return !singleRow && adapter != null
+                        && (adapter.isLibraryAt(position) || adapter.isDockCarouselAt(position)) ? COLUMNS : 1;
+            }
         });
         grid.setHasFixedSize(true);
         grid.setItemAnimator(null);
@@ -805,7 +811,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         grid.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
             @Override
             public void onChildViewAttachedToWindow(@NonNull View v) {
-                v.setAlpha(tileAlpha(grid.getChildAdapterPosition(v)));
+                int outerPos = grid.getChildAdapterPosition(v);
+                if (adapter != null && adapter.isDockCarouselAt(outerPos)) {
+                    v.setAlpha(1f);
+                    return;
+                }
+                int logicalPos = (adapter != null && outerPos != RecyclerView.NO_POSITION)
+                        ? adapter.outerToLogical(outerPos) : outerPos;
+                v.setAlpha(tileAlpha(logicalPos));
             }
 
             @Override
@@ -1194,7 +1207,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 // Back to the dock tile Up came from, not wherever the focus finder lands.
-                focusTile(singleRow ? lastFocused : lastFocused % COLUMNS);
+                focusTile(singleRow || adapter.isInDock(lastFocused) ? lastFocused : lastFocused % COLUMNS);
                 return true;
             }
             int firstButton = btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId();
@@ -1512,7 +1525,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updatePanel();
         // Back from an app or folder opened from a dock tile: refresh "Last opened" / folder count and dock dots.
         if (cinematic && heroMeta != null && lastFocused >= 0 && lastFocused < adapter.appCount()
-                && DockSlots.inDockRow(dockRow, singleRow, lastFocused, COLUMNS)) {
+                && adapter.isInDock(lastFocused)) {
             updateHeroMeta(lastFocused);
             updateHeroDots(lastFocused);
         }
@@ -1545,6 +1558,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean safeMode = CrashWatchdog.isSafeModeActive(this);
         ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
         ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
+        Motion.setWindowAnimationStyle(FeaturePrefs.resolveWindowAnimationStyle(this));
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
         homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
         ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
@@ -1823,6 +1837,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(this));
         ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
         ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
+        Motion.setWindowAnimationStyle(FeaturePrefs.resolveWindowAnimationStyle(this));
         boolean safeModeReload = CrashWatchdog.isSafeModeActive(this);
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeModeReload && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
         homeBackdropBlurEnabled = !safeModeReload && FeaturePrefs.isHomeBackdropBlurEnabled(this);
@@ -1950,8 +1965,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      */
     private void reloadApps(boolean animate, boolean rebuild, boolean entrance) {
         cancelPendingFocusScroll();
-        RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(adapter.appCount());
-        final boolean restoreLibrary = adapter.isLibraryAt(adapter.appCount()) && footer != null
+        int libOuter = adapter.libraryOuterPosition();
+        RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(libOuter);
+        final boolean restoreLibrary = adapter.isLibraryAt(libOuter) && footer != null
                 && footer.itemView.findViewById(R.id.btnLibrary) != null
                 && footer.itemView.findViewById(R.id.btnLibrary).hasFocus();
         // Capture the app before rebinding can move focus and overwrite its key.
@@ -2030,6 +2046,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (c.state == Cards.State.HIDDEN) hiddenCardPkgs.add(c.pkg);
         }
         adapter.reload(cards.isEmpty() ? none : CardFeature.run(() -> Cards.shown(cards), none), leanback, hiddenCardPkgs);
+        if (dockDecoration != null) {
+            dockDecoration.setOverflowDock(adapter.isOverflowDockActive());
+        }
         lastFocusedKey = returnKey;
         lastFocused = returnSlot;
         packageSequence = currentPackageSequence(packageSequence);
@@ -2457,7 +2476,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private int focusedTilePosition() {
         View f = getCurrentFocus();
         if (f == null || f.getId() != R.id.card || !(f.getParent() instanceof View)) return -1;
-        return grid.getChildAdapterPosition((View) f.getParent());
+        View itemView = (View) f.getParent();
+        RecyclerView dockRv = adapter != null ? adapter.getDockRecyclerView() : null;
+        if (dockRv != null && itemView.getParent() == dockRv) {
+            return dockRv.getChildAdapterPosition(itemView);
+        }
+        int outerPos = grid.getChildAdapterPosition(itemView);
+        return outerPos == RecyclerView.NO_POSITION ? -1 : adapter.outerToLogical(outerPos);
     }
 
     /** The reorder button: turns the mode on (focus goes back to the last tile), or off again. */
@@ -2495,6 +2520,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!beginReorder()) return;
         dockEditing = true;
         dockEditSlot = -1;
+        dimOthers();
         focusTile(0);
         Toast.makeText(this, R.string.dock_edit_hint, Toast.LENGTH_LONG).show();
     }
@@ -2525,30 +2551,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             return true;
         }
+        // Keep focus inside the Dock row (including horizontal overflow slots) while picking a Dock slot.
+        if ((dockEditAppKey != null || dockEditSlot < 0)
+                && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            return true;
+        }
         int pos = focusedTilePosition();
         if (ok && pos >= 0) {
-            if (!down) {
-                int n = adapter.movableCount();
-                if (dockEditAppKey != null) {
-                    if (pos < Math.min(COLUMNS, n)) {
-                        int from = adapter.positionOf(dockEditAppKey);
-                        if (from >= 0) swapIntoDock(pos, from);
-                        else endReorder();
-                    }
-                } else if (dockEditSlot < 0) {
-                    if (pos < Math.min(COLUMNS, n)) {
-                        dockEditSlot = pos;
-                        dimOthers();
-                        focusTile(Math.min(COLUMNS, n - 1));
-                        Toast.makeText(this, R.string.dock_edit_pick_app, Toast.LENGTH_LONG).show();
-                    }
-                } else if (pos < n) {
-                    swapIntoDock(dockEditSlot, pos);
-                }
-            }
+            if (!down) handleDockEditConfirm(pos);
             return true;   // never opens the app while editing
         }
         return super.dispatchKeyEvent(event);   // arrows navigate as usual
+    }
+
+    private void handleDockEditConfirm(int pos) {
+        int n = adapter.movableCount();
+        int dockCap = Math.min(Math.max(COLUMNS, dockedAtStart), n);
+        if (dockEditAppKey != null) {
+            if (pos < dockCap) {
+                int from = adapter.positionOf(dockEditAppKey);
+                if (from >= 0) swapIntoDock(pos, from);
+                else endReorder();
+            }
+        } else if (dockEditSlot < 0) {
+            if (pos < dockCap) {
+                dockEditSlot = pos;
+                dimOthers();
+                focusTile(Math.min(dockCap, n - 1));
+                Toast.makeText(this, R.string.dock_edit_pick_app, Toast.LENGTH_LONG).show();
+            }
+        } else if (pos < n) {
+            swapIntoDock(dockEditSlot, pos);
+        }
     }
 
     /**
@@ -2564,12 +2598,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (pos < 0) {
             endReorder();
         } else if (inDock) {
+            int dockCap = Math.max(COLUMNS, dockedAtStart);
             dockEditSlot = pos;
             dimOthers();
-            focusTile(Math.min(COLUMNS, n - 1));
+            focusTile(Math.min(dockCap, n - 1));
             Toast.makeText(this, R.string.dock_edit_pick_app, Toast.LENGTH_LONG).show();
         } else {
             dockEditAppKey = key;
+            dimOthers();
             focusTile(0);
             Toast.makeText(this, R.string.dock_edit_pick_place, Toast.LENGTH_LONG).show();
         }
@@ -2579,11 +2615,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void swapIntoDock(int slot, int pos) {
         String slotKey = adapter.keyAt(slot);
         if (pos != slot) {
-            keepScroll(() -> {
-                adapter.move(pos, slot);
-                adapter.move(adapter.positionOf(slotKey), pos);
-            });
-            if (pos >= COLUMNS) dockInSession.remove(slotKey);
+            if (adapter.isOverflowDockActive()) {
+                adapter.swap(slot, pos);
+            } else {
+                keepScroll(() -> adapter.swap(slot, pos));
+            }
+            int dockCap = Math.max(COLUMNS, dockedAtStart);
+            if (pos >= dockCap) dockInSession.remove(slotKey);
         }
         // Outside the check: with no empty slots shown, the chosen app may already sit in the free place.
         dockInSession.add(adapter.keyAt(slot));
@@ -2605,6 +2643,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** Applies tileAlpha to every attached tile (carried tile bright; the rest dim while reordering). */
     private void dimOthers() {
+        if (adapter != null && adapter.isOverflowDockActive()) {
+            RecyclerView dockRv = adapter.getDockRecyclerView();
+            if (dockRv != null) {
+                for (int i = 0; i < dockRv.getChildCount(); i++) {
+                    View child = dockRv.getChildAt(i);
+                    child.setAlpha(tileAlpha(dockRv.getChildAdapterPosition(child)));
+                }
+            }
+            for (int i = 0; i < grid.getChildCount(); i++) {
+                View item = grid.getChildAt(i);
+                int outerPos = grid.getChildAdapterPosition(item);
+                if (adapter.isDockCarouselAt(outerPos)) {
+                    item.setAlpha(1f);
+                } else {
+                    item.setAlpha(tileAlpha(outerPos != RecyclerView.NO_POSITION
+                            ? adapter.outerToLogical(outerPos) : outerPos));
+                }
+            }
+            return;
+        }
         for (int i = 0; i < grid.getChildCount(); i++) {
             View item = grid.getChildAt(i);
             item.setAlpha(tileAlpha(grid.getChildAdapterPosition(item)));
@@ -2612,17 +2670,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** A tile's alpha: the carried tile stays bright; every other tile is dim while reordering, including after a
-     * drop, until Back ends the mode. In edit-dock mode, dock tiles other than the chosen place are dimmed. */
+     * drop, until Back ends the mode. In edit-dock mode, picking a dock slot highlights all dock slots (including
+     * overflow ones) and dims the grid below; picking a replacement app dims the other dock places. */
     private float tileAlpha(int pos) {
         if (movingKey != null) {
             return pos != RecyclerView.NO_POSITION && movingKey.equals(adapter.keyAt(pos)) ? 1f : 0.45f;
         }
-        return GridNavigation.idleAlpha(pos, COLUMNS, dockEditing, dockEditSlot, reordering);
+        int dockCap = Math.max(COLUMNS, dockedAtStart);
+        if (dockEditing && dockEditSlot < 0) {
+            return pos >= 0 && pos < dockCap ? 1f : 0.45f;
+        }
+        return GridNavigation.idleAlpha(pos, dockCap, dockEditing, dockEditSlot, reordering);
     }
 
     /** Ends the mode and saves the order if it changed since the mode started. */
     private void endReorder() {
         if (!reordering) return;
+        boolean keptOverflowCarousel = adapter.isOverflowDockActive();
         dockEditing = false;
         dockEditSlot = -1;
         dockEditAppKey = null;
@@ -2639,13 +2703,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         orderAtStart = null;
         // fill_dock false: the dock is what the owner put there, saved with its size, so the empty slots that
         // come back after the mode go after it (#499). With fill_dock true every dock slot holds an app anyway.
+        int dockCap = Math.max(COLUMNS, dockedAtStart);
         int docked = -1;
-        if (fillDockLeavesSlots) {
-            docked = DockSlots.dockCount(keys, COLUMNS, dockInSession);
-            keys = DockSlots.dockFirst(keys, COLUMNS, dockInSession);
+        boolean preserveDockSize = fillDockLeavesSlots || dockedAtStart > COLUMNS;
+        if (preserveDockSize) {
+            docked = DockSlots.dockCount(keys, dockCap, dockInSession);
+            keys = DockSlots.dockFirst(keys, dockCap, dockInSession);
         }
         dockInSession = null;
-        if (!keys.equals(before) || (fillDockLeavesSlots && docked != dockedAtStart)) {
+        if (!keys.equals(before) || (preserveDockSize && docked != dockedAtStart)) {
             Order order = new Order(Order.dockKey(dockApps), keys, docked);
             if (Order.save(Order.file(this), order)) {
                 adapter.setSavedOrder(Order.ranks(order, dockApps), Order.docked(order, dockApps));
@@ -2653,12 +2719,53 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 Toast.makeText(this, R.string.reorder_not_saved, Toast.LENGTH_SHORT).show();
             }
         }
-        if (fillDockLeavesSlots) reloadTiles();   // the empty dock slots left out while reordering come back
+        if (preserveDockSize && !keptOverflowCarousel) reloadTiles();   // restore empty dock slots or overflow horizontal Dock carousel
+    }
+
+    /**
+     * Pure target-position calculation for moving a carried tile while the horizontal overflow Dock is active.
+     * Returns {@code from} when the key hits a boundary (stay put).
+     */
+    static int overflowMoveTarget(int from, int dockCount, int totalCount, int columns, boolean rtl,
+                                  int keyCode, int dockVisCol, int dockPosForGridCol) {
+        if (from < 0 || from >= totalCount || dockCount <= 0 || columns <= 0) return from;
+        boolean forward = rtl ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+        if (from < dockCount) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return from;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                int next = forward ? from + 1 : from - 1;
+                return (next >= 0 && next < dockCount) ? next : from;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (dockCount >= totalCount) return from;
+                return Math.min(dockCount + Math.max(0, dockVisCol), totalCount - 1);
+            }
+            return from;
+        }
+        int gridIdx = from - dockCount;
+        int gridCount = totalCount - dockCount;
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            int next = forward ? from + 1 : from - 1;
+            return (next >= dockCount && next < totalCount) ? next : from;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+            if (gridIdx < columns) {
+                return Math.max(0, Math.min(dockPosForGridCol, dockCount - 1));
+            }
+            return from - columns;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (from + columns < totalCount) return from + columns;
+            return gridIdx / columns < (gridCount - 1) / columns ? totalCount - 1 : from;
+        }
+        return from;
     }
 
     /**
      * Moves the carried tile one step. Left and Right wrap across rows, like a list; Up and Down move a whole row,
-     * and Down into a short last row lands on its last tile. Nothing moves past either end or up into the top bar.
+     * and Down into a short last row lands on its last tile. When the horizontal overflow Dock is active, Left/Right
+     * reorders smoothly within the Dock or within the Grid, and Up/Down crosses cleanly between Dock and Grid while
+     * preserving the current Dock slot count.
      */
     private void moveBy(int keyCode) {
         int from = adapter.positionOf(movingKey);
@@ -2669,6 +2776,33 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         // A single row has no rows to move between: Up and Down leave the carried tile where it is.
         if (singleRow && (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) return;
+        int dockCap = Math.max(COLUMNS, dockedAtStart);
+        if (adapter.isOverflowDockActive()) {
+            int dockCount = adapter.dockFilled();
+            int visCol = from < dockCount ? adapter.dockVisualColumn(from) : 0;
+            int gridIdx = from >= dockCount ? from - dockCount : 0;
+            int dockForCol = from >= dockCount && gridIdx < COLUMNS
+                    ? adapter.dockLogicalPosForVisualColumn(gridIdx) : 0;
+            int to = overflowMoveTarget(from, dockCount, n, COLUMNS, rtlAppGrid, keyCode, visCol, dockForCol);
+            if (from < dockCount && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                int dir = keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                if (to == from) {
+                    adapter.notifyDockHorizontalMove(dir, adapter.ambientColorAt(from));
+                    return;
+                }
+                adapter.move(from, to);
+                adapter.notifyDockHorizontalMove(dir, adapter.ambientColorAt(to));
+            } else {
+                if (to < 0 || to >= n || to == from) return;
+                if (from < dockCount && to >= dockCount) adapter.hideDockIndicator();
+                keepScroll(() -> adapter.move(from, to));
+            }
+            // Keep steady overflow Dock count: the first dockCount tiles after the shift stay pinned in the Dock.
+            dockInSession.clear();
+            for (int i = 0; i < Math.min(dockCount, n); i++) dockInSession.add(adapter.keyAt(i));
+            refocusAfterLayout(to);
+            return;
+        }
         int to;
         // rtl_app_grid (Hebrew) mirrors the grid: position 0 is on the right, so Left moves towards the end.
         if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) to = rtlAppGrid ? from + 1 : from - 1;
@@ -2679,7 +2813,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (to < 0 || to >= n || to == from) return;
         keepScroll(() -> adapter.move(from, to));
         // The owner carries this tile: where it lands decides whether it is in the dock, not dock_apps (#499).
-        if (to < COLUMNS) dockInSession.add(movingKey);
+        if (to < dockCap) dockInSession.add(movingKey);
         else dockInSession.remove(movingKey);
         refocusAfterLayout(to);
     }
@@ -2716,7 +2850,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
             @Override
             public void run() {
-                if ((grid.hasPendingAdapterUpdates() || grid.isLayoutRequested()) && ++frames < 10) {
+                RecyclerView dockRv = adapter != null ? adapter.getDockRecyclerView() : null;
+                boolean dockBusy = dockRv != null && (dockRv.hasPendingAdapterUpdates() || dockRv.isLayoutRequested());
+                if ((grid.hasPendingAdapterUpdates() || grid.isLayoutRequested() || dockBusy) && ++frames < 10) {
                     grid.postOnAnimation(this);
                     return;
                 }
@@ -2909,6 +3045,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (cfgCtx != null) {
             Config cfgNow = Config.load(cfgCtx);
             intent.putExtra(ExpressiveGlass.EXTRA_ANIMATIONS, cfgNow.animations && !cfgNow.reducedMotion);
+            intent.putExtra(ExpressiveGlass.EXTRA_WINDOW_ANIM, Motion.windowAnimationStyle());
             if (cfgNow.uiFont != null && !cfgNow.uiFont.trim().isEmpty()) {
                 intent.putExtra(ExpressiveGlass.EXTRA_FONT, cfgNow.uiFont.trim());
             }
@@ -3007,7 +3144,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (glass != null) {
             boolean onLightHomeChrome = ExpressiveGlass.isLightGlass()
                     && (glassOnTopBar
-                    || (dockRow && (singleRow || lastFocused < COLUMNS))
+                    || (adapter != null && adapter.isInDock(lastFocused))
                     || (adapter != null && lastFocused >= 0 && adapter.isFolderAt(lastFocused)));
             glass.setLightSurface(onLightHomeChrome);
         }
@@ -3297,8 +3434,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             markBackdropLayerAnimating(240L);
             if (wantAmbient) {
                 ambient.setVisibility(View.VISIBLE);
-                if (adapter != null && adapter.getItemCount() > 0) {
-                    int pos = (lastFocused >= 0 && lastFocused < adapter.getItemCount()) ? lastFocused : 0;
+                if (adapter != null && adapter.appCount() > 0) {
+                    int pos = (lastFocused >= 0 && lastFocused < adapter.appCount()) ? lastFocused : 0;
                     setAmbient(adapter.ambientColorAt(pos), false);
                 }
                 ambient.setAlpha(1f);
@@ -3314,7 +3451,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 heroArt.setVisibility(View.VISIBLE);
                 if (adapter != null && adapter.appCount() > 0) {
                     int pos = (lastFocused >= 0 && lastFocused < adapter.appCount()) ? lastFocused : 0;
-                    if (DockSlots.inDockRow(dockRow, singleRow, pos, COLUMNS)) {
+                    if (adapter.isInDock(pos)) {
                         showHeroArt(pos);
                     }
                 }
@@ -4041,12 +4178,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     @Override
+    public void onDockCarouselScrolled(int dx) {
+        if (!glassShown || glassOnTopBar || dx == 0) return;
+        glassTargetX -= dx;
+        glassScrollShiftX -= dx;
+        glass.setTranslationX(glass.getTranslationX() - dx);
+    }
+
+    @Override
+    public float tileAlphaFor(int logicalPos) {
+        return tileAlpha(logicalPos);
+    }
+
+    @Override
+    public boolean onTileClickIntercept(int logicalPos) {
+        if (!reordering) return false;
+        if (dockEditing) {
+            handleDockEditConfirm(logicalPos);
+            return true;
+        }
+        if (movingKey != null) drop();
+        else pickUp(logicalPos);
+        return true;
+    }
+
+    @Override
     public void onTileFocused(int position, View card) {
         glassOnTopBar = false;
         lastFocused = position;
         lastFocusedKey = adapter.keyAt(position);
+        boolean inDock = adapter.isInDock(position);
         glass.setLightSurface(ExpressiveGlass.isLightGlass()
-                && ((dockRow && (singleRow || position < COLUMNS)) || adapter.isFolderAt(position)));
+                && ((dockRow && (singleRow || inDock)) || adapter.isFolderAt(position)));
         // Focus restored before the first layout (cold start): the tile has no size yet, and the glass
         // would be sized to 2*pad. Run again once the tile is laid out.
         if (card.getWidth() == 0) {
@@ -4065,7 +4228,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int glassH = Math.round(card.getHeight() * scale + 2 * pad);
         float x = r.exactCenterX() - glassW / 2f;
         // advanced_effects lifts a focused grid tile by 4dp and the glass follows it; dock tiles stay put (#2135).
-        boolean lifted = advancedEffects && !DockSlots.inDockRow(dockRow, singleRow, position, COLUMNS);
+        boolean lifted = advancedEffects && !(dockRow && (singleRow || inDock));
         float y = r.exactCenterY() - glassH / 2f - (lifted ? 4f * density : 0f);
 
         ViewGroup.LayoutParams lp = glass.getLayoutParams();
@@ -4082,9 +4245,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         glassTargetY = y;
         // Cinematic shelf: the highlight glows in the dock app's colour, plain white in the grid (and on the dock with
         // cinematic_white_focus). app_glow: every tile. In a single row every tile is the dock's kind.
-        boolean coloured = (appGlow || cinematic && !cinematicWhiteFocus && (singleRow || position < COLUMNS)) && !festive;
+        boolean coloured = (appGlow || cinematic && !cinematicWhiteFocus && (singleRow || inDock)) && !festive;
         int accent = coloured ? adapter.ambientColorAt(position) : 0;
         int secondaryAccent = coloured ? adapter.secondaryAccentAt(position) : 0;
+        if (inDock && adapter.isOverflowDockActive()) {
+            adapter.setDockIndicatorAccent(adapter.ambientColorAt(position));
+        } else if (adapter.isOverflowDockActive()) {
+            adapter.hideDockIndicator();
+        }
         if (!reordering && !festive && (accent != glassAccent || secondaryAccent != glassSecondaryAccent)) {
             glassAccent = accent;
             glassSecondaryAccent = secondaryAccent;
@@ -4111,10 +4279,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             springY.animateToFinalPosition(y - glassScrollShift);
         }
         View item = (View) card.getParent();
-        if (dockRow && (singleRow || position < COLUMNS)) {
+        if (dockRow && (singleRow || inDock)) {
             // Dock: park it at the bottom of the screen and show the top shelf for this app. In a single row
             // every tile is in the dock's row, which never scrolls vertically.
-            int decoratedTop = item.getTop() - (int) (6 * density);
+            View outerDockItem = item;
+            if (adapter.isOverflowDockActive()) {
+                RecyclerView.ViewHolder ch = grid.findViewHolderForAdapterPosition(0);
+                if (ch != null) outerDockItem = ch.itemView;
+            }
+            int decoratedTop = outerDockItem.getTop() - (int) (6 * density);
             int dy = decoratedTop - grid.getPaddingTop();
             // A 1px mismatch used to start a scroll on every dock move. Only scroll when the row is
             // actually off; reduced motion does it in one jump so it does not fight the highlight.
@@ -4135,12 +4308,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    @Nullable
+    private View findTileCardView(int logicalPos) {
+        if (adapter == null || logicalPos < 0 || logicalPos >= adapter.appCount()) return null;
+        if (adapter.isOverflowDockActive() && logicalPos < adapter.dockFilled()) {
+            RecyclerView dockRv = adapter.getDockRecyclerView();
+            if (dockRv == null) return null;
+            RecyclerView.ViewHolder vh = dockRv.findViewHolderForAdapterPosition(logicalPos);
+            return vh != null ? vh.itemView.findViewById(R.id.card) : null;
+        }
+        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(adapter.logicalToOuter(logicalPos));
+        return vh != null ? vh.itemView.findViewById(R.id.card) : null;
+    }
+
     /** Refits the glass to the focused holder once the grid layout and tile dimensions settle. */
     private void refitGlass() {
         if (isDestroyed() || adapter.appCount() == 0 || libraryFocusPending) return;
         int pos = Math.max(0, Math.min(lastFocused, adapter.appCount() - 1));
-        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
-        View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
+        View card = findTileCardView(pos);
         if (card == null || card.getWidth() <= 0 || !card.isFocused()) return;
         float pad = GlassView.insetPx(density);
         float scale = adapter.focusScale();
@@ -4531,10 +4716,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroMeta.setVisibility(View.VISIBLE);
     }
 
-    /** One dot per dock app, the focused one drawn long and white. Hebrew docks start on the right, so do the dots. */
+    /** One dot per dock app, the focused one drawn long and white. Auto-compacts smoothly for overflow docks. */
     private void updateHeroDots(int position) {
         if (!heroDotsShown) return;
-        int count = Math.min(adapter.dockFilled(), COLUMNS);
+        int count = adapter.dockFilled();
         heroDots.setVisibility(count > 1 ? View.VISIBLE : View.GONE);
         if (heroDotsView == null) {
             heroDots.removeAllViews();
@@ -4572,16 +4757,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             this.largeW = 22f * density;
         }
 
+        private float effectiveGap() { return count > 8 ? 4.5f * density : gap; }
+        private float effectiveSmallW() { return count > 8 ? 5f * density : smallW; }
+        private float effectiveLargeW() { return count > 8 ? 17f * density : largeW; }
+
         void update(int newCount, int pos, boolean animate) {
             boolean countChanged = newCount != count;
             if (countChanged) {
                 cancelAnim(false);
                 count = Math.max(0, newCount);
+                float sw = effectiveSmallW();
+                float lw = effectiveLargeW();
                 widths = new float[count];
                 fromWidths = new float[count];
                 toWidths = new float[count];
                 for (int i = 0; i < count; i++) {
-                    widths[i] = toWidths[i] = (i == pos ? largeW : smallW);
+                    widths[i] = toWidths[i] = (i == pos ? lw : sw);
                 }
                 active = pos;
                 requestLayout();
@@ -4591,9 +4782,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (pos == active) return;
             active = pos;
             cancelAnim(false);
+            float sw = effectiveSmallW();
+            float lw = effectiveLargeW();
             for (int i = 0; i < count; i++) {
                 fromWidths[i] = widths[i];
-                toWidths[i] = (i == pos ? largeW : smallW);
+                toWidths[i] = (i == pos ? lw : sw);
             }
             if (!animate) {
                 System.arraycopy(toWidths, 0, widths, 0, count);
@@ -4624,7 +4817,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             int totalW = count <= 0 ? 0
-                    : Math.round(largeW + Math.max(0, count - 1) * (smallW + gap));
+                    : Math.round(effectiveLargeW() + Math.max(0, count - 1) * (effectiveSmallW() + effectiveGap()));
             setMeasuredDimension(totalW, Math.round(dotH));
         }
 
@@ -4633,13 +4826,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (count <= 0) return;
             float r = dotH * 0.5f;
             float x = 0f;
+            float g = effectiveGap();
             for (int v = 0; v < count; v++) {
                 int idx = rtl ? (count - 1 - v) : v;
                 float w = widths[idx];
                 paint.setColor(idx == active ? 0xFFFFFFFF : 0x4DFFFFFF);
                 rect.set(x, 0f, x + w, dotH);
                 canvas.drawRoundRect(rect, r, r, paint);
-                x += w + gap;
+                x += w + g;
             }
         }
     }
@@ -5056,16 +5250,87 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             boolean forward = rtlAppGrid ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
             int last = adapter.focusablePosition(count - 1);
             if (forward && position >= last) {
-                if (adapter.isLibraryAt(count)) focusLibrary();
+                if (adapter.isLibraryAt(adapter.libraryOuterPosition())) focusLibrary();
                 return true;
             }
             return !forward && position == 0;
+        }
+        if (adapter.isOverflowDockActive()) {
+            int dockCount = adapter.dockFilled();
+            boolean inDock = position < dockCount;
+            if (inDock) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                    adapter.hideDockIndicator();
+                    return false;
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    boolean forward = rtlAppGrid ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+                    int dir = keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                    if (!forward && position == 0) {
+                        adapter.notifyDockHorizontalMove(dir, adapter.ambientColorAt(position));
+                        return true;
+                    }
+                    if (forward && position >= dockCount - 1) {
+                        adapter.notifyDockHorizontalMove(dir, adapter.ambientColorAt(position));
+                        return true;
+                    }
+                    int nextPos = forward ? position + 1 : position - 1;
+                    adapter.notifyDockHorizontalMove(dir, adapter.ambientColorAt(nextPos));
+                    focusTile(nextPos);
+                    grid.playSoundEffect(keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                            ? SoundEffectConstants.NAVIGATION_LEFT : SoundEffectConstants.NAVIGATION_RIGHT);
+                    return true;
+                }
+                // DPAD_DOWN from scrollable Dock lands spatially on the matching column in Row 1 below.
+                adapter.hideDockIndicator();
+                if (dockCount >= count) {
+                    if (adapter.isLibraryAt(adapter.libraryOuterPosition())) focusLibrary();
+                    return true;
+                }
+                int visCol = adapter.dockVisualColumn(position);
+                target = Math.min(dockCount + visCol, count - 1);
+                focusTile(target);
+                grid.playSoundEffect(SoundEffectConstants.NAVIGATION_DOWN);
+                return true;
+            }
+            // Below the overflow Dock: grid indices are offset by dockCount.
+            int gridIdx = position - dockCount;
+            int gridCount = count - dockCount;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                boolean forward = rtlAppGrid ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+                if (forward && position == adapter.focusablePosition(count - 1)
+                        && adapter.isLibraryAt(adapter.libraryOuterPosition())) {
+                    focusLibrary();
+                    return true;
+                }
+                return GridNavigation.atHorizontalEdge(gridIdx, gridCount, COLUMNS,
+                        rtlAppGrid, keyCode == KeyEvent.KEYCODE_DPAD_LEFT);
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                if (gridIdx < COLUMNS) {
+                    target = adapter.dockLogicalPosForVisualColumn(gridIdx);
+                } else {
+                    target = position - COLUMNS;
+                }
+            } else {
+                int lastGridRowStart = ((gridCount - 1) / COLUMNS) * COLUMNS;
+                if (gridIdx >= lastGridRowStart) {
+                    if (adapter.isLibraryAt(adapter.libraryOuterPosition())) focusLibrary();
+                    return true;
+                }
+                target = Math.min(position + COLUMNS, count - 1);
+            }
+            focusTile(target);
+            grid.playSoundEffect(keyCode == KeyEvent.KEYCODE_DPAD_UP
+                    ? SoundEffectConstants.NAVIGATION_UP : SoundEffectConstants.NAVIGATION_DOWN);
+            return true;
         }
         // Horizontal: swallow the key at a row's ends so focus never wraps to the next row or
         // escapes up into the top bar. Mid-row moves fall through to the default focus search.
         if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
             boolean forward = rtlAppGrid ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
-            if (forward && position == adapter.focusablePosition(count - 1) && adapter.isLibraryAt(count)) {
+            if (forward && position == adapter.focusablePosition(count - 1)
+                    && adapter.isLibraryAt(adapter.libraryOuterPosition())) {
                 focusLibrary();
                 return true;
             }
@@ -5080,7 +5345,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         } else {
             int lastRowStart = ((count - 1) / COLUMNS) * COLUMNS;
             if (position >= lastRowStart) {
-                if (adapter.isLibraryAt(count)) focusLibrary();
+                if (adapter.isLibraryAt(adapter.libraryOuterPosition())) focusLibrary();
                 return true;
             }
             target = Math.min(position + COLUMNS, count - 1);
@@ -5231,14 +5496,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     @Override public void onLibraryUp() {
-        if (adapter.appCount() == 0) { firstTopButton().requestFocus(); return; }
-        int lastRow = ((adapter.appCount() - 1) / COLUMNS) * COLUMNS;
-        focusTile(Math.min(lastRow + lastFocused % COLUMNS, adapter.appCount() - 1));
+        int count = adapter.appCount();
+        if (count == 0) { firstTopButton().requestFocus(); return; }
+        if (adapter.isOverflowDockActive()) {
+            int dockCount = adapter.dockFilled();
+            if (count <= dockCount) {
+                focusTile(Math.max(0, Math.min(lastFocused, dockCount - 1)));
+                return;
+            }
+            int gridCount = count - dockCount;
+            int lastGridRow = ((gridCount - 1) / COLUMNS) * COLUMNS;
+            int col = lastFocused >= dockCount ? (lastFocused - dockCount) % COLUMNS : adapter.dockVisualColumn(lastFocused);
+            focusTile(Math.min(dockCount + lastGridRow + col, count - 1));
+            return;
+        }
+        int lastRow = ((count - 1) / COLUMNS) * COLUMNS;
+        focusTile(Math.min(lastRow + lastFocused % COLUMNS, count - 1));
     }
 
     private void focusLibrary() {
         cancelPendingFocusScroll();
-        int position = adapter.appCount();
+        int position = adapter.libraryOuterPosition();
         if (!adapter.isLibraryAt(position)) return;
         RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
         if (holder != null) {
@@ -5253,8 +5531,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             grid.scrollToPosition(position);
             grid.post(() -> {
                 if (overlayOpen || !hasWindowFocus()) return;
-                RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(adapter.appCount());
-                if (footer != null && adapter.isLibraryAt(adapter.appCount())
+                int libPos = adapter.libraryOuterPosition();
+                RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(libPos);
+                if (footer != null && adapter.isLibraryAt(libPos)
                         && footer.itemView.findViewById(R.id.btnLibrary).requestFocus()) libraryFocusPending = false;
             });
             return;
@@ -5291,20 +5570,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         final int pos = adapter.focusablePosition(Math.max(0, Math.min(position, adapter.appCount() - 1)));
-        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
+        if (adapter.isOverflowDockActive() && pos < adapter.dockFilled()) {
+            focusOverflowDockTile(pos);
+            return;
+        }
+        final int outerPos = adapter.logicalToOuter(pos);
+        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(outerPos);
         if (vh != null) {
             View card = vh.itemView.findViewById(R.id.card);
             // Already focused (e.g. back from an app): no focus change fires, so restore the glass by hand.
-            if (card.isFocused()) onTileFocused(pos, card);
-            else card.requestFocus();
-            return;
+            if (card != null) {
+                if (card.isFocused()) onTileFocused(pos, card);
+                else card.requestFocus();
+                return;
+            }
         }
         // Not laid out yet: scroll there, then focus once the scroll settles.
         if (!animations) {
-            grid.scrollToPosition(pos);
+            grid.scrollToPosition(outerPos);
             grid.post(() -> {
-                RecyclerView.ViewHolder h = grid.findViewHolderForAdapterPosition(pos);
-                if (h != null) h.itemView.findViewById(R.id.card).requestFocus();
+                RecyclerView.ViewHolder h = grid.findViewHolderForAdapterPosition(outerPos);
+                if (h != null) {
+                    View c = h.itemView.findViewById(R.id.card);
+                    if (c != null) c.requestFocus();
+                }
             });
             return;
         }
@@ -5315,7 +5604,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 rv.removeOnScrollListener(this);
                 if (pendingFocusScroll != this) return;
                 pendingFocusScroll = null;
-                RecyclerView.ViewHolder h = rv.findViewHolderForAdapterPosition(pos);
+                RecyclerView.ViewHolder h = rv.findViewHolderForAdapterPosition(outerPos);
                 View first = rv.getChildAt(0);
                 View target = h != null ? h.itemView.findViewById(R.id.card)
                         : (first != null ? first.findViewById(R.id.card) : null);
@@ -5323,7 +5612,67 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         };
         grid.addOnScrollListener(pendingFocusScroll);
-        grid.smoothScrollToPosition(pos);
+        grid.smoothScrollToPosition(outerPos);
+    }
+
+    /** Focuses logical position {@code dockPos} inside the horizontally scrollable overflow Dock carousel. */
+    private void focusOverflowDockTile(int dockPos) {
+        RecyclerView dockRv = adapter.getDockRecyclerView();
+        if (dockRv == null) {
+            grid.scrollToPosition(0);
+            grid.post(() -> {
+                if (!isDestroyed() && adapter.isOverflowDockActive()) focusOverflowDockTile(dockPos);
+            });
+            return;
+        }
+        RecyclerView.ViewHolder vh = dockRv.findViewHolderForAdapterPosition(dockPos);
+        if (vh != null) {
+            View card = vh.itemView.findViewById(R.id.card);
+            if (card != null) {
+                int left = vh.itemView.getLeft();
+                int right = vh.itemView.getRight();
+                int dx = 0;
+                if (left < 0) dx = left;
+                else if (dockRv.getWidth() > 0 && right > dockRv.getWidth()) dx = right - dockRv.getWidth();
+                if (card.isFocused()) {
+                    if (dx != 0) {
+                        if (!animations || reducedMotion) dockRv.scrollBy(dx, 0);
+                        else dockRv.smoothScrollBy(dx, 0, Motion.easeOutExpo(), 200);
+                    }
+                    onTileFocused(dockPos, card);
+                } else {
+                    card.requestFocus();
+                }
+                return;
+            }
+        }
+        // Smooth fallback if jumping several slots ahead of the pre-laid-out 2-tile extra buffer.
+        if (!animations || reducedMotion) {
+            dockRv.scrollToPosition(dockPos);
+            dockRv.post(() -> {
+                if (isDestroyed()) return;
+                RecyclerView.ViewHolder h = dockRv.findViewHolderForAdapterPosition(dockPos);
+                if (h != null) {
+                    View c = h.itemView.findViewById(R.id.card);
+                    if (c != null) c.requestFocus();
+                }
+            });
+            return;
+        }
+        dockRv.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {
+                if (newState != RecyclerView.SCROLL_STATE_IDLE) return;
+                rv.removeOnScrollListener(this);
+                if (isDestroyed()) return;
+                RecyclerView.ViewHolder h = rv.findViewHolderForAdapterPosition(dockPos);
+                if (h != null) {
+                    View c = h.itemView.findViewById(R.id.card);
+                    if (c != null) c.requestFocus();
+                }
+            }
+        });
+        dockRv.smoothScrollToPosition(dockPos);
     }
 
     // ---- top bar ---------------------------------------------------------------------------------
@@ -6778,10 +7127,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 showFolderNameDialog(getString(R.string.folder_rename_title), folder.label,
                         getString(R.string.folder_save), name -> renameFolder(folder.folderId, name, false), null);
             });
-            if (dockRow && position < adapter.movableCount()) {
-                boolean inDock = position < COLUMNS;
-                addSettingsMenuRow(rows, popup, inDock ? R.string.tile_replace_in_dock : R.string.tile_add_to_dock,
-                        () -> startDockEditFor(key, inDock));
+            if (dockRow && !singleRow && position < adapter.movableCount()) {
+                boolean inDock = adapter.isInDock(position);
+                if (inDock) {
+                    addSettingsMenuRow(rows, popup, R.string.tile_replace_in_dock,
+                            () -> startDockEditFor(key, true));
+                    if (adapter.dockFilled() > COLUMNS || (fillDockLeavesSlots && adapter.dockFilled() > 1)) {
+                        addSettingsMenuRow(rows, popup, R.string.tile_remove_from_dock,
+                                () -> removeFromDock(key));
+                    }
+                } else {
+                    addSettingsMenuRow(rows, popup, R.string.tile_add_to_dock,
+                            () -> requestAddToDock(key));
+                }
             }
             if (position < adapter.movableCount()) addSettingsMenuRow(rows, popup, R.string.tile_move, () -> {
                 if (!beginReorder()) return;
@@ -6793,10 +7151,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             });
             addSettingsMenuRow(rows, popup, R.string.folder_dissolve, () -> dissolveFolder(folder));
         } else {
-            if (dockRow && position < adapter.movableCount()) {
-                boolean inDock = position < COLUMNS;
-                addSettingsMenuRow(rows, popup, inDock ? R.string.tile_replace_in_dock : R.string.tile_add_to_dock,
-                        () -> startDockEditFor(key, inDock));
+            if (dockRow && !singleRow && position < adapter.movableCount()) {
+                boolean inDock = adapter.isInDock(position);
+                if (inDock) {
+                    addSettingsMenuRow(rows, popup, R.string.tile_replace_in_dock,
+                            () -> startDockEditFor(key, true));
+                    if (adapter.dockFilled() > COLUMNS || (fillDockLeavesSlots && adapter.dockFilled() > 1)) {
+                        addSettingsMenuRow(rows, popup, R.string.tile_remove_from_dock,
+                                () -> removeFromDock(key));
+                    }
+                } else {
+                    addSettingsMenuRow(rows, popup, R.string.tile_add_to_dock,
+                            () -> requestAddToDock(key));
+                }
             }
             if (position < adapter.movableCount()) addSettingsMenuRow(rows, popup, R.string.tile_move, () -> {
                 if (!beginReorder()) return;
@@ -6819,6 +7186,236 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (info != null) addSettingsMenuRow(rows, popup, R.string.library_app_info, () -> open(info));
         }
         showTileAnchoredPopup(popup, panel, card);
+    }
+
+    /**
+     * Adds an app/folder to the Dock: fills a free slot immediately when below {@link #COLUMNS},
+     * or warns the user with a frosted confirmation dialog when adding would exceed the layout's
+     * slot count and enable horizontal Dock scrolling.
+     */
+    private void requestAddToDock(String key) {
+        if (key == null || isFinishing() || isDestroyed()) return;
+        int curDocked = adapter.dockFilled();
+        if (curDocked < COLUMNS) {
+            appendToDock(key);
+            return;
+        }
+        if (curDocked >= AppAdapter.MAX_OVERFLOW_DOCK) {
+            Toast.makeText(this, getString(R.string.dock_overflow_max_toast, AppAdapter.MAX_OVERFLOW_DOCK),
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        holdBackdropBlurForHandoff();
+        root.post(() -> {
+            if (!isFinishing() && !isDestroyed()) showDockOverflowWarningDialog(key, curDocked);
+        });
+    }
+
+    /** Frosted warning dialog shown before expanding the Dock beyond the layout's column limit. */
+    private void showDockOverflowWarningDialog(String key, int currentDocked) {
+        if (folderPrompt != null && folderPrompt.isShowing()) folderPrompt.dismiss();
+        final boolean reduce = reducedMotion || !animations;
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClipChildren(false);
+        panel.setClipToPadding(false);
+        panel.setPadding(Math.round(24 * density), Math.round(20 * density),
+                Math.round(24 * density), Math.round(18 * density));
+        ExpressiveGlass.applyPanelSurface(panel, density, 24f, true, false);
+
+        TextView title = new TextView(this);
+        title.setText(R.string.dock_overflow_warn_title);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20f);
+        title.setTypeface(UiFont.family(this, "sans-serif-medium", R.string.font_medium));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        panel.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        boolean showHint = !FeaturePrefs.isDockOverflowHintShown(this);
+        if (showHint) {
+            FeaturePrefs.setDockOverflowHintShown(this, true);
+            TextView msg = new TextView(this);
+            msg.setText(getString(R.string.dock_overflow_warn_body, COLUMNS, currentDocked));
+            msg.setTextColor(0xCCFFFFFF);
+            msg.setTextSize(14f);
+            msg.setLineSpacing(0f, 1.25f);
+            LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(-1, -2);
+            mLp.topMargin = Math.round(10 * density);
+            mLp.bottomMargin = Math.round(18 * density);
+            panel.addView(msg, mLp);
+        }
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.setClipChildren(false);
+        actions.setClipToPadding(false);
+
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+
+        FrameLayout ringHost = FocusRingController.wrapPopup(panel, density, animations, reducedMotion);
+        FrameLayout keyHost = new FrameLayout(this) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dialog.setContentView(keyHost);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            w.setLayout((int) (490 * density) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ExpressiveGlass.setWindowDimOnly(w, 0f);
+            w.setWindowAnimations(0);
+        }
+
+        java.util.function.Consumer<Runnable> animateClose = afterDismiss -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (folderPrompt == dialog) folderPrompt = null;
+            if (!hasBackdropModal()) setBackdropBlur(false);
+            if (!dialog.isShowing()) {
+                if (afterDismiss != null) afterDismiss.run();
+                return;
+            }
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dialog.isShowing()) dialog.dismiss();
+                if (afterDismiss != null) afterDismiss.run();
+            });
+        };
+        dismissRunner[0] = () -> animateClose.accept(null);
+
+        TextView btnAdd = makeOverflowActionRow(R.string.dock_overflow_btn_add, 0xFF38BDF8, true);
+        btnAdd.setOnClickListener(v -> animateClose.accept(() -> appendToDock(key)));
+        actions.addView(btnAdd, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView btnReplace = makeOverflowActionRow(R.string.dock_overflow_btn_replace, 0, false);
+        btnReplace.setOnClickListener(v -> animateClose.accept(() -> startDockEditFor(key, false)));
+        LinearLayout.LayoutParams repLp = new LinearLayout.LayoutParams(-1, -2);
+        repLp.topMargin = Math.round(8 * density);
+        actions.addView(btnReplace, repLp);
+
+        TextView btnCancel = makeOverflowActionRow(R.string.fs_cancel, 0, false);
+        btnCancel.setOnClickListener(v -> dismissRunner[0].run());
+        LinearLayout.LayoutParams canLp = new LinearLayout.LayoutParams(-1, -2);
+        canLp.topMargin = Math.round(8 * density);
+        actions.addView(btnCancel, canLp);
+
+        LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(-1, -2);
+        if (!showHint) actionsLp.topMargin = Math.round(16 * density);
+        panel.addView(actions, actionsLp);
+        ExpressiveGlass.applyAdaptiveContentTheme(panel);
+
+        dialog.setOnDismissListener(d -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (folderPrompt == dialog) folderPrompt = null;
+            updateBackdropBlur();
+            if (openFolder == null && !reordering) restoreFocus();
+        });
+        folderPrompt = dialog;
+        overlayOpen = false;
+        captureLiveHomeBackdropThen(() -> {
+            if (folderPrompt != dialog || isFinishing() || isDestroyed()) return;
+            prepareBackdropBlurForPopup();
+            keyHost.setAlpha(0f);
+            dialog.show();
+            btnAdd.requestFocus();
+            keyHost.post(() -> keyHost.postOnAnimation(() -> {
+                if (folderPrompt != dialog || !dialog.isShowing() || dismissing[0]
+                        || isFinishing() || isDestroyed()) return;
+                keyHost.setPivotX(keyHost.getWidth() / 2f);
+                keyHost.setPivotY(keyHost.getHeight() / 2f);
+                startBackdropBlurFadeIn();
+                Motion.revealModal(keyHost, density, reduce);
+            }));
+        });
+    }
+
+    private TextView makeOverflowActionRow(int textRes, int accent, boolean primary) {
+        TextView tv = new TextView(this);
+        tv.setText(textRes);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(15f);
+        tv.setTypeface(UiFont.family(this, "sans-serif-medium", R.string.font_medium));
+        tv.setGravity(Gravity.CENTER_VERTICAL);
+        tv.setPadding(Math.round(16 * density), Math.round(12 * density),
+                Math.round(16 * density), Math.round(12 * density));
+        tv.setFocusable(true);
+        tv.setFocusableInTouchMode(true);
+        tv.setClickable(true);
+        tv.setSelected(primary);
+        tv.setBackground(primary
+                ? ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, accent)
+                : ExpressiveGlass.makeAdaptiveCardBg(density, 14f, false));
+        Motion.attachPillFocus(tv, 1.018f, 1f, density, reducedMotion || !animations);
+        FocusRingController.configure(tv, 1.018f, 1f, 14f, primary ? accent : 0);
+        return tv;
+    }
+
+    /** Appends {@code key} to the end of the Dock, persisting the expanded Dock size in {@link Order}. */
+    private void appendToDock(String key) {
+        if (key == null || adapter == null) return;
+        List<String> keys = new ArrayList<>(adapter.movableKeys());
+        int fromIdx = keys.indexOf(key);
+        if (fromIdx < 0) return;
+        int curDocked = Math.min(adapter.dockFilled(), keys.size());
+        if (fromIdx < curDocked) return;
+        keys.remove(fromIdx);
+        int insertAt = Math.min(curDocked, keys.size());
+        keys.add(insertAt, key);
+        int nextDocked = Math.min(AppAdapter.MAX_OVERFLOW_DOCK, curDocked + 1);
+        Order order = new Order(Order.dockKey(dockApps), keys, nextDocked);
+        if (!Order.save(Order.file(this), order)) {
+            Toast.makeText(this, R.string.reorder_not_saved, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        adapter.setSavedOrder(Order.ranks(order, dockApps), Order.docked(order, dockApps));
+        lastFocusedKey = key;
+        lastFocused = insertAt;
+        reloadTiles();
+        restoreFocus();
+    }
+
+    /** Unpins {@code key} from the Dock down into Row 1, collapsing overflow mode when count returns <= COLUMNS. */
+    private void removeFromDock(String key) {
+        if (key == null || adapter == null) return;
+        List<String> keys = new ArrayList<>(adapter.movableKeys());
+        int fromIdx = keys.indexOf(key);
+        int curDocked = Math.min(adapter.dockFilled(), keys.size());
+        if (fromIdx < 0 || fromIdx >= curDocked) return;
+        keys.remove(fromIdx);
+        int nextDocked = Math.max(1, curDocked - 1);
+        int gridInsert = Math.min(nextDocked, keys.size());
+        keys.add(gridInsert, key);
+        Order order = new Order(Order.dockKey(dockApps), keys, nextDocked);
+        if (!Order.save(Order.file(this), order)) {
+            Toast.makeText(this, R.string.reorder_not_saved, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        adapter.setSavedOrder(Order.ranks(order, dockApps), Order.docked(order, dockApps));
+        int focusNext = Math.min(fromIdx, nextDocked - 1);
+        lastFocusedKey = focusNext >= 0 && focusNext < keys.size() ? keys.get(focusNext) : key;
+        lastFocused = Math.max(0, focusNext);
+        reloadTiles();
+        restoreFocus();
     }
 
     private void showTileAnchoredPopup(PopupWindow popup, View panel, View anchor) {

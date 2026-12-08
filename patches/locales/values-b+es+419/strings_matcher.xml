@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Protector anterior restaurado ✓</string>
     <string name="input_antenna_tnt">Antena / TV en vivo</string>
     <string name="fs_force_antenna_tnt">Mostrar siempre Antena / TV en Entradas</string>
+    <string name="fs_window_anim">Animación de ventanas</string>
+    <string name="fs_window_anim_title">Estilo de animación de ventanas</string>
+    <string name="window_anim_liquid_rise">Elevación líquida</string>
+    <string name="window_anim_liquid_rise_sub">Deslizamiento suave hacia arriba (predeterminado)</string>
+    <string name="window_anim_depth_zoom">Zoom de profundidad</string>
+    <string name="window_anim_depth_zoom_sub">Zoom espacial centrado con profundidad sutil</string>
+    <string name="window_anim_side_slide">Deslizamiento lateral</string>
+    <string name="window_anim_side_slide_sub">Entrada horizontal elegante tipo panel</string>
+    <string name="window_anim_elastic_pop">Salto elástico</string>
+    <string name="window_anim_elastic_pop_sub">Aparición dinámica con ligero rebote</string>
+    <string name="window_anim_soft_fade">Fundido suave</string>
+    <string name="window_anim_soft_fade_sub">Desvanecimiento sereno con leve escala</string>
+    <string name="window_anim_instant_fade">Fundido instantáneo</string>
+    <string name="window_anim_instant_fade_sub">Cambio rápido sin ningún desplazamiento</string>
+    <string name="tile_remove_from_dock">Quitar del dock</string>
+    <string name="dock_overflow_warn_title">¿Superar los espacios del dock?</string>
+    <string name="dock_overflow_warn_body">Tu diseño muestra %1$d espacios en el dock (%2$d fijados). Al agregar otra app se activará el desplazamiento horizontal en el dock.</string>
+    <string name="dock_overflow_btn_add">Agregar al dock</string>
+    <string name="dock_overflow_btn_replace">Reemplazar un espacio del dock</string>
+    <string name="dock_overflow_max_toast">Límite del dock alcanzado (%1$d apps)</string>
 </resources>

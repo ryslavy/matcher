@@ -32,6 +32,7 @@ public final class TvHomeApp extends Application {
         ExpressiveGlass.setNestedMenuBlurEnabled(FeaturePrefs.isNestedMenuBlurEnabled(this));
         ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
         ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
+        Motion.setWindowAnimationStyle(FeaturePrefs.resolveWindowAnimationStyle(this));
         ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
         ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(this));
         ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(this));

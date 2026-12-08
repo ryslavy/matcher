@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Forrige skjermsparer gjenopprettet ✓</string>
     <string name="input_antenna_tnt">Antenne / Direkte-TV</string>
     <string name="fs_force_antenna_tnt">Vis alltid Antenne / TV i Innganger</string>
+    <string name="fs_window_anim">Vindusanimasjon</string>
+    <string name="fs_window_anim_title">Stil for vindusanimasjon</string>
+    <string name="window_anim_liquid_rise">Flytende løft</string>
+    <string name="window_anim_liquid_rise_sub">Myk glassglidning oppover (standard)</string>
+    <string name="window_anim_depth_zoom">Dybdezoom</string>
+    <string name="window_anim_depth_zoom_sub">Sentrert romlig zoom med diskret dybde</string>
+    <string name="window_anim_side_slide">Sideglidning</string>
+    <string name="window_anim_side_slide_sub">Elegant horisontal panelglidning</string>
+    <string name="window_anim_elastic_pop">Elastisk sprett</string>
+    <string name="window_anim_elastic_pop_sub">Leken fjærende landing</string>
+    <string name="window_anim_soft_fade">Myk toning</string>
+    <string name="window_anim_soft_fade_sub">Rolig overgang med lett skalering</string>
+    <string name="window_anim_instant_fade">Øyeblikkelig toning</string>
+    <string name="window_anim_instant_fade_sub">Rask overgang uten bevegelse</string>
+    <string name="tile_remove_from_dock">Fjern fra dock</string>
+    <string name="dock_overflow_warn_title">Overskride dock-plasser?</string>
+    <string name="dock_overflow_warn_body">Oppsettet viser %1$d dock-plasser (%2$d festet). Legger du til en app til, aktiveres horisontal rulling i docken.</string>
+    <string name="dock_overflow_btn_add">Legg til i dock</string>
+    <string name="dock_overflow_btn_replace">Erstatt en eksisterende dock-plass</string>
+    <string name="dock_overflow_max_toast">Dock-grense nådd (%1$d apper)</string>
 </resources>

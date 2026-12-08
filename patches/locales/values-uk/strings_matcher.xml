@@ -349,4 +349,24 @@
     <string name="fs_screensaver_restore_ok">Попередню заставку відновлено ✓</string>
     <string name="input_antenna_tnt">Антена / ТБ</string>
     <string name="fs_force_antenna_tnt">Завжди показувати Антену / ТБ у входах</string>
+    <string name="fs_window_anim">Анімація вікон</string>
+    <string name="fs_window_anim_title">Стиль анімації вікон</string>
+    <string name="window_anim_liquid_rise">Плавний підйом</string>
+    <string name="window_anim_liquid_rise_sub">Плавне висування скла знизу (типово)</string>
+    <string name="window_anim_depth_zoom">Глибокий зум</string>
+    <string name="window_anim_depth_zoom_sub">Просторове масштабування з центру</string>
+    <string name="window_anim_side_slide">Виїзд збоку</string>
+    <string name="window_anim_side_slide_sub">Плавне горизонтальне ковзання панелі</string>
+    <string name="window_anim_elastic_pop">Пружний стрибок</string>
+    <string name="window_anim_elastic_pop_sub">Жвава пружинна поява вікна</string>
+    <string name="window_anim_soft_fade">М\'яке проявлення</string>
+    <string name="window_anim_soft_fade_sub">Спокійне згасання з легким масштабом</string>
+    <string name="window_anim_instant_fade">Миттєве перемикання</string>
+    <string name="window_anim_instant_fade_sub">Швидкий перехід без руху</string>
+    <string name="tile_remove_from_dock">Прибрати з дока</string>
+    <string name="dock_overflow_warn_title">Перевищити кількість місць у доці?</string>
+    <string name="dock_overflow_warn_body">Макет показує %1$d місць у доці (зараз закріплено %2$d). Додавання ще одного додатка увімкне горизонтальне прокручування дока.</string>
+    <string name="dock_overflow_btn_add">Додати в док</string>
+    <string name="dock_overflow_btn_replace">Замінити місце в доці</string>
+    <string name="dock_overflow_max_toast">Досягнуто ліміту дока (%1$d додатків)</string>
 </resources>

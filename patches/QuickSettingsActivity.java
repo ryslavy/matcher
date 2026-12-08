@@ -350,21 +350,7 @@ public final class QuickSettingsActivity extends Activity {
             } else {
                 ExpressiveGlass.startOverlayBackdropFadeIn(backdropView, reducedMotion);
             }
-            if (reducedMotion) {
-                panelStage.animate().cancel();
-                panelStage.setAlpha(1f);
-                panelStage.setTranslationX(0f);
-                panelStage.setScaleX(1f);
-                panelStage.setScaleY(1f);
-                ExpressiveGlass.invalidateLiquidPanels(panelStage);
-            } else {
-                Motion.glidePanel(panelStage,
-                        startX, 0f,
-                        0f, 0f,
-                        0.96f, 1f,
-                        0.97f, 1f,
-                        true, 360L, Motion.easeOutExpo(), null);
-            }
+            Motion.revealSideSheet(panelStage, startX, density, reducedMotion);
         }));
 
         // Snap initial focus to first tile in user's order so it never fights the panel slide-in.
@@ -1667,19 +1653,7 @@ public final class QuickSettingsActivity extends Activity {
         };
         float endX = rtl ? -dp(380) : dp(380);
         View animTarget = panelStage != null ? panelStage : panel;
-        Motion.cancelPanelAnim(animTarget);
-        if (reducedMotion) {
-            animTarget.animate().cancel();
-            animTarget.setAlpha(0f);
-            completeExit.run();
-            return;
-        }
-        Motion.glidePanel(animTarget,
-                animTarget.getTranslationX(), endX,
-                animTarget.getTranslationY(), 0f,
-                animTarget.getScaleX(), 0.96f,
-                animTarget.getScaleY(), 0.97f,
-                false, 240L, Motion.easeInExit(), completeExit);
+        Motion.dismissSideSheet(animTarget, endX, density, reducedMotion, completeExit);
     }
 
     @Override

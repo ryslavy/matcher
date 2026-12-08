@@ -349,4 +349,24 @@
     <string name="fs_screensaver_restore_ok">שומר המסך הקודם שוחזר ✓</string>
     <string name="input_antenna_tnt">אנטנה / שידור חי</string>
     <string name="fs_force_antenna_tnt">הצג תמיד אנטנה / TV בכניסות</string>
+    <string name="fs_window_anim">אנימציית חלונות</string>
+    <string name="fs_window_anim_title">סגנון אנימציית חלונות</string>
+    <string name="window_anim_liquid_rise">עלייה נוזלית</string>
+    <string name="window_anim_liquid_rise_sub">החלקת זכוכית חלקה כלפי מעלה (ברירת מחדל)</string>
+    <string name="window_anim_depth_zoom">זום עומק</string>
+    <string name="window_anim_depth_zoom_sub">זום מרחבי ממורכז עם עומק עדין</string>
+    <string name="window_anim_side_slide">החלקה צדית</string>
+    <string name="window_anim_side_slide_sub">גלישה אופקית אלגנטית מהצד</string>
+    <string name="window_anim_elastic_pop">קפיצה אלסטית</string>
+    <string name="window_anim_elastic_pop_sub">הופעה קפיצית חיה עם ריכוך עדין</string>
+    <string name="window_anim_soft_fade">עמעום רך</string>
+    <string name="window_anim_soft_fade_sub">עמעום רגוע עם שינוי גודל עדין</string>
+    <string name="window_anim_instant_fade">עמעום מיידי</string>
+    <string name="window_anim_instant_fade_sub">מעבר חד ומהיר ללא תזוזה</string>
+    <string name="tile_remove_from_dock">הסר מהעגינה</string>
+    <string name="dock_overflow_warn_title">לחרוג ממקומות העגינה?</string>
+    <string name="dock_overflow_warn_body">הפריסה מציגה %1$d מקומות בעגינה (%2$d מוצמדים כעת). הוספת אפליקציה נוספת תפעיל גלילה אופקית חלקה בתוך העגינה.</string>
+    <string name="dock_overflow_btn_add">הוסף לעגינה</string>
+    <string name="dock_overflow_btn_replace">החלף מקום קיים בעגינה</string>
+    <string name="dock_overflow_max_toast">הגעת למגבלת העגינה (%1$d אפליקציות)</string>
 </resources>

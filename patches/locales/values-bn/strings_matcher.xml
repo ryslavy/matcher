@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">আগের স্ক্রিনসেভার পুনরুদ্ধার হয়েছে ✓</string>
     <string name="input_antenna_tnt">অ্যান্টেনা / লাইভ টিভি</string>
     <string name="fs_force_antenna_tnt">ইনপুটে সবসময় অ্যান্টেনা / TV দেখান</string>
+    <string name="fs_window_anim">উইন্ডো অ্যানিমেশন</string>
+    <string name="fs_window_anim_title">উইন্ডো অ্যানিমেশন স্টাইল</string>
+    <string name="window_anim_liquid_rise">লিকুইড রাইজ</string>
+    <string name="window_anim_liquid_rise_sub">নিচ থেকে মসৃণ গ্লাস গ্লাইড (ডিফল্ট)</string>
+    <string name="window_anim_depth_zoom">ডেপথ জুম</string>
+    <string name="window_anim_depth_zoom_sub">সূক্ষ্ম গভীরতাসহ কেন্দ্র থেকে জুম</string>
+    <string name="window_anim_side_slide">সাইড স্লাইড</string>
+    <string name="window_anim_side_slide_sub">মসৃণ অনুভূমিক প্যানেল স্লাইড</string>
+    <string name="window_anim_elastic_pop">ইলাস্টিক পপ</string>
+    <string name="window_anim_elastic_pop_sub">হালকা স্প্রিং বাউন্স প্রভাব</string>
+    <string name="window_anim_soft_fade">সফট ফেড</string>
+    <string name="window_anim_soft_fade_sub">মৃদু স্কেলসহ শান্ত ফেড রূপান্তর</string>
+    <string name="window_anim_instant_fade">তাৎক্ষণিক ফেড</string>
+    <string name="window_anim_instant_fade_sub">কোনো নড়াচড়া ছাড়া দ্রুত রূপান্তর</string>
+    <string name="tile_remove_from_dock">ডক থেকে সরান</string>
+    <string name="dock_overflow_warn_title">ডকের স্লট সীমা অতিক্রম করবেন?</string>
+    <string name="dock_overflow_warn_body">আপনার লেআউটে %1$dটি ডক স্লট রয়েছে (বর্তমানে %2$dটি পিন করা)। আরেকটি অ্যাপ যোগ করলে ডকের ভেতরে অনুভূমিক স্ক্রলিং চালু হবে।</string>
+    <string name="dock_overflow_btn_add">ডকে যোগ করুন</string>
+    <string name="dock_overflow_btn_replace">বিদ্যমান ডক স্লট প্রতিস্থাপন করুন</string>
+    <string name="dock_overflow_max_toast">ডকের সর্বোচ্চ সীমা পূর্ণ (%1$dটি অ্যাপ)</string>
 </resources>

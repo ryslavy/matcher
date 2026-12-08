@@ -2,8 +2,8 @@ plugins {
     id 'com.android.application'
 }
 
-def matcherVersion = providers.gradleProperty('matcherVersion').getOrElse('1.2.6')
-def matcherVersionCode = providers.gradleProperty('matcherVersionCode').map { it.toInteger() }.getOrElse(10260)
+def matcherVersion = providers.gradleProperty('matcherVersion').getOrElse('1.2.8')
+def matcherVersionCode = providers.gradleProperty('matcherVersionCode').map { it.toInteger() }.getOrElse(10280)
 
 def releaseStorePath = System.getenv('RELEASE_KEYSTORE_PATH') ?: providers.gradleProperty('releaseKeystorePath').orNull
 def releaseStorePass = System.getenv('RELEASE_KEYSTORE_PASSWORD') ?: providers.gradleProperty('releaseKeystorePassword').orNull

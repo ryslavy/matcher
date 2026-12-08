@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Vorheriger Bildschirmschoner wiederhergestellt ✓</string>
     <string name="input_antenna_tnt">Antenne / Live-TV</string>
     <string name="fs_force_antenna_tnt">Antenne / TNT immer in Eingängen anzeigen</string>
+    <string name="fs_window_anim">Fensteranimation</string>
+    <string name="fs_window_anim_title">Stil der Fensteranimation</string>
+    <string name="window_anim_liquid_rise">Flüssiges Aufsteigen</string>
+    <string name="window_anim_liquid_rise_sub">Sanftes Gleiten von unten (Standard)</string>
+    <string name="window_anim_depth_zoom">Tiefenzoom</string>
+    <string name="window_anim_depth_zoom_sub">Zentrierter räumlicher Zoom mit feiner Tiefe</string>
+    <string name="window_anim_side_slide">Seiteneinschub</string>
+    <string name="window_anim_side_slide_sub">Fließendes horizontales Einschwenken</string>
+    <string name="window_anim_elastic_pop">Elastisches Aufpoppen</string>
+    <string name="window_anim_elastic_pop_sub">Lebhaftes Federn beim Einrasten</string>
+    <string name="window_anim_soft_fade">Sanfte Überblendung</string>
+    <string name="window_anim_soft_fade_sub">Ruhiges Einblenden mit dezenter Skalierung</string>
+    <string name="window_anim_instant_fade">Sofortiges Überblenden</string>
+    <string name="window_anim_instant_fade_sub">Schneller Übergang ohne Bewegung</string>
+    <string name="tile_remove_from_dock">Aus Dock entfernen</string>
+    <string name="dock_overflow_warn_title">Dock-Plätze überschreiten?</string>
+    <string name="dock_overflow_warn_body">Dein Layout zeigt %1$d Dock-Plätze (aktuell %2$d angeheftet). Mit einer weiteren App wird horizontales Scrollen im Dock aktiviert.</string>
+    <string name="dock_overflow_btn_add">Zum Dock hinzufügen</string>
+    <string name="dock_overflow_btn_replace">Vorhandenen Dock-Platz ersetzen</string>
+    <string name="dock_overflow_max_toast">Dock-Limit erreicht (%1$d Apps)</string>
 </resources>

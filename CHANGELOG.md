@@ -4,6 +4,39 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.2.8` — Scrollable Overflow Dock, Interactive System Screensaver, Full Mouse/Air-Mouse Support, 6 GPU Window Animations & Post-Update Reliability Fixes
+
+### Highlights
+- **Scrollable Overflow Dock (`DockOverflowIndicatorView`, `AppAdapter`, `DockDecoration`, `MainActivity`, `FeaturePrefs`, all 33 locales):**
+  - Pin more apps to the Dock than the layout's column count (up to **16** apps) — turns the Dock into a smooth horizontal carousel with `calculateExtraLayoutSpace` (`2 × cellWidthPx`) so 3D tile tilt, wobbly `GlassView` focus ring, and color glides stay silky on every single step.
+  - Shows a clean **Exceed dock slots?** dialog (*Add to dock* / *Replace existing slot* / *Cancel*) with a one-time explanation (`dock_overflow_hint_shown`) shown only on first use, plus *Remove from dock* in the tile menu.
+  - Ultra-minimal auto-hiding scroll indicator: a single bare etched chevron (`‹` or `›`) shown **only** in the active movement direction (zero pill box, zero drop shadow) paired with an ambient-accent-reactive bottom liquid scrollbar that fades out cleanly at rest (`~900 ms`) or when leaving the Dock.
+  - **Live Overflow Dock in *Replace existing slot*, *Edit dock*, and *Move / Reorder* modes:** Keeps the horizontal Dock carousel intact without flattening exceeded slots into Row 1 — `←`/`→` moves/selects cleanly across all pinned slots (including exceeded ones) and `↑`/`↓` crosses smoothly between Dock and Grid while preserving the current Dock slot count.
+- **Interactive Automatic Android TV Screensaver (`ClockInputController`, `ClockDream`, `ClockActivity`, `ClockScene`):**
+  - Unified manual Ambient Screensaver (`ClockActivity`) and automatic system Android TV `DreamService` (`ClockDream`, `setInteractive(true)`) via shared `ClockInputController`: skipping tracks (`←`/`→`), play/pause (`↓` / media keys), opening the active media app (`↑`), Aerial video skip/favorite (`★`), volume pass-through, and mouse control on the Now Playing card now work identically when the screensaver launches automatically on idle instead of immediately waking.
+- **Full Mouse & Air-Mouse Support Across Launcher, Screensaver & All 9 Add-ons (`PointerSupport`, `AppAdapter`, `LauncherFeatureSettings`, `GlassKit`, Brightness & Sleep Timer `QuickActivity` / `Row`):**
+  - Eliminated Android touch-mode's hover-to-focus double-tap trap so single left-clicks activate tiles, buttons, toggles, context menu items, and dock-edit slots immediately; right-click opens tile context menus or triggers native Back; mouse wheel scrolls lists/grids/carousels; and D-pad step sliders support direct click, drag-scrub, and wheel adjustments everywhere.
+- **6 GPU 60 FPS Window Animation Styles (`Motion`, `FeaturePrefs`, `ExpressiveGlass`, `TvHomeApp`, `MainActivity`, `QuickSettingsActivity`, `LauncherFeatureSettings`, `GlassKit`, all 33 locales):**
+  - Selectable live in *Settings → Appearance → Window animation* and synced across Launcher modals, Control Center, and all 9 `GlassKit` add-ons: **Liquid Rise**, **Depth Zoom**, **Side Slide**, **Elastic Pop**, **Soft Fade**, and **Instant Fade**.
+- **Android 14 Post-Update Remote Lag & Runaway Key-Repeat Fix (`ServiceRepair`, `SelfUpdater`, `HomeKeyService`):**
+  - Fixed a subtle Android 14 bug where replacing the launcher APK left `HomeKeyService` simultaneously in `Bound services` and `Crashed services`, causing `KeyEventDispatcher` to stall every remote key for `500 ms` and trigger synthetic 4–5× repeat jumps.
+  - `ServiceRepair` now tracks `PackageInfo.lastUpdateTime`, performs a clean post-settle off/clear/re-enable cycle (`goAsync()` in `SelfUpdater`), and `HomeKeyService` includes an automatic `>= 430 ms` stale-filter watchdog.
+- **Seamless Add-on Glass Backdrop & Radio Row Clipping Fixes (`MediaSessionTracker`, `MediaMiniPlayerDialog`, `GlassKit`, `RadioActivity`):**
+  - Opening Matcher Radio (or any Glass add-on) from the **Media Mini-Player arrow (`↗`)** or Screensaver now captures and forwards Home's live blur/SharedMemory backdrop and glass theme identically to launching from the Dock; added `onNewIntent` forwarding to `RadioActivity` (`singleTask`) and persistent theme + wallpaper backdrop caching in `GlassKit` so external launches (ADB / Assistant / third-party intents) keep the user's glass style and blurred backdrop instead of rendering raw transparent.
+  - Fixed focused/playing station rows in `RadioActivity` clipping on the left/right window edges when elevated (`12 dp` / `10 dp` horizontal inset padding).
+
+### Feature → Files Map (`v1.2.8`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **Scrollable Overflow Dock (Indicator + Live Replace & Move)** | `DockOverflowIndicatorView.java`, `DockDecoration.java`, `AppAdapter.java`, `MainActivity.java`, `FeaturePrefs.java`, `V128FeaturesTest.java`, `patches/locales/values*/strings_matcher.xml` | No |
+| **Interactive Automatic System Screensaver (`ClockDream` parity)** | `ClockInputController.java`, `ClockDream.java`, `ClockActivity.java`, `ClockScene.java`, `V128FeaturesTest.java` | No |
+| **Full Mouse & Air-Mouse Support** | `PointerSupport.java`, `AppAdapter.java`, `LauncherFeatureSettings.java`, `MainActivity.java`, `patches/addons/*/…/GlassKit.java`, `brightness/Row.java`, `brightness/QuickActivity.java`, `sleep-timer/QuickActivity.java` | Yes (all 9 add-ons) |
+| **6 GPU Window Animation Styles** | `Motion.java`, `FeaturePrefs.java`, `ExpressiveGlass.java`, `TvHomeApp.java`, `MainActivity.java`, `QuickSettingsActivity.java`, `LauncherFeatureSettings.java`, `patches/addons/*/…/GlassKit.java`, `patches/locales/values*/strings_matcher.xml` | Yes (all 9 add-ons) |
+| **Post-Update Accessibility Key-Filter Self-Healing Fix** | `ServiceRepair.java`, `SelfUpdater.java`, `HomeKeyService.java`, `V128FeaturesTest.java` | No |
+| **Media Mini-Player / External Add-on Glass Backdrop & Radio Row Fix** | `MediaSessionTracker.java`, `MediaMiniPlayerDialog.java`, `patches/addons/*/…/GlassKit.java`, `patches/addons/radio/…/RadioActivity.java` | Yes (all 9 add-ons) |
+
+---
+
 ## `v1.2.7` — 9th Official Add-on: BYOS Internet Radio, 60 FPS GPU-Accelerated `GlassKit`, Spatial Pill Ambient Glow & Phone QR App Rename Fix
 
 ### Highlights

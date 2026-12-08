@@ -354,6 +354,7 @@ final class ExpressiveGlass {
     static final String EXTRA_GLASS_FROSTED_FILL = "com.gathin.tvhome.GLASS_FROSTED_FILL";
     static final String EXTRA_SHARP_CORNERS = "com.gathin.tvhome.SHARP_CORNERS";
     static final String EXTRA_ANIMATIONS = "com.gathin.tvhome.ANIMATIONS";
+    static final String EXTRA_WINDOW_ANIM = "com.gathin.tvhome.WINDOW_ANIM";
     static final String EXTRA_FONT = "com.gathin.tvhome.FONT";
     static final String EXTRA_LIVE_SHM_BUNDLE = "com.gathin.tvhome.LIVE_SHM_BUNDLE";
     static final String EXTRA_LIVE_SHM_BINDER = "com.gathin.tvhome.LIVE_SHM_BINDER";

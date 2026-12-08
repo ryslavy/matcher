@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Salvaschermo precedente ripristinato ✓</string>
     <string name="input_antenna_tnt">Antenna / Digitale terrestre</string>
     <string name="fs_force_antenna_tnt">Mostra sempre Antenna / TV negli ingressi</string>
+    <string name="fs_window_anim">Animazione finestre</string>
+    <string name="fs_window_anim_title">Stile animazione finestre</string>
+    <string name="window_anim_liquid_rise">Emersione liquida</string>
+    <string name="window_anim_liquid_rise_sub">Scorrimento fluido dal basso (predefinito)</string>
+    <string name="window_anim_depth_zoom">Zoom di profondità</string>
+    <string name="window_anim_depth_zoom_sub">Zoom spaziale centrato con lieve profondità</string>
+    <string name="window_anim_side_slide">Scorrimento laterale</string>
+    <string name="window_anim_side_slide_sub">Elegante apertura orizzontale a pannello</string>
+    <string name="window_anim_elastic_pop">Rimbalzo elastico</string>
+    <string name="window_anim_elastic_pop_sub">Comparsa vivace con leggero effetto molla</string>
+    <string name="window_anim_soft_fade">Dissolvenza morbida</string>
+    <string name="window_anim_soft_fade_sub">Transizione calma con lieve scala</string>
+    <string name="window_anim_instant_fade">Dissolvenza istantanea</string>
+    <string name="window_anim_instant_fade_sub">Passaggio rapido senza alcun movimento</string>
+    <string name="tile_remove_from_dock">Rimuovi dal dock</string>
+    <string name="dock_overflow_warn_title">Superare i posti del dock?</string>
+    <string name="dock_overflow_warn_body">Il layout mostra %1$d posti nel dock (%2$d attualmente fissati). Aggiungendo un\'altra app si attiva lo scorrimento orizzontale del dock.</string>
+    <string name="dock_overflow_btn_add">Aggiungi al dock</string>
+    <string name="dock_overflow_btn_replace">Sostituisci un posto nel dock</string>
+    <string name="dock_overflow_max_toast">Limite del dock raggiunto (%1$d app)</string>
 </resources>

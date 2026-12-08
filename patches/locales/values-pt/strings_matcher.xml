@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Protetor de tela anterior restaurado ✓</string>
     <string name="input_antenna_tnt">Antena / TV ao vivo</string>
     <string name="fs_force_antenna_tnt">Sempre mostrar Antena / TV em Entradas</string>
+    <string name="fs_window_anim">Animação de janelas</string>
+    <string name="fs_window_anim_title">Estilo de animação de janelas</string>
+    <string name="window_anim_liquid_rise">Elevação líquida</string>
+    <string name="window_anim_liquid_rise_sub">Deslize suave para cima (padrão)</string>
+    <string name="window_anim_depth_zoom">Zoom de profundidade</string>
+    <string name="window_anim_depth_zoom_sub">Zoom espacial centralizado com leve profundidade</string>
+    <string name="window_anim_side_slide">Deslize lateral</string>
+    <string name="window_anim_side_slide_sub">Abertura horizontal fluida em gaveta</string>
+    <string name="window_anim_elastic_pop">Salto elástico</string>
+    <string name="window_anim_elastic_pop_sub">Aparição dinâmica com leve efeito mola</string>
+    <string name="window_anim_soft_fade">Esmaecimento suave</string>
+    <string name="window_anim_soft_fade_sub">Transição calma com escala sutil</string>
+    <string name="window_anim_instant_fade">Esmaecimento instantâneo</string>
+    <string name="window_anim_instant_fade_sub">Transição rápida sem movimento</string>
+    <string name="tile_remove_from_dock">Remover do dock</string>
+    <string name="dock_overflow_warn_title">Exceder espaços do dock?</string>
+    <string name="dock_overflow_warn_body">Seu layout exibe %1$d espaços no dock (%2$d fixados). Adicionar outro app ativa a rolagem horizontal suave no dock.</string>
+    <string name="dock_overflow_btn_add">Adicionar ao dock</string>
+    <string name="dock_overflow_btn_replace">Substituir um espaço do dock</string>
+    <string name="dock_overflow_max_toast">Limite do dock atingido (%1$d apps)</string>
 </resources>

@@ -351,4 +351,24 @@
     <string name="fs_screensaver_restore_ok">تمت استعادة شاشة التوقف السابقة ✓</string>
     <string name="input_antenna_tnt">الهوائي / البث المباشر</string>
     <string name="fs_force_antenna_tnt">إظهار الهوائي / TNT دائماً في المداخل</string>
+    <string name="fs_window_anim">حركة النوافذ</string>
+    <string name="fs_window_anim_title">نمط حركة النوافذ</string>
+    <string name="window_anim_liquid_rise">انسياب زجاجي</string>
+    <string name="window_anim_liquid_rise_sub">انزلاق سلس للأعلى (افتراضي)</string>
+    <string name="window_anim_depth_zoom">تكبير العمق</string>
+    <string name="window_anim_depth_zoom_sub">تكبير مكاني مركزي بعمق لطيف</string>
+    <string name="window_anim_side_slide">انزلاق جانبي</string>
+    <string name="window_anim_side_slide_sub">انزلاق أفقي أنيق للوحة</string>
+    <string name="window_anim_elastic_pop">انبثاق مرن</string>
+    <string name="window_anim_elastic_pop_sub">ظهور حيوي مع ارتداد ناعم</string>
+    <string name="window_anim_soft_fade">تلاشي ناعم</string>
+    <string name="window_anim_soft_fade_sub">تلاشي هادئ مع تغير طفيف في الحجم</string>
+    <string name="window_anim_instant_fade">تلاشي فوري</string>
+    <string name="window_anim_instant_fade_sub">انتقال سريع دون أي إزاحة</string>
+    <string name="tile_remove_from_dock">إزالة من الشريط السفلي</string>
+    <string name="dock_overflow_warn_title">تجاوز خانات الشريط السفلي؟</string>
+    <string name="dock_overflow_warn_body">يعرض التخطيط %1$d خانات في الشريط (%2$d مثبتة حالياً). إضافة تطبيق آخر تفعّل التمرير الأفقي السلس داخل الشريط.</string>
+    <string name="dock_overflow_btn_add">إضافة إلى الشريط</string>
+    <string name="dock_overflow_btn_replace">استبدال خانة حالية في الشريط</string>
+    <string name="dock_overflow_max_toast">تم بلوغ حد الشريط (%1$d تطبيقاً)</string>
 </resources>

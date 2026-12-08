@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">Proteção de ecrã anterior reposta ✓</string>
     <string name="input_antenna_tnt">Antena / TDT</string>
     <string name="fs_force_antenna_tnt">Mostrar sempre Antena / TDT nas entradas</string>
+    <string name="fs_window_anim">Animação de janelas</string>
+    <string name="fs_window_anim_title">Estilo de animação de janelas</string>
+    <string name="window_anim_liquid_rise">Elevação líquida</string>
+    <string name="window_anim_liquid_rise_sub">Deslize suave para cima (predefinido)</string>
+    <string name="window_anim_depth_zoom">Zoom de profundidade</string>
+    <string name="window_anim_depth_zoom_sub">Zoom espacial centrado com profundidade subtil</string>
+    <string name="window_anim_side_slide">Deslize lateral</string>
+    <string name="window_anim_side_slide_sub">Abertura horizontal fluida em painel</string>
+    <string name="window_anim_elastic_pop">Salto elástico</string>
+    <string name="window_anim_elastic_pop_sub">Aparição dinâmica com ligeiro ressalto</string>
+    <string name="window_anim_soft_fade">Desvanecimento suave</string>
+    <string name="window_anim_soft_fade_sub">Transição calma com escala subtil</string>
+    <string name="window_anim_instant_fade">Desvanecimento instantâneo</string>
+    <string name="window_anim_instant_fade_sub">Transição rápida sem deslocação</string>
+    <string name="tile_remove_from_dock">Remover da dock</string>
+    <string name="dock_overflow_warn_title">Exceder espaços da dock?</string>
+    <string name="dock_overflow_warn_body">A sua disposição mostra %1$d espaços na dock (%2$d fixados). Adicionar outra aplicação ativa o deslocamento horizontal na dock.</string>
+    <string name="dock_overflow_btn_add">Adicionar à dock</string>
+    <string name="dock_overflow_btn_replace">Substituir um espaço da dock</string>
+    <string name="dock_overflow_max_toast">Limite da dock atingido (%1$d aplicações)</string>
 </resources>

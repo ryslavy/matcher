@@ -10,7 +10,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -89,6 +91,23 @@ public class QuickActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setOnClickListener(v -> dismissSmoothly());
         panel.setOnClickListener(v -> { /* consume inside taps */ });
+        GlassKit.attachWheelStep(root, this::step);
+        GlassKit.attachWheelStep(panel, this::step);
+        GlassKit.markCustomTouch(track);
+        track.setOnTouchListener((tv, ev) -> {
+            if ((ev.getSource() & InputDevice.SOURCE_CLASS_POINTER) == 0) return false;
+            int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_MOVE || act == MotionEvent.ACTION_UP) {
+                int w = tv.getWidth();
+                if (w > 0) {
+                    float frac = Math.max(0f, Math.min(1f, ev.getX() / (float) w));
+                    if (tv.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) frac = 1f - frac;
+                    setBrightnessFraction(frac);
+                }
+                return true;
+            }
+            return false;
+        });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -201,6 +220,23 @@ public class QuickActivity extends Activity {
         }
         if (nightNow()) s.nightBrightness = Dimming.stepBrightness(s.nightBrightness, direction);
         else s.brightness = Dimming.stepBrightness(s.brightness, direction);
+        Prefs.save(this, s);
+        DimService.start(this);
+        show();
+    }
+
+    private void setBrightnessFraction(float frac) {
+        closeLater();
+        int target = Math.max(Dimming.MIN_BRIGHTNESS,
+                Math.min(Dimming.MAX_BRIGHTNESS, Math.round(frac * Dimming.MAX_BRIGHTNESS / 5f) * 5));
+        s.on = true;
+        if (nightNow()) {
+            if (s.nightBrightness == target) return;
+            s.nightBrightness = target;
+        } else {
+            if (s.brightness == target) return;
+            s.brightness = target;
+        }
         Prefs.save(this, s);
         DimService.start(this);
         show();

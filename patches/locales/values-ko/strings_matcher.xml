@@ -347,4 +347,24 @@
     <string name="fs_screensaver_restore_ok">이전 화면 보호기가 복원됨 ✓</string>
     <string name="input_antenna_tnt">안테나 / 실시간 TV</string>
     <string name="fs_force_antenna_tnt">입력 메뉴에 안테나 / TV 항상 표시</string>
+    <string name="fs_window_anim">창 애니메이션</string>
+    <string name="fs_window_anim_title">창 애니메이션 스타일</string>
+    <string name="window_anim_liquid_rise">리퀴드 라이즈</string>
+    <string name="window_anim_liquid_rise_sub">아래에서 부드럽게 떠오르는 글래스 전환 (기본값)</string>
+    <string name="window_anim_depth_zoom">깊이 줌</string>
+    <string name="window_anim_depth_zoom_sub">중앙에서 은은한 입체감으로 확대</string>
+    <string name="window_anim_side_slide">사이드 슬라이드</string>
+    <string name="window_anim_side_slide_sub">측면에서 매끄럽게 미끄러지는 패널 전환</string>
+    <string name="window_anim_elastic_pop">탄성 팝</string>
+    <string name="window_anim_elastic_pop_sub">경쾌한 스프링 반동으로 안착</string>
+    <string name="window_anim_soft_fade">소프트 페이드</string>
+    <string name="window_anim_soft_fade_sub">미세한 크기 변화와 차분한 페이드</string>
+    <string name="window_anim_instant_fade">즉시 페이드</string>
+    <string name="window_anim_instant_fade_sub">이동 없이 빠르고 깔끔한 전환</string>
+    <string name="tile_remove_from_dock">독에서 제거</string>
+    <string name="dock_overflow_warn_title">독 슬롯 수를 초과할까요?</string>
+    <string name="dock_overflow_warn_body">현재 레이아웃은 독 슬롯 %1$d개를 표시합니다(현재 %2$d개 고정됨). 앱을 더 추가하면 독 안에서 가로 스크롤이 활성화됩니다.</string>
+    <string name="dock_overflow_btn_add">독에 추가</string>
+    <string name="dock_overflow_btn_replace">기존 독 슬롯 교체</string>
+    <string name="dock_overflow_max_toast">독 최대 개수에 도달했습니다 (%1$d개 앱)</string>
 </resources>

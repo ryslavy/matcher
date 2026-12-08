@@ -40,9 +40,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.dynamicanimation.animation.DynamicAnimation;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
@@ -76,7 +78,19 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         void onOpenInput(String inputId);
         /** A folder tile was clicked: open its frosted-glass overlay. */
         void onFolderClicked(Entry folder);
+        /** Horizontal scroll delta (px) inside the overflow Dock carousel so GlassView tracks smoothly. */
+        default void onDockCarouselScrolled(int dx) { }
+        /** Tile opacity override during reorder / dock-edit mode (default 1f). */
+        default float tileAlphaFor(int logicalPos) { return 1f; }
+        /** Intercepts tile clicks during reorder / dock-edit mode so mouse clicks confirm instead of launching. */
+        default boolean onTileClickIntercept(int logicalPos) { return false; }
     }
+
+    static final int VIEW_TYPE_TILE = 0;
+    static final int VIEW_TYPE_LIBRARY = 1;
+    static final int VIEW_TYPE_DOCK_CAROUSEL = 2;
+    /** Soft cap on pinned Dock apps when horizontal overflow scrolling is enabled. */
+    static final int MAX_OVERFLOW_DOCK = 16;
 
     static final class Entry {
         static final int APP = 0, HOME_SETTINGS = 1, CARD = 2, EMPTY = 3, FOLDER = 4;
@@ -253,6 +267,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final boolean fillDock;
     /** Dock apps found at the last reload, and the empty slots after them. */
     private int docked, emptySlots;
+    private boolean rtlAppGrid;
+    @Nullable
+    private DockCarouselHolder activeDockCarousel;
     /** Never shown as tiles (res/values/config.xml, hidden_apps). */
     private final Set<String> hidden;
     /** Apps pre-seeded into the App library's "added" set (config.xml library_apps); empty by default. */
@@ -305,9 +322,74 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.appLabels = cfg.appLabels;
         this.appBanners = cfg.appBanners;
         this.uniformTiles = cfg.uniformTiles;
+        this.rtlAppGrid = ctx.getResources().getBoolean(R.bool.rtl_app_grid);
         // Tiles keep their identity across reload(), so a focused tile stays on its app instead of
         // its view being rebound to whatever app now sits in that slot.
         setHasStableIds(true);
+    }
+
+    /** True when the Dock holds more pinned apps than the layout's column count and scrolls horizontally. */
+    boolean isOverflowDockActive() {
+        return dockRow && !singleRow && docked > dockSize;
+    }
+
+    /** Total logical positions belonging to the Dock (expanded when overflowed, else {@link #dockSize}). */
+    int dockSlotCount() {
+        return isOverflowDockActive() ? docked : dockSize;
+    }
+
+    /** True when logical position {@code pos} belongs to the Dock row. */
+    boolean isInDock(int logicalPos) {
+        return dockRow && (singleRow || (logicalPos >= 0 && logicalPos < dockSlotCount()));
+    }
+
+    boolean isDockCarouselAt(int outerPos) {
+        return isOverflowDockActive() && outerPos == 0;
+    }
+
+    int logicalToOuter(int logicalPos) {
+        if (!isOverflowDockActive()) return logicalPos;
+        if (logicalPos < docked) return 0;
+        return 1 + (logicalPos - docked);
+    }
+
+    int outerToLogical(int outerPos) {
+        if (!isOverflowDockActive()) return outerPos;
+        if (outerPos <= 0) return 0;
+        return docked + (outerPos - 1);
+    }
+
+    int libraryOuterPosition() {
+        return isOverflowDockActive() ? (1 + Math.max(0, items.size() - docked)) : items.size();
+    }
+
+    @Nullable
+    RecyclerView getDockRecyclerView() {
+        return activeDockCarousel != null ? activeDockCarousel.dockRv : null;
+    }
+
+    void setDockIndicatorAccent(int color) {
+        if (activeDockCarousel != null) activeDockCarousel.indicator.setAccentColor(color);
+    }
+
+    void notifyDockHorizontalMove(int direction, int accentColor) {
+        if (activeDockCarousel != null) activeDockCarousel.indicator.onHorizontalMove(direction, accentColor);
+    }
+
+    void hideDockIndicator() {
+        if (activeDockCarousel != null) activeDockCarousel.indicator.hideSmoothly();
+    }
+
+    /** Visual column [0..dockSize-1] currently occupied on screen by a docked logical position. */
+    int dockVisualColumn(int logicalPos) {
+        if (activeDockCarousel == null || dockSize <= 1) return Math.max(0, Math.min(dockSize - 1, logicalPos));
+        return activeDockCarousel.visualColumnFor(logicalPos);
+    }
+
+    /** Logical Dock position [0..docked-1] sitting closest to visual column {@code col} when pressing Up from Row 1. */
+    int dockLogicalPosForVisualColumn(int col) {
+        if (activeDockCarousel == null || docked <= 0) return Math.max(0, Math.min(docked - 1, col));
+        return activeDockCarousel.logicalPosForVisualColumn(col);
     }
 
     /**
@@ -447,6 +529,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         items.clear();
         items.addAll(fresh);
         notifyDataSetChanged();
+        if (activeDockCarousel != null) {
+            activeDockCarousel.syncItems();
+        }
     }
 
     /** icon_tiles: the app's icon centred on a dark banner-shaped tile, for apps whose own banner crops badly. */
@@ -511,7 +596,11 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 Drawable preview = folderBanner(e.folderMembers);
                 items.set(i, new Entry(Entry.FOLDER, e.label, e.component, preview, null, null,
                         e.ambient, e.ambientSecondary, e.folderId, e.folderMembers));
-                notifyItemChanged(i);
+                if (isOverflowDockActive() && i < docked) {
+                    if (activeDockCarousel != null) activeDockCarousel.innerAdapter.notifyItemChanged(i);
+                } else {
+                    notifyItemChanged(logicalToOuter(i));
+                }
             }
         }
     }
@@ -667,7 +756,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        if (viewType == 1) {
+        if (viewType == VIEW_TYPE_LIBRARY) {
             View row = LayoutInflater.from(ctx).inflate(R.layout.row_app_library, parent, false);
             View button = row.findViewById(R.id.btnLibrary);
             button.setOnClickListener(v -> listener.onLibraryRequested());
@@ -680,11 +769,22 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             });
             return new RecyclerView.ViewHolder(row) { };
         }
-        View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_app, parent, false);
-        float density = parent.getResources().getDisplayMetrics().density;
+        if (viewType == VIEW_TYPE_DOCK_CAROUSEL) {
+            DockCarouselHolder holder = new DockCarouselHolder(this, parent);
+            activeDockCarousel = holder;
+            return holder;
+        }
         int width = parent.getWidth() > 0 ? parent.getWidth() : parent.getMeasuredWidth();
         int inner = width - parent.getPaddingLeft() - parent.getPaddingRight();
-        int w = tileWidthPx(inner, parent.getHeight(), dockSize, rowsBelowDock, dockTitle, dockRow, density), h = tileHeightPx(w);
+        return createTileHolder(parent, inner, parent.getHeight(), singleRow, false);
+    }
+
+    private Holder createTileHolder(ViewGroup parent, int innerWidth, int gridHeight,
+                                    boolean fixedCellWidth, boolean inDockCarousel) {
+        View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_app, parent, false);
+        float density = parent.getResources().getDisplayMetrics().density;
+        int w = tileWidthPx(innerWidth, gridHeight, dockSize, rowsBelowDock, dockTitle, dockRow, density);
+        int h = tileHeightPx(w);
         View card = v.findViewById(R.id.card);
         ViewGroup.LayoutParams cardLp = card.getLayoutParams();
         cardLp.width = w;
@@ -702,8 +802,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             v.setPadding(v.getPaddingLeft(), pad, v.getPaddingRight(), pad);
         }
         name.setLayoutParams(nameLp);
-        // A sideways row would stretch a match_parent item across the whole screen: give it a grid column's width.
-        if (singleRow) v.getLayoutParams().width = inner / dockSize;
+        // A sideways row or dock carousel gives each item one exact grid column's width.
+        if (fixedCellWidth && innerWidth > 0 && dockSize > 0) {
+            v.getLayoutParams().width = innerWidth / dockSize;
+        }
         if (uniformTiles) {
             // tvOS-style tile: a large centred mark, no caption inside the card.
             View icon = v.findViewById(R.id.icon);
@@ -722,30 +824,47 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             View label = v.findViewById(R.id.label);
             label.setPadding(label.getPaddingLeft(), label.getPaddingTop(), label.getPaddingRight(), Math.round(4f * density));
         }
-        return new Holder(this, v, listener, dockSize, restNameAlpha, focusOvershoot);
+        Holder holder = new Holder(this, v, listener, dockSize, restNameAlpha, focusOvershoot);
+        holder.inDockCarousel = inDockCarousel;
+        return holder;
     }
 
     @Override
     public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
         if (holder instanceof Holder) {
-            Holder h = (Holder) holder;
-            h.cancelTiltSprings();
-            if (activeSwayCard == h.card) stopAllFocusMotion();
-            h.card.animate().cancel();
-            h.banner.animate().cancel();
-            h.name.animate().cancel();
-            h.card.setRotationX(0f);
-            h.card.setRotationY(0f);
-            if (h.sheen != null) h.sheen.reset();
+            recycleTileHolder((Holder) holder);
+        } else if (holder instanceof DockCarouselHolder && activeDockCarousel == holder) {
+            activeDockCarousel = null;
         }
         super.onViewRecycled(holder);
     }
 
+    private void recycleTileHolder(Holder h) {
+        h.cancelTiltSprings();
+        if (activeSwayCard == h.card) stopAllFocusMotion();
+        h.card.animate().cancel();
+        h.banner.animate().cancel();
+        h.name.animate().cancel();
+        h.card.setRotationX(0f);
+        h.card.setRotationY(0f);
+        if (h.sheen != null) h.sheen.reset();
+    }
+
     @Override
     @SuppressWarnings("deprecation")
-    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-        if (isLibraryAt(position)) return;
-        Holder h = (Holder) holder;
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int outerPos) {
+        if (isLibraryAt(outerPos)) return;
+        if (holder instanceof DockCarouselHolder) {
+            DockCarouselHolder ch = (DockCarouselHolder) holder;
+            activeDockCarousel = ch;
+            ch.syncItems();
+            return;
+        }
+        bindTileHolder((Holder) holder, outerToLogical(outerPos));
+    }
+
+    @SuppressWarnings("deprecation")
+    private void bindTileHolder(Holder h, int position) {
         h.syncSheen();
         Entry e = items.get(position);
         h.card.animate().cancel();
@@ -766,10 +885,11 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         h.card.setVisibility(View.VISIBLE);
         h.card.setFocusable(true);
+        PointerSupport.attachInteractive(h.card);
         h.name.setText(e.name);
         // The dock has no labels, unless always_show_names asks for them (DockDecoration then makes room in the band).
         // In a single row every tile is the dock's kind: the big title above names it.
-        boolean dockKind = DockSlots.inDockRow(dockRow, singleRow, position, dockSize);
+        boolean dockKind = isInDock(position);
         boolean isFolder = e.kind == Entry.FOLDER;
         h.name.setVisibility(dockKind && restNameAlpha == 0f
                 ? (hideDockNameGone ? View.GONE : View.INVISIBLE) : View.VISIBLE);
@@ -813,7 +933,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             h.label.setText(e.label);
             h.label.setVisibility(uniformTiles ? View.GONE : View.VISIBLE);
         }
+        h.itemView.setAlpha(listener.tileAlphaFor(position));
         h.card.setOnClickListener(v -> {
+            int clickedPos = h.logicalPosition();
+            if (clickedPos != RecyclerView.NO_POSITION && listener.onTileClickIntercept(clickedPos)) {
+                return;
+            }
             if (e.kind == Entry.FOLDER) {
                 // Skip pulseClick when opening a folder: animating a child inside Home's blurred root
                 // forces Mali/Skia to re-compute a full 1080p RenderEffect blur on every reveal frame.
@@ -825,7 +950,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         });
         h.card.setOnLongClickListener(v -> {
             if (tileMenu || e.kind == Entry.FOLDER) {
-                int pos = h.getBindingAdapterPosition();
+                int pos = h.logicalPosition();
                 if (pos != RecyclerView.NO_POSITION) listener.onTileLongPress(pos, v);
                 return true;
             }
@@ -900,14 +1025,19 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     @Override
     public int getItemCount() {
-        return items.size() + (showLibrary ? 1 : 0);
+        int base = isOverflowDockActive() ? (1 + Math.max(0, items.size() - docked)) : items.size();
+        return base + (showLibrary ? 1 : 0);
     }
 
     int appCount() { return items.size(); }
 
-    boolean isLibraryAt(int position) { return showLibrary && position == items.size(); }
+    boolean isLibraryAt(int outerPos) { return showLibrary && outerPos == libraryOuterPosition(); }
 
-    @Override public int getItemViewType(int position) { return isLibraryAt(position) ? 1 : 0; }
+    @Override
+    public int getItemViewType(int outerPos) {
+        if (isDockCarouselAt(outerPos)) return VIEW_TYPE_DOCK_CAROUSEL;
+        return isLibraryAt(outerPos) ? VIEW_TYPE_LIBRARY : VIEW_TYPE_TILE;
+    }
 
     boolean containsPackage(String pkg) {
         for (Entry entry : items) {
@@ -945,8 +1075,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     @Override
-    public long getItemId(int position) {
-        return isLibraryAt(position) ? Long.MIN_VALUE : items.get(position).component.flattenToShortString().hashCode();
+    public long getItemId(int outerPos) {
+        if (isDockCarouselAt(outerPos)) return Long.MIN_VALUE + 1L;
+        if (isLibraryAt(outerPos)) return Long.MIN_VALUE;
+        int logical = outerToLogical(outerPos);
+        if (logical < 0 || logical >= items.size()) return RecyclerView.NO_ID;
+        return items.get(logical).component.flattenToShortString().hashCode();
     }
 
     /** Uses this saved order and dock size from the next reload() (Order.ranks, Order.docked). */
@@ -990,16 +1124,49 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return keys;
     }
 
-    /** Moves one tile; the others shift by one. Stable ids keep the moved tile's view (and its focus). */
+    /** Moves one tile; the others shift by one. Handles both flat grid rows and horizontal overflow Dock seamlessly. */
     void move(int from, int to) {
         if (from == to || from < 0 || to < 0 || from >= movableCount() || to >= movableCount()) return;
         items.add(to, items.remove(from));
+        if (isOverflowDockActive()) {
+            boolean fromDock = from < docked;
+            boolean toDock = to < docked;
+            if (fromDock && toDock) {
+                if (activeDockCarousel != null) {
+                    activeDockCarousel.innerAdapter.notifyItemMoved(from, to);
+                }
+            } else if (!fromDock && !toDock) {
+                notifyItemMoved(logicalToOuter(from), logicalToOuter(to));
+            } else {
+                // Tile crossed the Dock <-> Grid boundary across two RecyclerViews with stable IDs.
+                if (activeDockCarousel != null) {
+                    activeDockCarousel.innerAdapter.notifyDataSetChanged();
+                }
+                notifyDataSetChanged();
+            }
+            return;
+        }
         notifyItemMoved(from, to);
         // The dock row hides names by position: rebind the tiles whose side of the dock edge changed.
         if (from < dockSize || to < dockSize) {
             int lo = Math.min(from, to), hi = Math.max(from, to);
             notifyItemRangeChanged(lo, hi - lo + 1);
         }
+    }
+
+    /** Swaps two movable tiles cleanly whether the Dock is a flat grid row or an overflow horizontal carousel. */
+    void swap(int a, int b) {
+        int n = movableCount();
+        if (a == b || a < 0 || b < 0 || a >= n || b >= n) return;
+        Collections.swap(items, a, b);
+        if (isOverflowDockActive()) {
+            if (activeDockCarousel != null) {
+                activeDockCarousel.innerAdapter.notifyDataSetChanged();
+            }
+            notifyDataSetChanged();
+            return;
+        }
+        notifyDataSetChanged();
     }
 
     /** Stable key for the app at a position (its component), or null. */
@@ -1016,9 +1183,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return -1;
     }
 
-    /** Dock slots that hold an app: the whole dock unless some slots are empty. */
+    /** Dock slots that hold an app: all pinned dock apps (exceeding dockSize when overflowed), else dockSize. */
     int dockFilled() {
-        return emptySlots > 0 ? docked : dockSize;
+        if (emptySlots > 0) return docked;
+        return Math.min(items.size(), Math.max(dockSize, docked));
     }
 
     /** A position focus can land on: an empty dock slot gives the last dock app. */
@@ -1366,34 +1534,267 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         float density = ctx.getResources().getDisplayMetrics().density;
         for (int i = 0, n = grid.getChildCount(); i < n; i++) {
             RecyclerView.ViewHolder vh = grid.getChildViewHolder(grid.getChildAt(i));
-            if (!(vh instanceof Holder)) continue;
-            Holder h = (Holder) vh;
-            h.syncSheen();
-            h.cancelTiltSprings();
-            h.card.animate().cancel();
-            h.banner.animate().cancel();
-            h.name.animate().cancel();
-            boolean focused = h.card.isFocused();
-            if (!this.animations) {
-                h.card.setScaleX(1f);
-                h.card.setScaleY(1f);
-                h.card.setRotationX(0f);
-                h.card.setRotationY(0f);
-                h.card.setTranslationY(0f);
-                h.card.setTranslationZ(0f);
-                if (h.sheen != null) h.sheen.reset();
-                h.banner.setScaleX(1f);
-                h.banner.setScaleY(1f);
-                h.name.setTranslationY(0f);
-            } else if (focused) {
-                float s = focusScale();
-                h.card.setScaleX(s);
-                h.card.setScaleY(s);
-                h.card.setTranslationY(this.advancedEffects && !h.inDock ? -4f * density : 0f);
-                h.card.setTranslationZ(this.advancedEffects ? 8f * density : 0f);
-                h.banner.setScaleX(this.advancedEffects && !this.reducedMotion && !h.isFolder ? 1.035f : 1f);
-                h.banner.setScaleY(this.advancedEffects && !this.reducedMotion && !h.isFolder ? 1.035f : 1f);
+            if (vh instanceof Holder) {
+                refreshHolderMotion((Holder) vh, density);
+            } else if (vh instanceof DockCarouselHolder) {
+                RecyclerView drv = ((DockCarouselHolder) vh).dockRv;
+                drv.getRecycledViewPool().clear();
+                for (int j = 0, m = drv.getChildCount(); j < m; j++) {
+                    RecyclerView.ViewHolder cvh = drv.getChildViewHolder(drv.getChildAt(j));
+                    if (cvh instanceof Holder) refreshHolderMotion((Holder) cvh, density);
+                }
             }
+        }
+    }
+
+    private void refreshHolderMotion(Holder h, float density) {
+        h.syncSheen();
+        h.cancelTiltSprings();
+        h.card.animate().cancel();
+        h.banner.animate().cancel();
+        h.name.animate().cancel();
+        boolean focused = h.card.isFocused();
+        if (!this.animations) {
+            h.card.setScaleX(1f);
+            h.card.setScaleY(1f);
+            h.card.setRotationX(0f);
+            h.card.setRotationY(0f);
+            h.card.setTranslationY(0f);
+            h.card.setTranslationZ(0f);
+            if (h.sheen != null) h.sheen.reset();
+            h.banner.setScaleX(1f);
+            h.banner.setScaleY(1f);
+            h.name.setTranslationY(0f);
+        } else if (focused) {
+            float s = focusScale();
+            h.card.setScaleX(s);
+            h.card.setScaleY(s);
+            h.card.setTranslationY(this.advancedEffects && !h.inDock ? -4f * density : 0f);
+            h.card.setTranslationZ(this.advancedEffects ? 8f * density : 0f);
+            h.banner.setScaleX(this.advancedEffects && !this.reducedMotion && !h.isFolder ? 1.035f : 1f);
+            h.banner.setScaleY(this.advancedEffects && !this.reducedMotion && !h.isFolder ? 1.035f : 1f);
+        }
+    }
+
+    /** Clips horizontally inside the Dock band while leaving vertical space unclipped for 1.12x focus zoom & 3D tilt. */
+    private static final class HorizontalClipFrameLayout extends FrameLayout {
+        private final float vertPadPx;
+
+        HorizontalClipFrameLayout(Context ctx) {
+            super(ctx);
+            this.vertPadPx = 220f * ctx.getResources().getDisplayMetrics().density;
+            setClipChildren(false);
+            setClipToPadding(false);
+        }
+
+        @Override
+        protected void dispatchDraw(@NonNull Canvas canvas) {
+            int save = canvas.save();
+            canvas.clipRect(0f, -vertPadPx, getWidth(), getHeight() + vertPadPx);
+            super.dispatchDraw(canvas);
+            canvas.restoreToCount(save);
+        }
+    }
+
+    /** Full-span horizontal Dock carousel rendered at outer position 0 when pinned Dock apps exceed {@link #dockSize}. */
+    static final class DockCarouselHolder extends RecyclerView.ViewHolder {
+        final AppAdapter owner;
+        final RecyclerView dockRv;
+        final RecyclerView.Adapter<Holder> innerAdapter;
+        final DockOverflowIndicatorView indicator;
+        final int cardWidthPx;
+        final int cardHeightPx;
+        final int cellWidthPx;
+        final int cardTopPx;
+        private final float density;
+
+        DockCarouselHolder(AppAdapter owner, ViewGroup outerParent) {
+            super(createRoot(outerParent));
+            this.owner = owner;
+            this.density = outerParent.getResources().getDisplayMetrics().density;
+            int parentW = outerParent.getWidth() > 0 ? outerParent.getWidth() : outerParent.getMeasuredWidth();
+            int innerW = Math.max(1, parentW - outerParent.getPaddingLeft() - outerParent.getPaddingRight());
+            int parentH = outerParent.getHeight();
+            this.cardWidthPx = tileWidthPx(innerW, parentH, owner.dockSize, owner.rowsBelowDock,
+                    owner.dockTitle, owner.dockRow, density);
+            this.cardHeightPx = tileHeightPx(this.cardWidthPx);
+            this.cellWidthPx = owner.dockSize > 0 ? Math.max(this.cardWidthPx, innerW / owner.dockSize) : this.cardWidthPx;
+            boolean compact = isCompactRows(owner.dockRow, owner.rowsBelowDock);
+            this.cardTopPx = Math.round((compact ? 4f : 8f) * density);
+
+            FrameLayout rootFrame = (FrameLayout) itemView;
+            HorizontalClipFrameLayout clipHost = new HorizontalClipFrameLayout(outerParent.getContext());
+            dockRv = new RecyclerView(outerParent.getContext());
+            dockRv.setClipChildren(false);
+            dockRv.setClipToPadding(false);
+            dockRv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            dockRv.setItemAnimator(null);
+            dockRv.setFocusable(false);
+            dockRv.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            dockRv.setLayoutManager(new LinearLayoutManager(outerParent.getContext(), RecyclerView.HORIZONTAL, false) {
+                @Override
+                protected boolean isLayoutRTL() {
+                    return owner.rtlAppGrid;
+                }
+
+                @Override
+                protected void calculateExtraLayoutSpace(@NonNull RecyclerView.State state, @NonNull int[] extraLayoutSpace) {
+                    // Keep 2 offscreen Dock tiles laid out on both left and right edges so rapid Left/Right
+                    // navigation ALWAYS focuses a live ViewHolder (full 3D tilt + wobbly GlassView spring + smooth glide).
+                    int extra = Math.max(1, cellWidthPx) * 2;
+                    extraLayoutSpace[0] = extra;
+                    extraLayoutSpace[1] = extra;
+                }
+
+                @Override
+                public boolean requestChildRectangleOnScreen(@NonNull RecyclerView parent, @NonNull View child,
+                                                             @NonNull Rect rect, boolean immediate,
+                                                             boolean focusedChildVisible) {
+                    int left = child.getLeft();
+                    int right = child.getRight();
+                    int dx = 0;
+                    if (left < 0) dx = left;
+                    else if (right > getWidth()) dx = right - getWidth();
+                    if (dx == 0) return false;
+                    if (immediate || owner.reducedMotion || !owner.animations) parent.scrollBy(dx, 0);
+                    else parent.smoothScrollBy(dx, 0, Motion.easeOutExpo(), 230);
+                    return true;
+                }
+            });
+
+            innerAdapter = new RecyclerView.Adapter<Holder>() {
+                @NonNull
+                @Override
+                public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                    return owner.createTileHolder(parent, innerW, parentH, true, true);
+                }
+
+                @Override
+                public void onBindViewHolder(@NonNull Holder holder, int position) {
+                    if (position >= 0 && position < owner.docked && position < owner.items.size()) {
+                        owner.bindTileHolder(holder, position);
+                    }
+                }
+
+                @Override
+                public void onViewRecycled(@NonNull Holder holder) {
+                    owner.recycleTileHolder(holder);
+                }
+
+                @Override
+                public int getItemCount() {
+                    return owner.isOverflowDockActive() ? Math.min(owner.docked, owner.items.size()) : 0;
+                }
+
+                @Override
+                public long getItemId(int position) {
+                    if (position < 0 || position >= owner.items.size()) return RecyclerView.NO_ID;
+                    return owner.items.get(position).component.flattenToShortString().hashCode();
+                }
+            };
+            innerAdapter.setHasStableIds(true);
+            dockRv.setAdapter(innerAdapter);
+            dockRv.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
+                @Override
+                public void onChildViewAttachedToWindow(@NonNull View v) {
+                    v.setAlpha(owner.listener.tileAlphaFor(dockRv.getChildAdapterPosition(v)));
+                }
+
+                @Override
+                public void onChildViewDetachedFromWindow(@NonNull View v) {
+                }
+            });
+            PointerSupport.install(dockRv);
+
+            int bottomExtra = Math.round((owner.restNameAlpha > 0f ? 10f : 6f) * density);
+            FrameLayout.LayoutParams rvLp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rvLp.bottomMargin = bottomExtra;
+            clipHost.addView(dockRv, rvLp);
+            rootFrame.addView(clipHost, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            indicator = new DockOverflowIndicatorView(outerParent.getContext());
+            indicator.setRtl(owner.rtlAppGrid);
+            indicator.setChevronClickListener(dir -> {
+                int step = Math.max(1, cellWidthPx);
+                int scrollDir = owner.rtlAppGrid ? -dir : dir;
+                dockRv.smoothScrollBy(scrollDir * step, 0, Motion.easeOutExpo(), 240);
+            });
+            rootFrame.addView(indicator, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            dockRv.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                    syncScrollIndicator(dx);
+                    if (dx != 0 && owner.listener != null) {
+                        owner.listener.onDockCarouselScrolled(dx);
+                    }
+                }
+            });
+            dockRv.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> syncScrollIndicator(0));
+        }
+
+        private static FrameLayout createRoot(ViewGroup outerParent) {
+            FrameLayout fl = new FrameLayout(outerParent.getContext());
+            fl.setClipChildren(false);
+            fl.setClipToPadding(false);
+            fl.setLayoutParams(new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return fl;
+        }
+
+        void syncItems() {
+            innerAdapter.notifyDataSetChanged();
+            dockRv.post(() -> syncScrollIndicator(0));
+        }
+
+        void syncIndicatorGeometry(float dockLeft, float dockRight, float cardTop, float cardBot, float barCenterY) {
+            indicator.setGeometry(dockLeft, dockRight, cardTop, cardBot, barCenterY);
+        }
+
+        void syncScrollIndicator(int dx) {
+            int offset = dockRv.computeHorizontalScrollOffset();
+            int range = dockRv.computeHorizontalScrollRange();
+            int extent = dockRv.computeHorizontalScrollExtent();
+            indicator.updateScroll(offset, range, extent, dx);
+        }
+
+        int visualColumnFor(int logicalPos) {
+            RecyclerView.ViewHolder vh = dockRv.findViewHolderForAdapterPosition(logicalPos);
+            int w = dockRv.getWidth();
+            if (vh != null && w > 0 && owner.dockSize > 0) {
+                float cx = (vh.itemView.getLeft() + vh.itemView.getRight()) * 0.5f;
+                float frac = Math.max(0f, Math.min(0.999f, cx / (float) w));
+                int col = (int) (frac * owner.dockSize);
+                if (owner.rtlAppGrid) col = owner.dockSize - 1 - col;
+                return Math.max(0, Math.min(owner.dockSize - 1, col));
+            }
+            return Math.max(0, Math.min(owner.dockSize - 1, logicalPos % Math.max(1, owner.dockSize)));
+        }
+
+        int logicalPosForVisualColumn(int col) {
+            int w = dockRv.getWidth();
+            int count = innerAdapter.getItemCount();
+            if (count <= 0) return 0;
+            if (w <= 0 || owner.dockSize <= 0) return Math.max(0, Math.min(count - 1, col));
+            int visCol = owner.rtlAppGrid ? (owner.dockSize - 1 - col) : col;
+            float targetX = (visCol + 0.5f) * (w / (float) owner.dockSize);
+            int bestPos = 0;
+            float bestDist = Float.MAX_VALUE;
+            for (int i = 0; i < dockRv.getChildCount(); i++) {
+                View child = dockRv.getChildAt(i);
+                int pos = dockRv.getChildAdapterPosition(child);
+                if (pos < 0 || pos >= count) continue;
+                float cx = (child.getLeft() + child.getRight()) * 0.5f;
+                float dist = Math.abs(cx - targetX);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestPos = pos;
+                }
+            }
+            return bestPos;
         }
     }
 
@@ -1414,8 +1815,16 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         final boolean overshoot;
         /** A dock tile: it grows in place without advanced_effects' lift, which reads as off-centre in the band (#2135). */
         boolean inDock;
+        /** True when this holder lives inside the inner horizontal overflow Dock RecyclerView. */
+        boolean inDockCarousel;
         /** A folder tile in the grid keeps its name softly visible at rest. */
         boolean isFolder;
+
+        int logicalPosition() {
+            int raw = getBindingAdapterPosition();
+            if (raw == RecyclerView.NO_POSITION) return RecyclerView.NO_POSITION;
+            return inDockCarousel ? raw : owner.outerToLogical(raw);
+        }
         private SpringAnimation tiltSpringX;
         private SpringAnimation tiltSpringY;
 
@@ -1466,7 +1875,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 noteNavKey(keyCode);
                 if (keyCode != KeyEvent.KEYCODE_DPAD_UP && keyCode != KeyEvent.KEYCODE_DPAD_DOWN
                         && keyCode != KeyEvent.KEYCODE_DPAD_LEFT && keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
-                int pos = getBindingAdapterPosition();
+                int pos = logicalPosition();
                 return listener != null && pos != RecyclerView.NO_POSITION && listener.onTileVerticalKey(pos, keyCode);
             });
 
@@ -1509,7 +1918,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     name.setAlpha(focused ? 1f : idleAlpha);
                     if (focused) name.setTranslationY(density * 4f);
                 } else {
-                    int posNow = getBindingAdapterPosition();
+                    int posNow = logicalPosition();
                     int dCol = (lastFocusedPos >= 0 && posNow >= 0) ? (posNow % this.columns) - (lastFocusedPos % this.columns) : 1;
                     int dir = lastNavDirX != 0 ? lastNavDirX : (dCol < 0 ? -1 : 1);
                     if (focused && advancedEffects) {
@@ -1565,7 +1974,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             .setInterpolator(Motion.easeOutExpo())
                             .start();
                 }
-                int pos = getBindingAdapterPosition();
+                int pos = logicalPosition();
                 if (focused && pos != RecyclerView.NO_POSITION) {
                     lastFocusedPos = pos;
                     if (listener != null) listener.onTileFocused(pos, view);

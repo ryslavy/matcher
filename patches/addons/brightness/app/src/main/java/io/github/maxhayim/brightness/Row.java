@@ -5,7 +5,9 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
@@ -55,6 +57,7 @@ final class Row extends LinearLayout {
                 if (e.getAction() == KeyEvent.ACTION_DOWN) onStep.step(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
                 return true;
             });
+            GlassKit.attachWheelStep(this, onStep::step);
         }
 
         LinearLayout text = new LinearLayout(context);
@@ -98,6 +101,22 @@ final class Row extends LinearLayout {
             FrameLayout holder = new FrameLayout(context);
             holder.addView(track, new FrameLayout.LayoutParams(
                     Math.round(170 * density), Math.round(7 * density), Gravity.CENTER_VERTICAL));
+            if (onStep != null) {
+                GlassKit.markCustomTouch(holder);
+                holder.setOnTouchListener((hv, ev) -> {
+                    if ((ev.getSource() & InputDevice.SOURCE_CLASS_POINTER) == 0) return false;
+                    if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
+                        int w = hv.getWidth();
+                        if (w > 0) {
+                            boolean rightHalf = ev.getX() >= w * 0.5f;
+                            if (hv.getLayoutDirection() == LAYOUT_DIRECTION_RTL) rightHalf = !rightHalf;
+                            onStep.step(rightHalf ? 1 : -1);
+                        }
+                        return true;
+                    }
+                    return ev.getActionMasked() == MotionEvent.ACTION_DOWN;
+                });
+            }
             LayoutParams hp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             hp.rightMargin = Math.round(14 * density);
             addView(holder, hp);

@@ -31,6 +31,60 @@ final class Motion {
     /** The spring stops once it is within this many pixels of its target. */
     static final float REDUCED_MIN_CHANGE = 2f;
 
+    /** User-selectable GPU-accelerated window reveal/dismiss animation styles (mirrored in add-on GlassKit). */
+    static final int WINDOW_ANIM_LIQUID_RISE = 0;
+    static final int WINDOW_ANIM_DEPTH_ZOOM = 1;
+    static final int WINDOW_ANIM_SIDE_SLIDE = 2;
+    static final int WINDOW_ANIM_ELASTIC_POP = 3;
+    static final int WINDOW_ANIM_SOFT_FADE = 4;
+    static final int WINDOW_ANIM_INSTANT_FADE = 5;
+
+    private static volatile int windowAnimStyle = WINDOW_ANIM_LIQUID_RISE;
+
+    static int windowAnimationStyle() {
+        return windowAnimStyle;
+    }
+
+    static void setWindowAnimationStyle(int style) {
+        windowAnimStyle = (style >= WINDOW_ANIM_LIQUID_RISE && style <= WINDOW_ANIM_INSTANT_FADE)
+                ? style : WINDOW_ANIM_LIQUID_RISE;
+    }
+
+    static int windowAnimFromKey(String key) {
+        if (key == null) return WINDOW_ANIM_LIQUID_RISE;
+        switch (key.toLowerCase(java.util.Locale.US)) {
+            case FeaturePrefs.ANIM_DEPTH_ZOOM:
+                return WINDOW_ANIM_DEPTH_ZOOM;
+            case FeaturePrefs.ANIM_SIDE_SLIDE:
+                return WINDOW_ANIM_SIDE_SLIDE;
+            case FeaturePrefs.ANIM_ELASTIC_POP:
+                return WINDOW_ANIM_ELASTIC_POP;
+            case FeaturePrefs.ANIM_SOFT_FADE:
+                return WINDOW_ANIM_SOFT_FADE;
+            case FeaturePrefs.ANIM_INSTANT_FADE:
+                return WINDOW_ANIM_INSTANT_FADE;
+            default:
+                return WINDOW_ANIM_LIQUID_RISE;
+        }
+    }
+
+    static String keyFromWindowAnim(int style) {
+        switch (style) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                return FeaturePrefs.ANIM_DEPTH_ZOOM;
+            case WINDOW_ANIM_SIDE_SLIDE:
+                return FeaturePrefs.ANIM_SIDE_SLIDE;
+            case WINDOW_ANIM_ELASTIC_POP:
+                return FeaturePrefs.ANIM_ELASTIC_POP;
+            case WINDOW_ANIM_SOFT_FADE:
+                return FeaturePrefs.ANIM_SOFT_FADE;
+            case WINDOW_ANIM_INSTANT_FADE:
+                return FeaturePrefs.ANIM_INSTANT_FADE;
+            default:
+                return FeaturePrefs.ANIM_LIQUID_RISE;
+        }
+    }
+
     /** Lazy holder prevents Android framework Interpolator construction during pure JVM unit tests. */
     private static final class Curves {
         static final Interpolator EASE_OUT_EXPO = new PathInterpolator(0.16f, 1f, 0.3f, 1f);
@@ -120,6 +174,21 @@ final class Motion {
                            Interpolator motionCurve,
                            Runnable onEnd,
                            boolean allowHwLayer) {
+        glidePanel(panel, fromTx, toTx, fromTy, toTy, fromScaleX, toScaleX, fromScaleY, toScaleY,
+                entering, durationMs, motionCurve, onEnd, allowHwLayer, false);
+    }
+
+    static void glidePanel(View panel,
+                           float fromTx, float toTx,
+                           float fromTy, float toTy,
+                           float fromScaleX, float toScaleX,
+                           float fromScaleY, float toScaleY,
+                           boolean entering,
+                           long durationMs,
+                           Interpolator motionCurve,
+                           Runnable onEnd,
+                           boolean allowHwLayer,
+                           boolean fullAlphaFade) {
         cancelPanelAnim(panel);
         final List<View> liquidTargets = new ArrayList<>(2);
         ExpressiveGlass.collectLiquidPanels(panel, liquidTargets);
@@ -173,15 +242,23 @@ final class Motion {
             panel.setScaleX(sx);
             panel.setScaleY(sy);
             if (entering) {
-                // Ramp glass opacity smoothly; for Tier 2/3 live-refracting windows finish alpha ramp
-                // in the first ~20% so HWUI skips offscreen saveLayerAlpha across 80% of the 60 FPS glide!
-                float ramp = useHwLayer ? 0.42f : (liveRefractIntervalMs > 16L ? 0.20f : 0.30f);
-                float alphaK = Math.min(1f, raw / ramp);
-                panel.setAlpha(alphaK * (2f - alphaK));
+                if (fullAlphaFade) {
+                    panel.setAlpha(motionCurve.getInterpolation(raw));
+                } else {
+                    // Ramp glass opacity smoothly; for Tier 2/3 live-refracting windows finish alpha ramp
+                    // in the first ~20% so HWUI skips offscreen saveLayerAlpha across 80% of the 60 FPS glide!
+                    float ramp = useHwLayer ? 0.42f : (liveRefractIntervalMs > 16L ? 0.20f : 0.30f);
+                    float alphaK = Math.min(1f, raw / ramp);
+                    panel.setAlpha(alphaK * (2f - alphaK));
+                }
             } else {
-                // Keep glass solidly visible across the first ~35% of exit glide, then fade cleanly at the end.
-                float fadeT = Math.max(0f, (raw - 0.35f) / 0.65f);
-                panel.setAlpha(1f - fadeT * fadeT);
+                if (fullAlphaFade) {
+                    panel.setAlpha(Math.max(0f, 1f - motionCurve.getInterpolation(raw)));
+                } else {
+                    // Keep glass solidly visible across the first ~35% of exit glide, then fade cleanly at the end.
+                    float fadeT = Math.max(0f, (raw - 0.35f) / 0.65f);
+                    panel.setAlpha(1f - fadeT * fadeT);
+                }
             }
             if (!useHwLayer && !liquidTargets.isEmpty()) {
                 long nowMs = android.os.SystemClock.uptimeMillis();
@@ -245,7 +322,11 @@ final class Motion {
         anim.start();
     }
 
-    /** Center frosted modal emergence: graceful upward glass glide with live 60 fps refraction. */
+    private static boolean isRtlLayout(View v) {
+        return v != null && v.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+    }
+
+    /** Center frosted modal emergence honoring the user's selected 60 FPS window animation preset. */
     static void revealModal(View panel, float density, boolean reducedMotion) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
@@ -258,15 +339,38 @@ final class Motion {
             ExpressiveGlass.invalidateLiquidPanels(panel);
             return;
         }
-        glidePanel(panel,
-                0f, 0f,
-                84f * density, 0f,
-                0.94f, 1f,
-                0.94f, 1f,
-                true, 330L, easeOutExpo(), null);
+        boolean allowHw = !ExpressiveGlass.shouldUseLiveMotionRefraction(false);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 0.87f, 1f, 0.87f, 1f,
+                        true, 310L, easeOutExpo(), null, allowHw, false);
+                break;
+            case WINDOW_ANIM_SIDE_SLIDE: {
+                float dx = (isRtlLayout(panel) ? -140f : 140f) * density;
+                glidePanel(panel, dx, 0f, 0f, 0f, 0.97f, 1f, 0.97f, 1f,
+                        true, 300L, easeOutExpo(), null, allowHw, false);
+                break;
+            }
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(panel, 0f, 0f, 32f * density, 0f, 0.86f, 1f, 0.86f, 1f,
+                        true, 360L, springPop(), null, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 0.985f, 1f, 0.985f, 1f,
+                        true, 280L, smoothDecel(), null, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 1f, 1f, 1f, 1f,
+                        true, 95L, smoothDecel(), null, true, true);
+                break;
+            default:
+                glidePanel(panel, 0f, 0f, 84f * density, 0f, 0.94f, 1f, 0.94f, 1f,
+                        true, 330L, easeOutExpo(), null, allowHw, false);
+                break;
+        }
     }
 
-    /** Smooth modal exit glide with live 60 fps refraction before window removal. */
+    /** Smooth modal exit glide matching the user's selected 60 FPS window animation preset. */
     static void dismissModal(View panel, float density, boolean reducedMotion, Runnable onEnd) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
@@ -275,15 +379,44 @@ final class Motion {
             if (onEnd != null) onEnd.run();
             return;
         }
-        glidePanel(panel,
-                panel.getTranslationX(), 0f,
-                panel.getTranslationY(), 72f * density,
-                panel.getScaleX(), 0.94f,
-                panel.getScaleY(), 0.94f,
-                false, 220L, easeInExit(), onEnd);
+        boolean allowHw = !ExpressiveGlass.shouldUseLiveMotionRefraction(false);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.89f, panel.getScaleY(), 0.89f,
+                        false, 210L, easeInExit(), onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SIDE_SLIDE: {
+                float dx = (isRtlLayout(panel) ? -120f : 120f) * density;
+                glidePanel(panel, panel.getTranslationX(), dx, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.97f, panel.getScaleY(), 0.97f,
+                        false, 210L, easeInExit(), onEnd, allowHw, false);
+                break;
+            }
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 26f * density,
+                        panel.getScaleX(), 0.88f, panel.getScaleY(), 0.88f,
+                        false, 200L, easeInExit(), onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.985f, panel.getScaleY(), 0.985f,
+                        false, 200L, smoothDecel(), onEnd, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 1f, panel.getScaleY(), 1f,
+                        false, 80L, smoothDecel(), onEnd, true, true);
+                break;
+            default:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 72f * density,
+                        panel.getScaleX(), 0.94f, panel.getScaleY(), 0.94f,
+                        false, 220L, easeInExit(), onEnd, allowHw, false);
+                break;
+        }
     }
 
-    /** Anchored frosted dropdown bloom (from top or bottom edge) with live refraction glide. */
+    /** Anchored frosted dropdown bloom (from top or bottom edge) honoring the active window animation preset. */
     static void revealDropdown(View panel, float density, boolean fromBottom, float pivotY, boolean reducedMotion) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
@@ -297,16 +430,39 @@ final class Motion {
             return;
         }
         panel.setPivotY(pivotY);
-        glidePanel(panel,
-                0f, 0f,
-                (fromBottom ? 44f : -44f) * density, 0f,
-                0.94f, 1f,
-                0.90f, 1f,
-                true, 260L, easeOutExpo(), null,
-                !ExpressiveGlass.shouldUseLiveMotionRefraction(true));
+        boolean allowHw = !ExpressiveGlass.shouldUseLiveMotionRefraction(true);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 0.88f, 1f, 0.88f, 1f,
+                        true, 250L, easeOutExpo(), null, allowHw, false);
+                break;
+            case WINDOW_ANIM_SIDE_SLIDE: {
+                float dx = (isRtlLayout(panel) ? -64f : 64f) * density;
+                glidePanel(panel, dx, 0f, 0f, 0f, 0.97f, 1f, 0.97f, 1f,
+                        true, 240L, easeOutExpo(), null, allowHw, false);
+                break;
+            }
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(panel, 0f, 0f, (fromBottom ? 24f : -24f) * density, 0f, 0.88f, 1f, 0.86f, 1f,
+                        true, 300L, springPop(), null, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 0.985f, 1f, 0.985f, 1f,
+                        true, 230L, smoothDecel(), null, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 1f, 1f, 1f, 1f,
+                        true, 85L, smoothDecel(), null, true, true);
+                break;
+            default:
+                glidePanel(panel, 0f, 0f, (fromBottom ? 44f : -44f) * density, 0f,
+                        0.94f, 1f, 0.90f, 1f,
+                        true, 260L, easeOutExpo(), null, allowHw, false);
+                break;
+        }
     }
 
-    /** Smooth frosted dropdown exit collapsing back toward its anchor with live 60 fps edge refraction. */
+    /** Smooth frosted dropdown exit collapsing back toward its anchor honoring the active window animation preset. */
     static void dismissDropdown(View panel, float density, boolean fromBottom, float pivotY,
                                 boolean reducedMotion, Runnable onEnd) {
         cancelPanelAnim(panel);
@@ -317,16 +473,44 @@ final class Motion {
             return;
         }
         panel.setPivotY(pivotY);
-        glidePanel(panel,
-                panel.getTranslationX(), 0f,
-                panel.getTranslationY(), (fromBottom ? 34f : -34f) * density,
-                panel.getScaleX(), 0.94f,
-                panel.getScaleY(), 0.90f,
-                false, 175L, easeInExit(), onEnd,
-                !ExpressiveGlass.shouldUseLiveMotionRefraction(true));
+        boolean allowHw = !ExpressiveGlass.shouldUseLiveMotionRefraction(true);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.90f, panel.getScaleY(), 0.90f,
+                        false, 170L, easeInExit(), onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SIDE_SLIDE: {
+                float dx = (isRtlLayout(panel) ? -54f : 54f) * density;
+                glidePanel(panel, panel.getTranslationX(), dx, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.97f, panel.getScaleY(), 0.97f,
+                        false, 170L, easeInExit(), onEnd, allowHw, false);
+                break;
+            }
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), (fromBottom ? 20f : -20f) * density,
+                        panel.getScaleX(), 0.89f, panel.getScaleY(), 0.88f,
+                        false, 165L, easeInExit(), onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.985f, panel.getScaleY(), 0.985f,
+                        false, 170L, smoothDecel(), onEnd, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 1f, panel.getScaleY(), 1f,
+                        false, 75L, smoothDecel(), onEnd, true, true);
+                break;
+            default:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), (fromBottom ? 34f : -34f) * density,
+                        panel.getScaleX(), 0.94f, panel.getScaleY(), 0.90f,
+                        false, 175L, easeInExit(), onEnd, allowHw, false);
+                break;
+        }
     }
 
-    /** Top-corner card bloom (Media Mini-Player) expanding smoothly from the top-right/left pill edge. */
+    /** Top-corner card bloom (Media Mini-Player) honoring the active window animation preset. */
     static void revealTopCornerCard(View panel, float density, boolean rtl, int widthPx, boolean reducedMotion) {
         cancelPanelAnim(panel);
         if (reducedMotion) {
@@ -341,17 +525,38 @@ final class Motion {
         }
         panel.setPivotX(rtl ? widthPx * 0.15f : widthPx * 0.85f);
         panel.setPivotY(0f);
-        // Direct GPU draw keeps the compact mini-player at rock-steady edge brightness with live refraction.
-        glidePanel(panel,
-                0f, 0f,
-                -44f * density, 0f,
-                0.90f, 1f,
-                0.90f, 1f,
-                true, 260L, easeOutExpo(), null,
-                !ExpressiveGlass.shouldUseLiveMotionRefraction(true));
+        boolean allowHw = !ExpressiveGlass.shouldUseLiveMotionRefraction(true);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 0.86f, 1f, 0.86f, 1f,
+                        true, 260L, easeOutExpo(), null, allowHw, false);
+                break;
+            case WINDOW_ANIM_SIDE_SLIDE: {
+                float dx = (rtl ? -96f : 96f) * density;
+                glidePanel(panel, dx, 0f, 0f, 0f, 0.97f, 1f, 0.97f, 1f,
+                        true, 250L, easeOutExpo(), null, allowHw, false);
+                break;
+            }
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(panel, 0f, 0f, -22f * density, 0f, 0.86f, 1f, 0.86f, 1f,
+                        true, 310L, springPop(), null, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 0.985f, 1f, 0.985f, 1f,
+                        true, 240L, smoothDecel(), null, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 1f, 1f, 1f, 1f,
+                        true, 85L, smoothDecel(), null, true, true);
+                break;
+            default:
+                glidePanel(panel, 0f, 0f, -44f * density, 0f, 0.90f, 1f, 0.90f, 1f,
+                        true, 260L, easeOutExpo(), null, allowHw, false);
+                break;
+        }
     }
 
-    /** Smooth top-corner card exit collapsing back up toward the Vinyl pill with live 60 fps refraction. */
+    /** Smooth top-corner card exit collapsing back up toward the Vinyl pill honoring the active preset. */
     static void dismissTopCornerCard(View panel, float density, boolean rtl, int widthPx,
                                      boolean reducedMotion, Runnable onEnd) {
         cancelPanelAnim(panel);
@@ -363,13 +568,118 @@ final class Motion {
         }
         panel.setPivotX(rtl ? widthPx * 0.15f : widthPx * 0.85f);
         panel.setPivotY(0f);
-        glidePanel(panel,
-                panel.getTranslationX(), 0f,
-                panel.getTranslationY(), -34f * density,
-                panel.getScaleX(), 0.90f,
-                panel.getScaleY(), 0.90f,
-                false, 180L, easeInExit(), onEnd,
-                !ExpressiveGlass.shouldUseLiveMotionRefraction(true));
+        boolean allowHw = !ExpressiveGlass.shouldUseLiveMotionRefraction(true);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.88f, panel.getScaleY(), 0.88f,
+                        false, 175L, easeInExit(), onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SIDE_SLIDE: {
+                float dx = (rtl ? -80f : 80f) * density;
+                glidePanel(panel, panel.getTranslationX(), dx, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.97f, panel.getScaleY(), 0.97f,
+                        false, 175L, easeInExit(), onEnd, allowHw, false);
+                break;
+            }
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), -18f * density,
+                        panel.getScaleX(), 0.88f, panel.getScaleY(), 0.88f,
+                        false, 170L, easeInExit(), onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.985f, panel.getScaleY(), 0.985f,
+                        false, 175L, smoothDecel(), onEnd, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 1f, panel.getScaleY(), 1f,
+                        false, 75L, smoothDecel(), onEnd, true, true);
+                break;
+            default:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), -34f * density,
+                        panel.getScaleX(), 0.90f, panel.getScaleY(), 0.90f,
+                        false, 180L, easeInExit(), onEnd, allowHw, false);
+                break;
+        }
+    }
+
+    /** Side drawer sheet (Control Center) emergence honoring the active window animation preset. */
+    static void revealSideSheet(View panel, float startX, float density, boolean reducedMotion) {
+        cancelPanelAnim(panel);
+        if (reducedMotion) {
+            panel.animate().cancel();
+            panel.setAlpha(1f);
+            panel.setTranslationX(0f);
+            panel.setTranslationY(0f);
+            panel.setScaleX(1f);
+            panel.setScaleY(1f);
+            ExpressiveGlass.invalidateLiquidPanels(panel);
+            return;
+        }
+        boolean allowHw = !ExpressiveGlass.shouldUseLiveMotionRefraction(false);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 0.89f, 1f, 0.89f, 1f,
+                        true, 300L, easeOutExpo(), null, allowHw, false);
+                break;
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(panel, startX * 0.45f, 0f, 0f, 0f, 0.92f, 1f, 0.92f, 1f,
+                        true, 360L, springPop(), null, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 0.985f, 1f, 0.985f, 1f,
+                        true, 260L, smoothDecel(), null, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(panel, 0f, 0f, 0f, 0f, 1f, 1f, 1f, 1f,
+                        true, 95L, smoothDecel(), null, true, true);
+                break;
+            default:
+                glidePanel(panel, startX, 0f, 0f, 0f, 0.96f, 1f, 0.97f, 1f,
+                        true, 360L, easeOutExpo(), null, allowHw, false);
+                break;
+        }
+    }
+
+    /** Side drawer sheet exit honoring the active window animation preset. */
+    static void dismissSideSheet(View panel, float endX, float density, boolean reducedMotion, Runnable onEnd) {
+        cancelPanelAnim(panel);
+        if (reducedMotion) {
+            panel.animate().cancel();
+            panel.setAlpha(0f);
+            if (onEnd != null) onEnd.run();
+            return;
+        }
+        boolean allowHw = !ExpressiveGlass.shouldUseLiveMotionRefraction(false);
+        switch (windowAnimStyle) {
+            case WINDOW_ANIM_DEPTH_ZOOM:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.90f, panel.getScaleY(), 0.90f,
+                        false, 200L, easeInExit(), onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_ELASTIC_POP:
+                glidePanel(panel, panel.getTranslationX(), endX * 0.45f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.92f, panel.getScaleY(), 0.92f,
+                        false, 200L, easeInExit(), onEnd, allowHw, false);
+                break;
+            case WINDOW_ANIM_SOFT_FADE:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.985f, panel.getScaleY(), 0.985f,
+                        false, 195L, smoothDecel(), onEnd, allowHw, true);
+                break;
+            case WINDOW_ANIM_INSTANT_FADE:
+                glidePanel(panel, panel.getTranslationX(), 0f, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 1f, panel.getScaleY(), 1f,
+                        false, 80L, smoothDecel(), onEnd, true, true);
+                break;
+            default:
+                glidePanel(panel, panel.getTranslationX(), endX, panel.getTranslationY(), 0f,
+                        panel.getScaleX(), 0.96f, panel.getScaleY(), 0.97f,
+                        false, 240L, easeInExit(), onEnd, allowHw, false);
+                break;
+        }
     }
 
     /** Gently cascades visible children upward into place (translation-only inside fading parents avoids nested alpha layers). */

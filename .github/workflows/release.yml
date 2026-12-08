@@ -51,7 +51,7 @@ jobs:
           CLEAN_VER="${RAW_TAG#v}"
           IFS='.' read -r MAJ MIN PAT <<< "${CLEAN_VER%%-*}"
           MAJ="${MAJ:-1}"; MIN="${MIN:-0}"; PAT="${PAT:-0}"
-          VER_CODE=$((MAJ * 10000 + MIN * 100 + PAT))
+          VER_CODE=$((MAJ * 10000 + MIN * 100 + PAT * 10))
           if [ "$VER_CODE" -lt 120 ]; then VER_CODE=120; fi
           echo "tag=v${CLEAN_VER}" >> "$GITHUB_OUTPUT"
           echo "version=${CLEAN_VER}" >> "$GITHUB_OUTPUT"
@@ -161,6 +161,7 @@ jobs:
             "dist/matcher-launcher-v${VER}.apk"
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
             "$APKSIGNER" sign \
+              --min-sdk-version 21 \
               --v1-signing-enabled true \
               --v2-signing-enabled true \
               --v3-signing-enabled true \
@@ -192,6 +193,7 @@ jobs:
             cp "$SRC_APK" "$DST_APK"
             if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
               "$APKSIGNER" sign \
+                --min-sdk-version 21 \
                 --v1-signing-enabled true \
                 --v2-signing-enabled true \
                 --v3-signing-enabled true \
@@ -271,7 +273,7 @@ jobs:
               "repo": repo,
               "tag": tag,
               "version": ver,
-              "notes": f"Matcher {tag} universal signed release (31 locales across launcher & all 8 add-ons).",
+              "notes": f"Matcher {tag} universal signed release (33 locales across launcher & all 9 add-ons).",
               "launcher": {
                   "packageName": "com.gathin.tvhome",
                   "version": ver,

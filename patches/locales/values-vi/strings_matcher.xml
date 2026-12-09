@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Thêm vào dock</string>
     <string name="dock_overflow_btn_replace">Thay thế một ô sẵn có trên dock</string>
     <string name="dock_overflow_max_toast">Đã đạt giới hạn dock (%1$d ứng dụng)</string>
+    <string name="fs_ui_font">Phông chữ giao diện</string>
+    <string name="fs_ui_font_title">Chọn phông chữ giao diện</string>
+    <string name="ui_font_outfit_sub">Sans hình học gọn gàng (mặc định)</string>
+    <string name="ui_font_inter_sub">Phông hiện đại sắc nét cho màn hình &amp; UI</string>
+    <string name="ui_font_manrope_sub">Sans hình học mềm mại, thoáng mắt</string>
+    <string name="ui_font_system">Hệ thống</string>
+    <string name="ui_font_system_sub">Phông sans-serif mặc định của Android TV</string>
+    <string name="ui_font_custom">Tùy chỉnh</string>
+    <string name="ui_font_custom_sub_empty">Tải lên tệp .ttf / .otf của bạn qua Thiết lập QR</string>
+    <string name="ui_font_custom_sub_installed">Phông tùy chỉnh đã tải lên (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Tải lên hoặc xóa phông tùy chỉnh (QR)</string>
 </resources>

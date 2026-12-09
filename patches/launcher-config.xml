@@ -567,10 +567,10 @@
          faint outer glow), rim (the crisp rim alone, no sheen, fill or glow, for a quiet focus over a wallpaper) or
          halo (the rim with a lighter outer glow). Can also be set with "glass_style": "rim" in a theme's config.json. -->
     <string name="glass_style" translatable="false">glass</string>
-    <!-- The UI font: outfit (the default), manrope (bundled, SIL OFL 1.1: a softer, more open geometric sans) or
-         system (the TV's own sans-serif). Each font_* role (res/values/fonts.xml) keeps its weight; see UiFont.
-         A locale that falls back to a system family (values-vi) keeps it. Can also be set with "font": "manrope"
-         in a theme's config.json; a change rebuilds Home. -->
+    <!-- The UI font: outfit (the default), inter (bundled variable Inter, SIL OFL 1.1), manrope (bundled,
+         SIL OFL 1.1), system (the TV's own sans-serif), or custom (user-supplied .ttf/.otf). Each font_* role
+         (res/values/fonts.xml) keeps its weight; see UiFont. Can also be set with "font": "inter" in a theme's
+         config.json or switched live in Launcher Settings -> Appearance -> UI font; a change rebuilds Home. -->
     <string name="ui_font" translatable="false">outfit</string>
 
     <!-- Tiles drawn from the app's icon and name instead of its banner (for banners that crop badly). -->

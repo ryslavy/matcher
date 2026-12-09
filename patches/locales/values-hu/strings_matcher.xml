@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Hozzáadás a dokkhoz</string>
     <string name="dock_overflow_btn_replace">Meglévő dokkhely cseréje</string>
     <string name="dock_overflow_max_toast">Elérted a dokk korlátját (%1$d alkalmazás)</string>
+    <string name="fs_ui_font">Felület betűtípusa</string>
+    <string name="fs_ui_font_title">Felület betűtípusának kiválasztása</string>
+    <string name="ui_font_outfit_sub">Letisztult geometrikus sans (alapértelmezett)</string>
+    <string name="ui_font_inter_sub">Éles, modern kijelző- és UI-betűtípus</string>
+    <string name="ui_font_manrope_sub">Lágy, nyitott geometrikus sans</string>
+    <string name="ui_font_system">Rendszer</string>
+    <string name="ui_font_system_sub">Az Android TV alapértelmezett betűtípusa</string>
+    <string name="ui_font_custom">Egyéni</string>
+    <string name="ui_font_custom_sub_empty">Saját .ttf / .otf feltöltése telefonos QR-beállítással</string>
+    <string name="ui_font_custom_sub_installed">Feltöltött egyéni betűtípus (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Egyéni betűtípus feltöltése vagy törlése (QR)</string>
 </resources>

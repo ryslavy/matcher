@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Lisää telakkaan</string>
     <string name="dock_overflow_btn_replace">Korvaa nykyinen telakkapaikka</string>
     <string name="dock_overflow_max_toast">Telakan enimmäismäärä täynnä (%1$d sovellusta)</string>
+    <string name="fs_ui_font">Käyttöliittymän fontti</string>
+    <string name="fs_ui_font_title">Valitse käyttöliittymän fontti</string>
+    <string name="ui_font_outfit_sub">Selkeä geometrinen sans (oletus)</string>
+    <string name="ui_font_inter_sub">Terävä moderni näyttö- ja UI-fontti</string>
+    <string name="ui_font_manrope_sub">Pehmeä, avoin geometrinen sans</string>
+    <string name="ui_font_system">Järjestelmä</string>
+    <string name="ui_font_system_sub">Android TV:n oletusfontti</string>
+    <string name="ui_font_custom">Mukautettu</string>
+    <string name="ui_font_custom_sub_empty">Lataa oma .ttf / .otf puhelimen QR-asetuksista</string>
+    <string name="ui_font_custom_sub_installed">Käyttäjän lataama mukautettu fontti (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Lataa tai poista mukautettu fontti (QR)</string>
 </resources>

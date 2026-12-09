@@ -115,7 +115,7 @@ jobs:
             cp -f "patches/$ly" "$L/main/res/layout/$ly"
           done
           mkdir -p "$L/main/res/font"
-          for fn in manrope.ttf manrope_extralight.xml manrope_light.xml manrope_regular.xml manrope_medium.xml; do
+          for fn in manrope.ttf manrope_extralight.xml manrope_light.xml manrope_regular.xml manrope_medium.xml inter.ttf inter_extralight.xml inter_light.xml inter_regular.xml inter_medium.xml; do
             cp -f "patches/$fn" "$L/main/res/font/$fn"
           done
           cp -f patches/activity_main-iw.xml "$L/main/res/layout-iw/activity_main.xml"

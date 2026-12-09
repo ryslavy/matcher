@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Tambahkan ke dock</string>
     <string name="dock_overflow_btn_replace">Ganti slot dock yang ada</string>
     <string name="dock_overflow_max_toast">Batas dock tercapai (%1$d aplikasi)</string>
+    <string name="fs_ui_font">Font antarmuka</string>
+    <string name="fs_ui_font_title">Pilih font antarmuka</string>
+    <string name="ui_font_outfit_sub">Sans geometris bersih (default)</string>
+    <string name="ui_font_inter_sub">Font layar &amp; UI modern yang tajam</string>
+    <string name="ui_font_manrope_sub">Sans geometris lembut dan terbuka</string>
+    <string name="ui_font_system">Sistem</string>
+    <string name="ui_font_system_sub">Font sans-serif bawaan Android TV</string>
+    <string name="ui_font_custom">Kustom</string>
+    <string name="ui_font_custom_sub_empty">Unggah .ttf / .otf Anda sendiri lewat Pengaturan QR</string>
+    <string name="ui_font_custom_sub_installed">Font kustom yang diunggah (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Unggah atau hapus font kustom (QR)</string>
 </resources>

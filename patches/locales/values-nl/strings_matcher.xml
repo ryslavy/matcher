@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Aan dock toevoegen</string>
     <string name="dock_overflow_btn_replace">Bestaande dock-plek vervangen</string>
     <string name="dock_overflow_max_toast">Dock-limiet bereikt (%1$d apps)</string>
+    <string name="fs_ui_font">UI-lettertype</string>
+    <string name="fs_ui_font_title">UI-lettertype kiezen</string>
+    <string name="ui_font_outfit_sub">Strak geometrisch schreefloos (standaard)</string>
+    <string name="ui_font_inter_sub">Scherp modern display- &amp; UI-lettertype</string>
+    <string name="ui_font_manrope_sub">Zacht, open geometrisch schreefloos</string>
+    <string name="ui_font_system">Systeem</string>
+    <string name="ui_font_system_sub">Standaard sans-serif van Android TV</string>
+    <string name="ui_font_custom">Aangepast</string>
+    <string name="ui_font_custom_sub_empty">Upload je eigen .ttf / .otf via QR-instelling</string>
+    <string name="ui_font_custom_sub_installed">Zelf geüpload lettertype (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Eigen lettertype uploaden of verwijderen (QR)</string>
 </resources>

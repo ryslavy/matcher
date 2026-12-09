@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Aggiungi al dock</string>
     <string name="dock_overflow_btn_replace">Sostituisci un posto nel dock</string>
     <string name="dock_overflow_max_toast">Limite del dock raggiunto (%1$d app)</string>
+    <string name="fs_ui_font">Carattere interfaccia</string>
+    <string name="fs_ui_font_title">Scegli il carattere dell’interfaccia</string>
+    <string name="ui_font_outfit_sub">Sans geometrico pulito (predefinito)</string>
+    <string name="ui_font_inter_sub">Sans moderno e nitido per display e UI</string>
+    <string name="ui_font_manrope_sub">Sans geometrico morbido e aperto</string>
+    <string name="ui_font_system">Sistema</string>
+    <string name="ui_font_system_sub">Carattere sans-serif predefinito di Android TV</string>
+    <string name="ui_font_custom">Personalizzato</string>
+    <string name="ui_font_custom_sub_empty">Carica un file .ttf / .otf tramite configurazione QR</string>
+    <string name="ui_font_custom_sub_installed">Carattere personalizzato caricato (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Carica o rimuovi carattere personalizzato (QR)</string>
 </resources>

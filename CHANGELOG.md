@@ -4,6 +4,29 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.3.0` — Typography Engine: Bundled Inter Variable Font, Live-Preview TV Font Picker & Custom Font Upload (BYOF `.ttf`/`.otf`)
+
+### Highlights
+- **Bundled Variable Inter Font (`inter.ttf`, `inter_{extralight,light,regular,medium}.xml`, `INTER-OFL.txt`, `UiFont`):**
+  - Added official Google Fonts variable **Inter** (`wght` 100–900 + optical sizing `opsz` 14–32, SIL OFL 1.1) alongside existing **Outfit** (default), **Manrope** (PR #1), and **System** fonts — providing crisp display sizing (`opsz 32`) for the hero TV clock and legible UI sizing (`opsz 16`) across all 36 languages (including full Czech, Slovak, Polish, Greek, Cyrillic, and Vietnamese glyph coverage).
+- **Live-Preview TV UI Font Picker (`LauncherFeatureSettings`, `LauncherSettingsActivity`, `UiFont`, `LiquidClockView`, all 36 locales):**
+  - Added **Launcher Settings → Appearance → UI font** with all 5 choices (**Outfit**, **Inter**, **Manrope**, **System**, **Custom**) rendering each option and a `12:45` clock sample directly in its real typeface before selection.
+  - Switching fonts applies instantaneously in-place across the open Settings sheet (`UiFont.reapplyTree()`, zero teardown or focus loss), triggers a smooth structural crossfade rebuild on Home, and invalidates `LiquidClockView` bevel normal maps automatically.
+- **Bring Your Own Font — Custom `.ttf` / `.otf` Upload via Phone QR (`QrConfigServer`, `UiFont`, `FeaturePrefs`, `Config`):**
+  - Added a **UI Font & Custom Font (.ttf / .otf)** card in Phone QR Setup supporting live font switching, custom font uploads (up to 20 MB, SFNT magic-byte validation + native `Typeface.Builder` decode verification before atomic commit), and one-click removal.
+  - Automatically inspects the OpenType `fvar` table: variable fonts render native thin/light/regular/medium weights (`200`/`300`/`400`/`500`) from a single `.ttf`/`.otf` file, while static fonts synthesize weights cleanly on Android 9+ and always fall back gracefully on error. Also supports `font.ttf` / `font.otf` / `custom-font.ttf` / `custom-font.otf` in the theme directory.
+- **36-Language Coverage & Expanded Unit Tests (`UiFontTest`, `LocaleIntegrityTest`):**
+  - Localized all 11 new UI font strings across all **36 launcher languages** (`441/441` launcher JVM unit tests passing, `0` BOM).
+
+### Feature → Files Map (`v1.3.0`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **Inter Variable Font + BYOF Custom Font Engine** | `UiFont.java`, `UiFontTest.java`, `Config.java`, `FeaturePrefs.java`, `LiquidClockView.java`, `ids.xml`, `launcher-config.xml`, `inter.ttf`, `inter_*.xml`, `INTER-OFL.txt` | No |
+| **Live-Preview TV Font Picker** | `LauncherFeatureSettings.java`, `LauncherSettingsActivity.java`, `patches/locales/values*/strings_matcher.xml` | No |
+| **Phone QR Font Selector & `.ttf`/`.otf` Upload** | `QrConfigServer.java` | No |
+
+---
+
 ## `v1.2.9` — CleanYourTV `v3.7.0` Sync, 36 Languages (`ja`/`el`/`sl`), Netflix/YouTube Glow Fix, Adopted USB `wait_storage`, Sleep Timer Late-Alarm Fix & Multi-User Safety Guards
 
 ### Highlights

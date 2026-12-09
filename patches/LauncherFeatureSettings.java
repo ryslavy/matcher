@@ -24,6 +24,7 @@ import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -140,6 +141,9 @@ final class LauncherFeatureSettings {
         addActionRow(R.string.fs_window_anim,
                 () -> windowAnimLabel(FeaturePrefs.windowAnimationStyle(activity)),
                 this::showWindowAnimPicker);
+        addActionRow(R.string.fs_ui_font,
+                () -> uiFontLabel(Config.load(activity).uiFont),
+                this::showUiFontPicker);
         addToggleRow(R.string.fs_glass_frosted_fill,
                 () -> FeaturePrefs.isGlassFrostedFillEnabled(activity),
                 v -> {
@@ -269,14 +273,7 @@ final class LauncherFeatureSettings {
 
         // ---- Tab 2: Content, Discovery & Smart Home ----
         activeTarget = tabHosts.contentContainer;
-        addActionRow(R.string.fs_qr_setup, () -> "QR", () -> {
-            dismissActiveDialog();
-            activeDialog = QrSetupDialog.show(activity, () -> {
-                ImmichSyncManager.scheduleIfEnabled(activity);
-                onPreferenceChanged.run();
-                refresh();
-            }, onBlurParent);
-        });
+        addActionRow(R.string.fs_qr_setup, () -> "QR", this::openQrSetupDialog);
         addSectionHeader(R.string.fs_sec_content);
         addActionRow(R.string.fs_open_discover, () -> "", () -> {
             OverlayActivity.launch(activity, OverlayActivity.MODE_DISCOVER, true);
@@ -1608,6 +1605,305 @@ final class LauncherFeatureSettings {
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, -2);
             if (i > 0) rLp.topMargin = dp(6);
             rows.addView(row, rLp);
+        }
+        ExpressiveGlass.applyAdaptiveContentTheme(box);
+
+        dlg.setOnDismissListener(d1 -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (activeDialog == dlg) activeDialog = null;
+            if (onBlurParent != null) onBlurParent.accept(false);
+        });
+
+        activeDialog = dlg;
+        keyHost.setAlpha(0f);
+        dlg.show();
+        if (focusIdx < rows.getChildCount()) rows.getChildAt(focusIdx).requestFocus();
+        keyHost.post(() -> keyHost.postOnAnimation(() -> {
+            if (activeDialog != dlg || !dlg.isShowing() || dismissing[0]
+                    || activity.isFinishing() || activity.isDestroyed()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            if (onBlurParent != null) onBlurParent.accept(true);
+            Motion.revealModal(keyHost, density, reduce);
+        }));
+    }
+
+    private void openQrSetupDialog() {
+        dismissActiveDialog();
+        activeDialog = QrSetupDialog.show(activity, () -> {
+            ImmichSyncManager.scheduleIfEnabled(activity);
+            onPreferenceChanged.run();
+            refresh();
+        }, onBlurParent);
+    }
+
+    private String uiFontLabel(String key) {
+        if (UiFont.INTER.equals(key)) return "Inter";
+        if (UiFont.MANROPE.equals(key)) return "Manrope";
+        if (UiFont.SYSTEM.equals(key)) return activity.getString(R.string.ui_font_system);
+        if (UiFont.CUSTOM.equals(key)) {
+            File custom = UiFont.customFontFile(activity);
+            if (custom != null) {
+                String name = FeaturePrefs.customFontName(activity);
+                if (name.isEmpty()) name = custom.getName();
+                return activity.getString(R.string.ui_font_custom) + " (" + name + ")";
+            }
+            return activity.getString(R.string.ui_font_custom);
+        }
+        return "Outfit";
+    }
+
+    private void showUiFontPicker() {
+        dismissActiveDialog();
+        final String currentKey = Config.load(activity).uiFont;
+        final File customFile = UiFont.customFontFile(activity);
+        final boolean hasCustom = customFile != null;
+        String customName = FeaturePrefs.customFontName(activity);
+        if (customName.isEmpty() && customFile != null) customName = customFile.getName();
+
+        final String[] keys = {
+                UiFont.OUTFIT,
+                UiFont.INTER,
+                UiFont.MANROPE,
+                UiFont.SYSTEM,
+                UiFont.CUSTOM
+        };
+        final String[] titles = {
+                "Outfit",
+                "Inter",
+                "Manrope",
+                activity.getString(R.string.ui_font_system),
+                hasCustom ? (activity.getString(R.string.ui_font_custom) + " \u2022 " + customName)
+                        : activity.getString(R.string.ui_font_custom)
+        };
+        final String[] subs = {
+                activity.getString(R.string.ui_font_outfit_sub),
+                activity.getString(R.string.ui_font_inter_sub),
+                activity.getString(R.string.ui_font_manrope_sub),
+                activity.getString(R.string.ui_font_system_sub),
+                hasCustom ? activity.getString(R.string.ui_font_custom_sub_installed)
+                        : activity.getString(R.string.ui_font_custom_sub_empty)
+        };
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClipChildren(false);
+        box.setClipToPadding(false);
+        box.setPadding(dp(20), dp(18), dp(20), dp(16));
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.fs_ui_font_title);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20f);
+        title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
+        title.setPadding(dp(8), 0, dp(8), dp(10));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(activity) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int maxH = dp(436);
+                int hMode = View.MeasureSpec.getMode(heightMeasureSpec);
+                int hSize = View.MeasureSpec.getSize(heightMeasureSpec);
+                int bounded = (hMode == View.MeasureSpec.UNSPECIFIED || hSize > maxH)
+                        ? View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST)
+                        : heightMeasureSpec;
+                super.onMeasure(widthMeasureSpec, bounded);
+            }
+        };
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(18));
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setSmoothScrollingEnabled(true);
+        scroll.setFocusable(false);
+        scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        FocusRingController.clipScrollContainers(scroll);
+        LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        rows.setClipToPadding(false);
+        rows.setPadding(dp(6), dp(4), dp(6), dp(6));
+        scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
+
+        final Dialog dlg = new Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final boolean reduce = reducedMotion || !animations;
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+
+        FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        FocusRingController.clipScrollContainers(scroll);
+        FrameLayout keyHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dlg.setContentView(keyHost);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            ExpressiveGlass.setWindowDimOnly(w, 0f);
+            w.setLayout(dp(520) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(0);
+        }
+
+        Consumer<Runnable> animateClose = afterDismiss -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (onBlurParent != null) onBlurParent.accept(false);
+            if (!dlg.isShowing()) {
+                if (afterDismiss != null) afterDismiss.run();
+                return;
+            }
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dlg.isShowing()) dlg.dismiss();
+                if (afterDismiss != null) afterDismiss.run();
+            });
+        };
+        dismissRunner[0] = () -> animateClose.accept(null);
+
+        int focusIdx = 0;
+        for (int i = 0; i < keys.length; i++) {
+            final String key = keys[i];
+            boolean selected = key.equals(currentKey);
+            if (selected) focusIdx = i;
+            boolean canPreview = !UiFont.CUSTOM.equals(key) || hasCustom;
+
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setFocusable(true);
+            row.setFocusableInTouchMode(true);
+            row.setClickable(true);
+            row.setSelected(selected);
+            row.setPadding(dp(14), dp(10), dp(14), dp(10));
+            row.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, 0xFF38BDF8));
+
+            LinearLayout col = new LinearLayout(activity);
+            col.setOrientation(LinearLayout.VERTICAL);
+
+            TextView t = new TextView(activity);
+            t.setText(titles[i]);
+            t.setTextColor(Color.WHITE);
+            t.setTextSize(15.5f);
+            if (canPreview) {
+                t.setTypeface(UiFont.preview(activity, key, R.string.font_medium));
+                t.setTag(R.id.ui_font_preview_locked, Boolean.TRUE);
+            } else {
+                t.setTypeface(UiFont.family(t.getContext(), "sans-serif-medium", R.string.font_medium));
+            }
+            col.addView(t);
+
+            TextView sub = new TextView(activity);
+            sub.setText(subs[i]);
+            sub.setTextColor(0xA6FFFFFF);
+            sub.setTextSize(12f);
+            if (canPreview) {
+                sub.setTypeface(UiFont.preview(activity, key, R.string.font_regular));
+                sub.setTag(R.id.ui_font_preview_locked, Boolean.TRUE);
+            }
+            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(-1, -2);
+            sLp.topMargin = dp(2);
+            col.addView(sub, sLp);
+
+            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            if (canPreview) {
+                TextView sample = new TextView(activity);
+                sample.setText("12:45");
+                sample.setTextColor(0xCCFFFFFF);
+                sample.setTextSize(17f);
+                sample.setTypeface(UiFont.preview(activity, key, R.string.font_light));
+                sample.setTag(R.id.ui_font_preview_locked, Boolean.TRUE);
+                LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(-2, -2);
+                spLp.leftMargin = dp(10);
+                row.addView(sample, spLp);
+            }
+
+            if (selected) {
+                TextView check = new TextView(activity);
+                check.setText("\u2713");
+                check.setTextColor(0xFF38BDF8);
+                check.setTextSize(16f);
+                check.setTypeface(UiFont.family(check.getContext(), "sans-serif-medium", R.string.font_medium));
+                LinearLayout.LayoutParams ckLp = new LinearLayout.LayoutParams(-2, -2);
+                ckLp.leftMargin = dp(10);
+                row.addView(check, ckLp);
+            }
+
+            row.setOnClickListener(v -> {
+                if (UiFont.CUSTOM.equals(key) && !hasCustom) {
+                    animateClose.accept(this::openQrSetupDialog);
+                    return;
+                }
+                FeaturePrefs.setUiFontOverride(activity, key);
+                Config.invalidateCache();
+                UiFont.remember(Config.load(activity).uiFont);
+                onPreferenceChanged.run();
+                MainActivity.requestGracefulReload(activity, false);
+                LauncherSettingsActivity.refreshFontIfOpen();
+                refresh();
+                animateClose.accept(null);
+            });
+            Motion.attachPillFocus(row, 1.018f, 1f, density, reduce);
+            FocusRingController.configure(row, 1.018f, 1f, 14f, selected ? 0xFF38BDF8 : 0);
+
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, -2);
+            if (i > 0) rLp.topMargin = dp(6);
+            rows.addView(row, rLp);
+        }
+
+        if (hasCustom) {
+            LinearLayout qrRow = new LinearLayout(activity);
+            qrRow.setOrientation(LinearLayout.HORIZONTAL);
+            qrRow.setGravity(Gravity.CENTER_VERTICAL);
+            qrRow.setFocusable(true);
+            qrRow.setFocusableInTouchMode(true);
+            qrRow.setClickable(true);
+            qrRow.setPadding(dp(14), dp(10), dp(14), dp(10));
+            qrRow.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, 0xFF38BDF8));
+
+            TextView qrLabel = new TextView(activity);
+            qrLabel.setText(R.string.ui_font_upload_qr);
+            qrLabel.setTextColor(Color.WHITE);
+            qrLabel.setTextSize(14f);
+            qrLabel.setTypeface(UiFont.family(qrLabel.getContext(), "sans-serif-medium", R.string.font_medium));
+            qrRow.addView(qrLabel, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            TextView qrTag = new TextView(activity);
+            qrTag.setText("QR");
+            qrTag.setTextColor(0xFF38BDF8);
+            qrTag.setTextSize(13f);
+            qrTag.setTypeface(UiFont.family(qrTag.getContext(), "sans-serif-medium", R.string.font_medium));
+            qrRow.addView(qrTag, new LinearLayout.LayoutParams(-2, -2));
+
+            qrRow.setOnClickListener(v -> animateClose.accept(this::openQrSetupDialog));
+            Motion.attachPillFocus(qrRow, 1.018f, 1f, density, reduce);
+            FocusRingController.configure(qrRow, 1.018f, 1f, 14f, 0);
+
+            LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(-1, -2);
+            qrLp.topMargin = dp(10);
+            rows.addView(qrRow, qrLp);
         }
         ExpressiveGlass.applyAdaptiveContentTheme(box);
 

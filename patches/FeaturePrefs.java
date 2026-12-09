@@ -115,6 +115,8 @@ final class FeaturePrefs {
     static final String KEY_LAST_SCREENSAVER = "last_system_screensaver";
     static final String KEY_FORCE_ANTENNA_TNT = "force_antenna_tnt";
     static final String KEY_DOCK_OVERFLOW_HINT_SHOWN = "dock_overflow_hint_shown";
+    static final String KEY_UI_FONT = "ui_font_override";
+    static final String KEY_CUSTOM_FONT_NAME = "custom_font_name";
     static final String KEY_REVISION = "feature_prefs_rev";
 
     static final String DEFAULT_UPDATER_REPO = "ryslavy/matcher";
@@ -277,6 +279,34 @@ final class FeaturePrefs {
 
     static void setDockOverflowHintShown(Context ctx, boolean shown) {
         prefs(ctx).edit().putBoolean(KEY_DOCK_OVERFLOW_HINT_SHOWN, shown).apply();
+    }
+
+    /** Optional on-TV / QR font override: "", "outfit", "inter", "manrope", "system", or "custom". */
+    static String uiFontOverride(Context ctx) {
+        return UiFont.choiceOrEmpty(prefs(ctx).getString(KEY_UI_FONT, ""));
+    }
+
+    static void setUiFontOverride(Context ctx, @Nullable String choice) {
+        String clean = UiFont.choiceOrEmpty(choice);
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (clean.isEmpty()) ed.remove(KEY_UI_FONT);
+        else ed.putString(KEY_UI_FONT, clean);
+        ed.apply();
+        bumpRevision(ctx);
+    }
+
+    static String customFontName(Context ctx) {
+        String s = prefs(ctx).getString(KEY_CUSTOM_FONT_NAME, "");
+        return s == null ? "" : s.trim();
+    }
+
+    static void setCustomFontName(Context ctx, @Nullable String name) {
+        String clean = name == null ? "" : name.trim();
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (clean.isEmpty()) ed.remove(KEY_CUSTOM_FONT_NAME);
+        else ed.putString(KEY_CUSTOM_FONT_NAME, UiFont.sanitizeFontFilename(clean));
+        ed.apply();
+        bumpRevision(ctx);
     }
 
     static String dockAmbientGlowMode(Context ctx, boolean themeDefault) {

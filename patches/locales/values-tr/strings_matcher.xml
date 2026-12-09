@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Dock\'a ekle</string>
     <string name="dock_overflow_btn_replace">Mevcut bir dock yuvasını değiştir</string>
     <string name="dock_overflow_max_toast">Dock sınırına ulaşıldı (%1$d uygulama)</string>
+    <string name="fs_ui_font">Arayüz yazı tipi</string>
+    <string name="fs_ui_font_title">Arayüz yazı tipini seç</string>
+    <string name="ui_font_outfit_sub">Temiz geometrik sans (varsayılan)</string>
+    <string name="ui_font_inter_sub">Keskin modern ekran ve arayüz yazı tipi</string>
+    <string name="ui_font_manrope_sub">Yumuşak, açık geometrik sans</string>
+    <string name="ui_font_system">Sistem</string>
+    <string name="ui_font_system_sub">Android TV varsayılan sans-serif yazı tipi</string>
+    <string name="ui_font_custom">Özel</string>
+    <string name="ui_font_custom_sub_empty">Telefon QR Kurulumu ile kendi .ttf / .otf dosyanı yükle</string>
+    <string name="ui_font_custom_sub_installed">Kullanıcı tarafından yüklenen özel yazı tipi (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Özel yazı tipini yükle veya kaldır (QR)</string>
 </resources>

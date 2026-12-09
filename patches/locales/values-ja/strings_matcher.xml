@@ -366,4 +366,15 @@
     <string name="dock_overflow_btn_add">ドックに追加</string>
     <string name="dock_overflow_btn_replace">既存のドック枠を置き換える</string>
     <string name="dock_overflow_max_toast">ドックの上限に達しました（%1$d件のアプリ）</string>
+    <string name="fs_ui_font">UIフォント</string>
+    <string name="fs_ui_font_title">UIフォントを選択</string>
+    <string name="ui_font_outfit_sub">すっきりした幾何学サンセリフ（既定）</string>
+    <string name="ui_font_inter_sub">視認性に優れたモダンなUI・ディスプレイ書体</string>
+    <string name="ui_font_manrope_sub">柔らかく開放的な幾何学サンセリフ</string>
+    <string name="ui_font_system">システム</string>
+    <string name="ui_font_system_sub">Android TV 標準サンセリフ</string>
+    <string name="ui_font_custom">カスタム</string>
+    <string name="ui_font_custom_sub_empty">スマホのQR設定から .ttf / .otf をアップロード</string>
+    <string name="ui_font_custom_sub_installed">アップロード済みのカスタムフォント (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">カスタムフォントの追加・削除 (QR)</string>
 </resources>

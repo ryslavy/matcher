@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Ajouter au dock</string>
     <string name="dock_overflow_btn_replace">Remplacer un emplacement du dock</string>
     <string name="dock_overflow_max_toast">Limite du dock atteinte (%1$d applications)</string>
+    <string name="fs_ui_font">Police de l’interface</string>
+    <string name="fs_ui_font_title">Choisir la police de l’interface</string>
+    <string name="ui_font_outfit_sub">Sans-serif géométrique épurée (par défaut)</string>
+    <string name="ui_font_inter_sub">Police moderne et nette pour écran et UI</string>
+    <string name="ui_font_manrope_sub">Sans-serif géométrique douce et ouverte</string>
+    <string name="ui_font_system">Système</string>
+    <string name="ui_font_system_sub">Police sans-serif par défaut d’Android TV</string>
+    <string name="ui_font_custom">Personnalisée</string>
+    <string name="ui_font_custom_sub_empty">Téléverser un fichier .ttf / .otf via QR sur téléphone</string>
+    <string name="ui_font_custom_sub_installed">Police personnalisée importée (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Importer ou supprimer la police personnalisée (QR)</string>
 </resources>

@@ -372,4 +372,15 @@
     <string name="dock_overflow_btn_add">Add to dock</string>
     <string name="dock_overflow_btn_replace">Replace an existing dock slot</string>
     <string name="dock_overflow_max_toast">Dock limit reached (%1$d apps)</string>
+    <string name="fs_ui_font">UI font</string>
+    <string name="fs_ui_font_title">Choose UI font</string>
+    <string name="ui_font_outfit_sub">Clean geometric sans (default)</string>
+    <string name="ui_font_inter_sub">Crisp modern display &amp; UI sans</string>
+    <string name="ui_font_manrope_sub">Soft, open geometric sans</string>
+    <string name="ui_font_system">System</string>
+    <string name="ui_font_system_sub">Android TV default sans-serif</string>
+    <string name="ui_font_custom">Custom</string>
+    <string name="ui_font_custom_sub_empty">Upload your own .ttf / .otf via Phone QR Setup</string>
+    <string name="ui_font_custom_sub_installed">User-uploaded custom font (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Upload or remove custom font (QR)</string>
 </resources>

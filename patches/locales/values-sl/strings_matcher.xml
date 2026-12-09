@@ -369,4 +369,15 @@
     <string name="dock_overflow_btn_add">Dodaj v Dock</string>
     <string name="dock_overflow_btn_replace">Zamenjaj obstoječe mesto v Docku</string>
     <string name="dock_overflow_max_toast">Dosežena omejitev Docka (%1$d aplikacij)</string>
+    <string name="fs_ui_font">Pisava vmesnika</string>
+    <string name="fs_ui_font_title">Izberi pisavo vmesnika</string>
+    <string name="ui_font_outfit_sub">Čista geometrijska pisava sans (privzeto)</string>
+    <string name="ui_font_inter_sub">Ostra sodobna pisava za zaslone in vmesnik</string>
+    <string name="ui_font_manrope_sub">Mehka, odprta geometrijska pisava sans</string>
+    <string name="ui_font_system">Sistemska</string>
+    <string name="ui_font_system_sub">Privzeta pisava Android TV</string>
+    <string name="ui_font_custom">Po meri</string>
+    <string name="ui_font_custom_sub_empty">Naloži svojo .ttf / .otf prek QR nastavitve na telefonu</string>
+    <string name="ui_font_custom_sub_installed">Naložena pisava po meri (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Naloži ali odstrani pisavo po meri (QR)</string>
 </resources>

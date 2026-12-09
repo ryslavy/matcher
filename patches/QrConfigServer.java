@@ -230,6 +230,21 @@ final class QrConfigServer {
             handlePicsumWallpaper(out);
             return;
         }
+        // Route 2c: Upload custom UI font (.ttf / .otf — BYOF)
+        if ((path + "/font").equals(target) && "POST".equals(method)) {
+            handleFontUpload(in, out, head, Math.max(deadline, System.nanoTime() + 45_000_000_000L));
+            return;
+        }
+        // Route 2d: Delete uploaded custom UI font
+        if ((path + "/font-delete").equals(target) && "POST".equals(method)) {
+            handleFontDelete(out);
+            return;
+        }
+        // Route 2e: Switch active UI font live (theme default / outfit / inter / manrope / system / custom)
+        if ((path + "/font-select").equals(target) && "POST".equals(method)) {
+            handleFontSelect(in, out, head, deadline);
+            return;
+        }
         // Route 3: Import raw config.json body
         if ((path + "/config.json").equals(target) && "POST".equals(method)) {
             handleConfigJsonUpload(in, out, head, deadline);
@@ -329,6 +344,123 @@ final class QrConfigServer {
         FeaturePrefs.bumpRevision(appCtx);
         MainActivity.requestGracefulReload(appCtx, false);
         String msg = "Random Picsum.photos wallpaper applied (" + (fetched.length() / 1024) + " KB)";
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void handleFontUpload(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        int len = contentLength(head);
+        if (len <= 0 || len > UiFont.MAX_CUSTOM_FONT_BYTES) {
+            respond(out, "413 Payload Too Large", "text/plain; charset=utf-8",
+                    "Font file must be between 1 B and 20 MB.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        byte[] data = readBody(in, len, UiFont.MAX_CUSTOM_FONT_BYTES, deadline);
+        if (data == null || !UiFont.isValidFontMagic(data)) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Unsupported font format (use a valid .ttf or .otf file).".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        File dir = Config.dir(appCtx);
+        if (dir == null || (!dir.exists() && !dir.mkdirs())) {
+            respond(out, "500 Internal Server Error", "text/plain; charset=utf-8",
+                    "External storage unavailable.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String rawName = headerValue(head, "X-Font-Filename");
+        try {
+            if (!rawName.isEmpty()) rawName = URLDecoder.decode(rawName, "UTF-8");
+        } catch (Exception ignored) {
+        }
+        String displayName = UiFont.sanitizeFontFilename(rawName);
+        File tmp = new File(dir, UiFont.CUSTOM_FONT_FILE + ".tmp");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            fos.write(data);
+            fos.getFD().sync();
+        }
+        if (!UiFont.testLoadCustomFile(tmp)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Android could not parse this font file.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        File dst = new File(dir, UiFont.CUSTOM_FONT_FILE);
+        File oldOtf = new File(dir, "custom-font.otf");
+        if (oldOtf.exists()) //noinspection ResultOfMethodCallIgnored
+            oldOtf.delete();
+        if (dst.exists()) //noinspection ResultOfMethodCallIgnored
+            dst.delete();
+        if (!tmp.renameTo(dst)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "500 Internal Server Error", "text/plain; charset=utf-8",
+                    "Could not save font file.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        boolean isVariable = UiFont.hasVariableAxisTable(data);
+        UiFont.invalidateCustomCache();
+        FeaturePrefs.setCustomFontName(appCtx, displayName);
+        FeaturePrefs.setUiFontOverride(appCtx, UiFont.CUSTOM);
+        Config.invalidateCache();
+        UiFont.remember(Config.load(appCtx).uiFont);
+        MainActivity.requestGracefulReload(appCtx, false);
+        LauncherSettingsActivity.refreshFontIfOpen();
+        String sizeLabel = data.length >= 1024 * 1024
+                ? String.format(Locale.US, "%.1f MB", data.length / (1024f * 1024f))
+                : ((data.length / 1024) + " KB");
+        String msg = "Custom font applied: " + displayName + " (" + sizeLabel
+                + (isVariable ? ", variable" : ", static") + ")";
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void handleFontDelete(OutputStream out) throws IOException {
+        File dir = Config.dir(appCtx);
+        if (dir != null && dir.isDirectory()) {
+            for (String candidate : UiFont.CUSTOM_FONT_CANDIDATES) {
+                File f = new File(dir, candidate);
+                if (f.isFile()) //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+            }
+        }
+        UiFont.invalidateCustomCache();
+        FeaturePrefs.setCustomFontName(appCtx, "");
+        if (UiFont.CUSTOM.equals(FeaturePrefs.uiFontOverride(appCtx))) {
+            FeaturePrefs.setUiFontOverride(appCtx, "");
+        }
+        Config.invalidateCache();
+        UiFont.remember(Config.load(appCtx).uiFont);
+        MainActivity.requestGracefulReload(appCtx, false);
+        LauncherSettingsActivity.refreshFontIfOpen();
+        String msg = "Custom font removed.";
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void handleFontSelect(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        byte[] body = readBody(in, contentLength(head), 4096, deadline);
+        if (body == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Missing font choice.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        Map<String, String> f = parseForm(new String(body, StandardCharsets.UTF_8));
+        String choice = val(f, "font");
+        String clean = UiFont.choiceOrEmpty(choice);
+        if (UiFont.CUSTOM.equals(clean) && !UiFont.hasCustomFont(appCtx)) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Upload a .ttf or .otf custom font file first.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        FeaturePrefs.setUiFontOverride(appCtx, clean);
+        Config.invalidateCache();
+        String effective = Config.load(appCtx).uiFont;
+        UiFont.remember(effective);
+        MainActivity.requestGracefulReload(appCtx, false);
+        LauncherSettingsActivity.refreshFontIfOpen();
+        String msg = clean.isEmpty() ? ("UI font reset to theme default (" + effective + ")")
+                : ("UI font switched to " + effective);
         respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
         listener.onSaved(msg);
     }
@@ -721,6 +853,23 @@ final class QrConfigServer {
             hiddenText.append(pkg);
         }
 
+        String activeFont = Config.load(appCtx).uiFont;
+        String overrideFont = FeaturePrefs.uiFontOverride(appCtx);
+        File customFontFile = UiFont.customFontFile(appCtx);
+        String customFontInfo;
+        if (customFontFile != null) {
+            String cname = FeaturePrefs.customFontName(appCtx);
+            if (cname.isEmpty()) cname = customFontFile.getName();
+            long sz = customFontFile.length();
+            String szStr = sz >= 1024L * 1024L
+                    ? String.format(Locale.US, "%.1f MB", sz / (1024f * 1024f))
+                    : ((sz / 1024L) + " KB");
+            customFontInfo = "Installed: " + esc(cname) + " (" + szStr
+                    + (UiFont.hasVariableAxisTable(customFontFile) ? ", variable" : ", static") + ")";
+        } else {
+            customFontInfo = "No custom font uploaded yet.";
+        }
+
         StringBuilder html = new StringBuilder(8192);
         html.append("<!doctype html><html lang='en'><head><meta charset='utf-8'>")
                 .append("<meta name='viewport' content='width=device-width,initial-scale=1'>")
@@ -820,6 +969,27 @@ final class QrConfigServer {
                 .append("</div>")
                 .append("</div>")
 
+                .append("<div class='card'><h2>UI Font &amp; Custom Font (.ttf / .otf)</h2>")
+                .append("<div class='chip'>Active font: <b>").append(esc(activeFont)).append("</b> &mdash; ").append(customFontInfo).append("</div>")
+                .append("<label>Choose UI font</label><select id='fontSel'>")
+                .append("<option value=''").append(overrideFont.isEmpty() ? " selected" : "").append(">Follow theme default</option>")
+                .append("<option value='outfit'").append(UiFont.OUTFIT.equals(overrideFont) ? " selected" : "").append(">Outfit (built-in default)</option>")
+                .append("<option value='inter'").append(UiFont.INTER.equals(overrideFont) ? " selected" : "").append(">Inter (built-in crisp display/UI sans)</option>")
+                .append("<option value='manrope'").append(UiFont.MANROPE.equals(overrideFont) ? " selected" : "").append(">Manrope (built-in soft geometric sans)</option>")
+                .append("<option value='system'").append(UiFont.SYSTEM.equals(overrideFont) ? " selected" : "").append(">System (Android TV default)</option>")
+                .append("<option value='custom'").append(UiFont.CUSTOM.equals(overrideFont) ? " selected" : "").append(">Custom uploaded font (.ttf / .otf)</option>")
+                .append("</select>")
+                .append("<button type='button' class='btn2' onclick='applyFontChoice()'>Apply Font on TV</button>")
+                .append("<hr style='border:0;border-top:1px solid rgba(255,255,255,0.12);margin:14px 0'>")
+                .append("<label>Upload your own font (.ttf or .otf, max 20 MB; variable fonts get full thin/light/regular/medium weights)</label>")
+                .append("<input id='fontFile' type='file' accept='.ttf,.otf,font/ttf,font/otf,application/x-font-ttf,application/x-font-opentype'>")
+                .append("<div class='row2' style='margin-top:6px'>")
+                .append("<button type='button' class='btn2' onclick='uploadFont()'>Upload &amp; Apply Font</button>")
+                .append("<button type='button' class='btn2' onclick='deleteFont()'>Remove Custom Font</button>")
+                .append("</div>")
+                .append("<div id='fontSt' class='note'></div>")
+                .append("</div>")
+
                 .append("<div class='card'><h2>Wallpaper &amp; config.json</h2>")
                 .append("<label>Upload custom wallpaper from phone (JPG / PNG / WebP, max 10 MB)</label>")
                 .append("<input id='wpFile' type='file' accept='image/jpeg,image/png,image/webp'>")
@@ -839,6 +1009,9 @@ final class QrConfigServer {
                 .append("async function testSvc(svc,uId,tId,stId){const st=document.getElementById(stId);st.style.color='#9eb0c8';st.textContent='Testing…';const body=new URLSearchParams({service:svc,url:uId?document.getElementById(uId).value:'',token:tId?document.getElementById(tId).value:''});try{const r=await fetch('").append(esc(path)).append("/test-connection',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});const txt=await r.text();st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=txt;}catch(e){st.style.color='#f87171';st.textContent='Connection test failed.';}}")
                 .append("function downloadBackup(){const sec=document.getElementById('bkSecrets').checked?'1':'0';window.location.href='").append(esc(path)).append("/backup.json?secrets='+sec;}")
                 .append("async function uploadBackup(){const f=document.getElementById('bkFile').files[0];const st=document.getElementById('bkSt');if(!f){st.textContent='Choose a matcher-backup.json file first.';return;}st.style.color='#9eb0c8';st.textContent='Restoring…';const txt=await f.text();const r=await fetch('").append(esc(path)).append("/backup.json',{method:'POST',headers:{'Content-Type':'application/json'},body:txt});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
+                .append("async function applyFontChoice(){const st=document.getElementById('fontSt');const v=document.getElementById('fontSel').value;st.style.color='#9eb0c8';st.textContent='Applying font…';const body=new URLSearchParams({font:v});const r=await fetch('").append(esc(path)).append("/font-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
+                .append("async function uploadFont(){const f=document.getElementById('fontFile').files[0];const st=document.getElementById('fontSt');if(!f){st.textContent='Choose a .ttf or .otf font file first.';return;}st.style.color='#9eb0c8';st.textContent='Uploading font…';const r=await fetch('").append(esc(path)).append("/font',{method:'POST',headers:{'X-Font-Filename':encodeURIComponent(f.name)},body:f});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();if(r.ok)document.getElementById('fontSel').value='custom';}")
+                .append("async function deleteFont(){const st=document.getElementById('fontSt');st.style.color='#9eb0c8';st.textContent='Removing custom font…';const r=await fetch('").append(esc(path)).append("/font-delete',{method:'POST'});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
                 .append("async function uploadWp(){const f=document.getElementById('wpFile').files[0];const st=document.getElementById('wpSt');if(!f){st.textContent='Choose an image first.';return;}st.textContent='Uploading…';const r=await fetch('").append(esc(path)).append("/wallpaper',{method:'POST',body:f});st.textContent=await r.text();}")
                 .append("async function usePicsum(){const st=document.getElementById('wpSt');st.textContent='Fetching 1920x1080 photo from picsum.photos…';const r=await fetch('").append(esc(path)).append("/wallpaper-picsum',{method:'POST'});st.textContent=await r.text();}")
                 .append("function loadCfgFile(inp){const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>document.getElementById('cfgTxt').value=fr.result;fr.readAsText(f);}")
@@ -973,17 +1146,23 @@ final class QrConfigServer {
     }
 
     private static int contentLength(String head) {
+        String v = headerValue(head, "content-length");
+        if (v.isEmpty()) return 0;
+        try {
+            return Integer.parseInt(v);
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
+    }
+
+    private static String headerValue(String head, String name) {
         for (String line : head.split("\r\n")) {
             int colon = line.indexOf(':');
-            if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase("content-length")) {
-                try {
-                    return Integer.parseInt(line.substring(colon + 1).trim());
-                } catch (NumberFormatException ignored) {
-                    return -1;
-                }
+            if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase(name)) {
+                return line.substring(colon + 1).trim();
             }
         }
-        return 0;
+        return "";
     }
 
     private static void respond(OutputStream out, String status, String contentType, byte[] body) throws IOException {

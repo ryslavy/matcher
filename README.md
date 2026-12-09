@@ -217,7 +217,7 @@ Matcher is intentionally opinionated, and **most visual elements can be toggled 
 | Toggle **Glass style (7 presets)**, **Dock bar opacity (30–100%)**, **Dock ambient glow (Full / Glow only / Off)**, **Add-ons in Recents**, **Liquid Glass clock**, **Liquid Glass optics** (global across launcher & add-ons), **Home backdrop blur**, **Nested menu blur**, **Random web photo (Picsum)**, **Remote buttons**, **UI click sounds**, **OLED drift**, **Discover region**, **Reload launcher**, **OTA Updates** | On TV: **Control Center → Settings → Launcher settings** | No |
 | Toggle **Dock glass/opacity**, **Cinematic top shelf**, **Ambient/App glow**, **Grid columns**, **Reduced motion**, **Glow snap**, **Wallpapers**, **Dock apps**, **Remote buttons** | Edit [`my-theme/config.json`](my-theme/config.json) → run `python3 switch-theme.py my-theme <TV_IP>` (or `.\switch-theme.ps1 my-theme -TvHost <TV_IP>`) | No |
 | Switch to any of **30+ upstream themes** (keeping your dock & remote keys) | `python3 switch-theme.py --list` → `python3 switch-theme.py <name> <TV_IP>` | No |
-| Change the **UI font** everywhere (Home clock, greeting & date, tiles, Settings, Control Center, glass modals, Clock screensaver): bundled **Manrope** or the TV's **system** font instead of the default **Outfit** | Add `"font": "manrope"` (or `"system"`) to [`my-theme/config.json`](my-theme/config.json) → `python3 switch-theme.py my-theme <TV_IP>`, or import it from your phone via *Phone QR setup* | No |
+| Change the **UI font** everywhere (Home clock, greeting & date, tiles, Settings, Control Center, glass modals, Clock screensaver): built-in **Outfit**, **Inter**, **Manrope**, **System**, or upload your own **Custom** `.ttf` / `.otf` | On TV: **Control Center → Settings → Appearance → UI font** (with live typographic preview), upload `.ttf` / `.otf` via *Phone QR setup*, or set `"font": "inter"` / `"manrope"` / `"system"` / `"custom"` in [`my-theme/config.json`](my-theme/config.json) | No |
 | Configure **TMDB, Trakt, Plex, Home Assistant, Immich** | On TV: **Control Center → Settings → Phone QR setup** | No |
 | Add or remove **modular add-ons** (from 40+ upstream add-ons) and visually match new ones with **Liquid Glass 2.0** | Hide in TV *Settings → Module cards*, uninstall via ADB, pass `-SkipAddons`, or drop `GlassKit.java` into any upstream add-on (see [`SKILL.md`](SKILL.md#playbook-4--adding-visually-matching-glasskit-or-removing-modular-add-ons)) | Only for new/patched add-on APKs |
 | Change **local weather city & sunrise/sunset coordinates** (defaults to `Prague`) | Edit `latitude`, `longitude`, `weather_city` in [`patches/launcher-config.xml`](patches/launcher-config.xml) (lines 503–505) | Yes (launcher APK) |
@@ -277,5 +277,7 @@ matcher/
 
 ## Credits & License
 Built on top of [`Gathin23/cleanyourtv`](https://github.com/Gathin23/cleanyourtv) and its modular add-on ecosystem, released under the **MIT License** ([`LICENSE`](LICENSE)).
+
+The optional **Inter** UI font (`"font": "inter"`) is © The Inter Project Authors, licensed under the **SIL Open Font License 1.1** ([`patches/INTER-OFL.txt`](patches/INTER-OFL.txt)).
 
 The optional **Manrope** UI font (`"font": "manrope"`) is © The Manrope Project Authors, licensed under the **SIL Open Font License 1.1** ([`patches/MANROPE-OFL.txt`](patches/MANROPE-OFL.txt)).

@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">新增至 Dock</string>
     <string name="dock_overflow_btn_replace">取代現有 Dock 欄位</string>
     <string name="dock_overflow_max_toast">已達 Dock 上限（%1$d 個應用程式）</string>
+    <string name="fs_ui_font">介面字體</string>
+    <string name="fs_ui_font_title">選擇介面字體</string>
+    <string name="ui_font_outfit_sub">簡潔幾何無襯線字體（預設）</string>
+    <string name="ui_font_inter_sub">清晰現代的螢幕與介面無襯線字體</string>
+    <string name="ui_font_manrope_sub">柔和開闊的幾何無襯線字體</string>
+    <string name="ui_font_system">系統預設</string>
+    <string name="ui_font_system_sub">Android TV 預設無襯線字體</string>
+    <string name="ui_font_custom">自訂</string>
+    <string name="ui_font_custom_sub_empty">透過手機 QR 設定上傳 .ttf / .otf 字體</string>
+    <string name="ui_font_custom_sub_installed">已上傳的自訂字體 (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">上傳或移除自訂字體 (QR)</string>
 </resources>

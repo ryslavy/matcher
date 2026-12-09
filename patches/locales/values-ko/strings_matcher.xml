@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">독에 추가</string>
     <string name="dock_overflow_btn_replace">기존 독 슬롯 교체</string>
     <string name="dock_overflow_max_toast">독 최대 개수에 도달했습니다 (%1$d개 앱)</string>
+    <string name="fs_ui_font">UI 글꼴</string>
+    <string name="fs_ui_font_title">UI 글꼴 선택</string>
+    <string name="ui_font_outfit_sub">깔끔한 기하학 산세리프 (기본값)</string>
+    <string name="ui_font_inter_sub">선명한 현대적 디스플레이 및 UI 글꼴</string>
+    <string name="ui_font_manrope_sub">부드럽고 개방적인 기하학 산세리프</string>
+    <string name="ui_font_system">시스템</string>
+    <string name="ui_font_system_sub">Android TV 기본 산세리프 글꼴</string>
+    <string name="ui_font_custom">사용자 지정</string>
+    <string name="ui_font_custom_sub_empty">휴대폰 QR 설정에서 .ttf / .otf 파일 업로드</string>
+    <string name="ui_font_custom_sub_installed">업로드된 사용자 지정 글꼴 (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">사용자 지정 글꼴 업로드 또는 제거 (QR)</string>
 </resources>

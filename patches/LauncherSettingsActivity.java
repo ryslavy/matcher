@@ -88,6 +88,18 @@ public final class LauncherSettingsActivity extends Activity {
         }
     }
 
+    /** Re-applies the active UI font live in the open Settings sheet (callable from TV UI or Phone QR thread). */
+    static void refreshFontIfOpen() {
+        LauncherSettingsActivity a = active();
+        if (a != null && !a.isFinishing() && !a.isDestroyed()) {
+            a.runOnUiThread(() -> {
+                if (a.isFinishing() || a.isDestroyed()) return;
+                if (a.panel != null) UiFont.reapplyTree(a, a.panel);
+                if (a.featureSettings != null) a.featureSettings.refresh();
+            });
+        }
+    }
+
     @SuppressWarnings("deprecation")
     static void launch(android.content.Context ctx, boolean overHome, boolean seamlessHandoff) {
         launchWithTab(ctx, overHome, seamlessHandoff, TAB_APPEARANCE, false);

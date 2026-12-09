@@ -121,9 +121,9 @@ Copy-Item (Join-Path $root 'patches\adaptive_ic_launcher.xml') (Join-Path $cyt '
 foreach ($layoutFile in @('activity_main.xml', 'activity_launcher_settings.xml', 'activity_quick_settings.xml', 'dialog_card_prompt.xml', 'item_app.xml', 'popup_cards.xml', 'popup_inputs.xml', 'dream_clock.xml')) {
     Copy-Item (Join-Path $root "patches\$layoutFile") (Join-Path $cyt "launcher\app\src\main\res\layout\$layoutFile") -Force
 }
-# Optional UI font for themes ("font": "manrope", see UiFont.java); Manrope is SIL OFL 1.1 (patches\MANROPE-OFL.txt)
+# Optional UI fonts for themes / Settings ("font": "inter" | "manrope", see UiFont.java); SIL OFL 1.1
 New-Item -ItemType Directory -Force -Path (Join-Path $cyt 'launcher\app\src\main\res\font') | Out-Null
-foreach ($fontFile in @('manrope.ttf', 'manrope_extralight.xml', 'manrope_light.xml', 'manrope_regular.xml', 'manrope_medium.xml')) {
+foreach ($fontFile in @('manrope.ttf', 'manrope_extralight.xml', 'manrope_light.xml', 'manrope_regular.xml', 'manrope_medium.xml', 'inter.ttf', 'inter_extralight.xml', 'inter_light.xml', 'inter_regular.xml', 'inter_medium.xml')) {
     Copy-Item (Join-Path $root "patches\$fontFile") (Join-Path $cyt "launcher\app\src\main\res\font\$fontFile") -Force
 }
 Copy-Item (Join-Path $root 'patches\activity_main-iw.xml') (Join-Path $cyt 'launcher\app\src\main\res\layout-iw\activity_main.xml') -Force

@@ -368,4 +368,15 @@
     <string name="dock_overflow_btn_add">Dodaj u dok</string>
     <string name="dock_overflow_btn_replace">Zameni postojeće mesto u doku</string>
     <string name="dock_overflow_max_toast">Dostignuto ograničenje doka (%1$d aplikacija)</string>
+    <string name="fs_ui_font">Font interfejsa</string>
+    <string name="fs_ui_font_title">Izaberite font interfejsa</string>
+    <string name="ui_font_outfit_sub">Čist geometrijski sans (podrazumevano)</string>
+    <string name="ui_font_inter_sub">Oštar moderan font za ekran i interfejs</string>
+    <string name="ui_font_manrope_sub">Mek, otvoren geometrijski sans</string>
+    <string name="ui_font_system">Sistemski</string>
+    <string name="ui_font_system_sub">Podrazumevani Android TV sans-serif font</string>
+    <string name="ui_font_custom">Prilagođeni</string>
+    <string name="ui_font_custom_sub_empty">Otpremite svoj .ttf / .otf putem QR podešavanja</string>
+    <string name="ui_font_custom_sub_installed">Otpremljeni prilagođeni font (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Otpremi ili ukloni prilagođeni font (QR)</string>
 </resources>

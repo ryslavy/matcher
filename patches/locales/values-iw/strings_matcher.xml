@@ -369,4 +369,15 @@
     <string name="dock_overflow_btn_add">הוסף לעגינה</string>
     <string name="dock_overflow_btn_replace">החלף מקום קיים בעגינה</string>
     <string name="dock_overflow_max_toast">הגעת למגבלת העגינה (%1$d אפליקציות)</string>
+    <string name="fs_ui_font">גופן ממשק</string>
+    <string name="fs_ui_font_title">בחירת גופן ממשק</string>
+    <string name="ui_font_outfit_sub">גופן גאומטרי נקי (ברירת מחדל)</string>
+    <string name="ui_font_inter_sub">גופן מודרני וחד לתצוגה ולממשק</string>
+    <string name="ui_font_manrope_sub">גופן גאומטרי רך ופתוח</string>
+    <string name="ui_font_system">מערכת</string>
+    <string name="ui_font_system_sub">גופן ברירת המחדל של Android TV</string>
+    <string name="ui_font_custom">מותאם אישית</string>
+    <string name="ui_font_custom_sub_empty">העלה קובץ ‎.ttf / .otf משלך דרך הגדרת QR בנייד</string>
+    <string name="ui_font_custom_sub_installed">גופן מותאם שהועלה (‎.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">העלאה או הסרה של גופן מותאם (QR)</string>
 </resources>

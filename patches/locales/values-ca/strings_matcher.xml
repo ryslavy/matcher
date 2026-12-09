@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Afegeix al dock</string>
     <string name="dock_overflow_btn_replace">Substitueix un espai del dock</string>
     <string name="dock_overflow_max_toast">Límit del dock assolit (%1$d aplicacions)</string>
+    <string name="fs_ui_font">Tipografia de la interfície</string>
+    <string name="fs_ui_font_title">Tria la tipografia de la interfície</string>
+    <string name="ui_font_outfit_sub">Sans geomètrica neta (per defecte)</string>
+    <string name="ui_font_inter_sub">Tipografia moderna i nítida per a pantalla i UI</string>
+    <string name="ui_font_manrope_sub">Sans geomètrica suau i oberta</string>
+    <string name="ui_font_system">Sistema</string>
+    <string name="ui_font_system_sub">Tipografia sans-serif predeterminada d’Android TV</string>
+    <string name="ui_font_custom">Personalitzada</string>
+    <string name="ui_font_custom_sub_empty">Puja el teu arxiu .ttf / .otf via configuració QR</string>
+    <string name="ui_font_custom_sub_installed">Tipografia personalitzada pujada (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Puja o elimina la tipografia personalitzada (QR)</string>
 </resources>

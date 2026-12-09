@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Dokka qo\'shish</string>
     <string name="dock_overflow_btn_replace">Mavjud dok o\'rnini almashtirish</string>
     <string name="dock_overflow_max_toast">Dok chegarasiga yetildi (%1$d ta ilova)</string>
+    <string name="fs_ui_font">Interfeys shrifti</string>
+    <string name="fs_ui_font_title">Interfeys shriftini tanlash</string>
+    <string name="ui_font_outfit_sub">Toza geometrik sans (standart)</string>
+    <string name="ui_font_inter_sub">Ekran va UI uchun aniq zamonaviy shrift</string>
+    <string name="ui_font_manrope_sub">Yumshoq, ochiq geometrik sans</string>
+    <string name="ui_font_system">Tizim</string>
+    <string name="ui_font_system_sub">Android TV standart shrifti</string>
+    <string name="ui_font_custom">Maxsus</string>
+    <string name="ui_font_custom_sub_empty">Telefon QR sozlamasi orqali o‘z .ttf / .otf shriftingizni yuklang</string>
+    <string name="ui_font_custom_sub_installed">Yuklangan maxsus shrift (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Maxsus shriftni yuklash yoki o‘chirish (QR)</string>
 </resources>

@@ -369,4 +369,15 @@
     <string name="dock_overflow_btn_add">Dodaj do docka</string>
     <string name="dock_overflow_btn_replace">Zastąp istniejące miejsce w docku</string>
     <string name="dock_overflow_max_toast">Osiągnięto limit docka (%1$d aplikacji)</string>
+    <string name="fs_ui_font">Czcionka interfejsu</string>
+    <string name="fs_ui_font_title">Wybierz czcionkę interfejsu</string>
+    <string name="ui_font_outfit_sub">Czysty krój geometryczny (domyślny)</string>
+    <string name="ui_font_inter_sub">Wyraźna nowoczesna czcionka do ekranów i UI</string>
+    <string name="ui_font_manrope_sub">Miękki, otwarty krój geometryczny</string>
+    <string name="ui_font_system">Systemowa</string>
+    <string name="ui_font_system_sub">Domyślna czcionka bezszeryfowa Android TV</string>
+    <string name="ui_font_custom">Własna</string>
+    <string name="ui_font_custom_sub_empty">Prześlij własny plik .ttf / .otf przez konfigurację QR</string>
+    <string name="ui_font_custom_sub_installed">Własna przesłana czcionka (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Prześlij lub usuń własną czcionkę (QR)</string>
 </resources>

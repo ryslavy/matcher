@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="focus_ring_spec" type="id" />
+    <item name="ui_font_role" type="id" />
+    <item name="ui_font_preview_locked" type="id" />
 </resources>

@@ -369,4 +369,15 @@
     <string name="dock_overflow_btn_add">Додати в док</string>
     <string name="dock_overflow_btn_replace">Замінити місце в доці</string>
     <string name="dock_overflow_max_toast">Досягнуто ліміту дока (%1$d додатків)</string>
+    <string name="fs_ui_font">Шрифт інтерфейсу</string>
+    <string name="fs_ui_font_title">Вибір шрифту інтерфейсу</string>
+    <string name="ui_font_outfit_sub">Чистий геометричний гротеск (за замовчуванням)</string>
+    <string name="ui_font_inter_sub">Чіткий сучасний шрифт для дисплеїв і UI</string>
+    <string name="ui_font_manrope_sub">М’який відкритий геометричний гротеск</string>
+    <string name="ui_font_system">Системний</string>
+    <string name="ui_font_system_sub">Стандартний шрифт Android TV</string>
+    <string name="ui_font_custom">Власний</string>
+    <string name="ui_font_custom_sub_empty">Завантажте власний .ttf / .otf через QR-налаштування</string>
+    <string name="ui_font_custom_sub_installed">Завантажений власний шрифт (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Завантажити або видалити власний шрифт (QR)</string>
 </resources>

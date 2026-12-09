@@ -369,4 +369,15 @@
     <string name="dock_overflow_btn_add">Přidat do Docku</string>
     <string name="dock_overflow_btn_replace">Nahradit existující pozici v Docku</string>
     <string name="dock_overflow_max_toast">Dosažen limit Docku (%1$d aplikací)</string>
+    <string name="fs_ui_font">Písmo rozhraní</string>
+    <string name="fs_ui_font_title">Vybrat písmo rozhraní</string>
+    <string name="ui_font_outfit_sub">Čisté geometrické bezpatkové (výchozí)</string>
+    <string name="ui_font_inter_sub">Ostré moderní písmo pro displeje a UI</string>
+    <string name="ui_font_manrope_sub">Jemné, otevřené geometrické písmo</string>
+    <string name="ui_font_system">Systémové</string>
+    <string name="ui_font_system_sub">Výchozí bezpatkové písmo Android TV</string>
+    <string name="ui_font_custom">Vlastní</string>
+    <string name="ui_font_custom_sub_empty">Nahraj vlastní .ttf / .otf přes QR nastavení z telefonu</string>
+    <string name="ui_font_custom_sub_installed">Vlastní nahrané písmo (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Nahrát nebo odebrat vlastní písmo (QR)</string>
 </resources>

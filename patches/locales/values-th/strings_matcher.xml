@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">เพิ่มใน Dock</string>
     <string name="dock_overflow_btn_replace">แทนที่ช่องเดิมใน Dock</string>
     <string name="dock_overflow_max_toast">ครบจำนวนสูงสุดของ Dock แล้ว (%1$d แอป)</string>
+    <string name="fs_ui_font">แบบอักษรอินเทอร์เฟซ</string>
+    <string name="fs_ui_font_title">เลือกแบบอักษรอินเทอร์เฟซ</string>
+    <string name="ui_font_outfit_sub">ซานส์เรขาคณิตสะอาดตา (ค่าเริ่มต้น)</string>
+    <string name="ui_font_inter_sub">แบบอักษรทันสมัยคมชัดสำหรับหน้าจอและ UI</string>
+    <string name="ui_font_manrope_sub">ซานส์เรขาคณิตนุ่มนวลและโปร่งสบาย</string>
+    <string name="ui_font_system">ระบบ</string>
+    <string name="ui_font_system_sub">แบบอักษรเริ่มต้นของ Android TV</string>
+    <string name="ui_font_custom">กำหนดเอง</string>
+    <string name="ui_font_custom_sub_empty">อัปโหลดไฟล์ .ttf / .otf ของคุณผ่านการตั้งค่า QR</string>
+    <string name="ui_font_custom_sub_installed">แบบอักษรกำหนดเองที่อัปโหลดแล้ว (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">อัปโหลดหรือลบแบบอักษรกำหนดเอง (QR)</string>
 </resources>

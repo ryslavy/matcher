@@ -371,4 +371,15 @@
     <string name="dock_overflow_btn_add">إضافة إلى الشريط</string>
     <string name="dock_overflow_btn_replace">استبدال خانة حالية في الشريط</string>
     <string name="dock_overflow_max_toast">تم بلوغ حد الشريط (%1$d تطبيقاً)</string>
+    <string name="fs_ui_font">خط الواجهة</string>
+    <string name="fs_ui_font_title">اختيار خط الواجهة</string>
+    <string name="ui_font_outfit_sub">خط هندسي نظيف (افتراضي)</string>
+    <string name="ui_font_inter_sub">خط حديث وواضح للشاشات والواجهات</string>
+    <string name="ui_font_manrope_sub">خط هندسي ناعم ومفتوح</string>
+    <string name="ui_font_system">النظام</string>
+    <string name="ui_font_system_sub">خط Android TV الافتراضي</string>
+    <string name="ui_font_custom">مخصص</string>
+    <string name="ui_font_custom_sub_empty">ارفع خط .ttf / .otf خاص بك عبر إعداد QR من الهاتف</string>
+    <string name="ui_font_custom_sub_installed">خط مخصص مرفوع (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">رفع أو إزالة الخط المخصص (QR)</string>
 </resources>

@@ -115,8 +115,8 @@ This repository (**Matcher**) packages a heavily upgraded Apple tvOS 26–inspir
    - Every standalone `PopupWindow` and `Dialog` must explicitly attach `PointerSupport.install(host)` and `UiClickSound.attachFocusSound(host)`.
    - All patched add-ons (the 8 defaults plus any added upstream add-ons) must contain identical `GlassKit.java` implementations differing **only in line 1 (`package ...;`)**. Sync across every patched add-on (UTF-8 without BOM) and mirror into `patches/addons/<name>/`.
 
-7. **UI Font Roles (`UiFont.java`, theme `font`):**
-   - Text built in code must take its typeface from `UiFont.get(ctx, R.string.font_*)`, or `UiFont.family(ctx, "sans-serif-medium", R.string.font_medium)` where a system family is the intended default — never `Typeface.create(...)` or `getFont(R.font.outfit_*)` directly — so a theme's `"font"` (`outfit` | `manrope` | `system`) reaches it. Layout XML keeps using the `@string/font_*` roles; `UiFont.install()` (from `TvHomeApp` and `ClockDream`) swaps them only while a non-default font is chosen, so the default path stays untouched.
+7. **UI Font Roles (`UiFont.java`, theme `font`, live Settings picker & BYOF custom `.ttf`/`.otf`):**
+   - Text built in code must take its typeface from `UiFont.get(ctx, R.string.font_*)`, or `UiFont.family(ctx, "sans-serif-medium", R.string.font_medium)` where a system family is the intended default — never `Typeface.create(...)` or `getFont(R.font.outfit_*)` directly — so any active font (`outfit` | `inter` | `manrope` | `system` | `custom`) reaches it. Layout XML keeps using the `@string/font_*` roles; `UiFont.install()` (from `TvHomeApp` and `ClockDream`) swaps them only while a non-default font is chosen, so the default path stays untouched. Custom user-uploaded fonts (`.ttf` / `.otf` via Phone QR or `custom-font.ttf` / `font.ttf` in theme dir) automatically detect OpenType `fvar` variable axes for full thin/light/regular/medium weight rendering.
 
 ---
 
@@ -133,7 +133,7 @@ This repository (**Matcher**) packages a heavily upgraded Apple tvOS 26–inspir
 | `TvTunerInputs.java`, `TvTunerInputsTest.java` | Universal Android TV TIF broadcast tuner discovery (*Antenne TNT* / DVB-T / ATSC / Cable / Satellite), pseudo-tuner filtering, and clean display labels |
 | `WatchNextRepository.java`, `TrendingPicksRepository.java`, `TraktClient.java`, `PlexClient.java`, `HomeAssistantClient.java`, `HaCameraOverlay.java`, `QrConfigServer.java`, `QrBitmap.java` | Discover providers, Home Assistant API client & live `camera.*` PiP overlay, ephemeral LAN QR setup web editor (keys, remote buttons, weather, labels, hidden apps, wallpaper upload, Picsum, `config.json` export/import) |
 | `LocalAdbClient.java`, `CrashWatchdog.java`, `TvHomeApp.java`, `SelfUpdater.java`, `ServiceRepair.java`, `ReloadReceiver.java`, `FeaturePrefs.java` | Loopback ADB permission/restore client, crash-loop protection, OTA GitHub Releases updater (`manifest.json` + `MY_PACKAGE_REPLACED` `ServiceRepair`), 3-tier reload receiver, persistent preferences |
-| `UiFont.java`, `UiFontTest.java`, `manrope.ttf`, `manrope_*.xml`, `MANROPE-OFL.txt` | Theme UI font option (`font`: `outfit` / `manrope` / `system`): `font_*` role mapping for code-built text and the opt-in `LayoutInflater.Factory2` for layout XML |
+| `UiFont.java`, `UiFontTest.java`, `inter.ttf`, `inter_*.xml`, `INTER-OFL.txt`, `manrope.ttf`, `manrope_*.xml`, `MANROPE-OFL.txt` | UI font engine (`outfit` / `inter` / `manrope` / `system` / `custom` BYOF `.ttf`/`.otf`): `font_*` role mapping, OpenType `fvar` variable weight support, live preview picker & `LayoutInflater.Factory2` |
 | `patches/locales/values*/strings_matcher.xml`, `patches/locales_config.xml`, `LocaleIntegrityTest.java` | Complete 31-locale Matcher string overlays beside untouched upstream `strings.xml` + automated format-specifier & XML validator test |
 
 ---

@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Προσθήκη στη γραμμή εφαρμογών</string>
     <string name="dock_overflow_btn_replace">Αντικατάσταση υπάρχουσας θέσης</string>
     <string name="dock_overflow_max_toast">Συμπληρώθηκε το όριο γραμμής εφαρμογών (%1$d εφαρμογές)</string>
+    <string name="fs_ui_font">Γραμματοσειρά διεπαφής</string>
+    <string name="fs_ui_font_title">Επιλογή γραμματοσειράς διεπαφής</string>
+    <string name="ui_font_outfit_sub">Καθαρή γεωμετρική sans (προεπιλογή)</string>
+    <string name="ui_font_inter_sub">Ευκρινής σύγχρονη γραμματοσειρά οθόνης &amp; UI</string>
+    <string name="ui_font_manrope_sub">Απαλή, ανοιχτή γεωμετρική sans</string>
+    <string name="ui_font_system">Συστήματος</string>
+    <string name="ui_font_system_sub">Προεπιλεγμένη sans-serif του Android TV</string>
+    <string name="ui_font_custom">Προσαρμοσμένη</string>
+    <string name="ui_font_custom_sub_empty">Ανεβάστε το δικό σας .ttf / .otf μέσω QR από το κινητό</string>
+    <string name="ui_font_custom_sub_installed">Προσαρμοσμένη γραμματοσειρά χρήστη (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Μεταφόρτωση ή αφαίρεση γραμματοσειράς (QR)</string>
 </resources>

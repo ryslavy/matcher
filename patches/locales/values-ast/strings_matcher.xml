@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Amestar al dock</string>
     <string name="dock_overflow_btn_replace">Trocar un buecu del dock</string>
     <string name="dock_overflow_max_toast">Llímite del dock alcanzáu (%1$d apps)</string>
+    <string name="fs_ui_font">Fonte de la interfaz</string>
+    <string name="fs_ui_font_title">Escoyer fonte de la interfaz</string>
+    <string name="ui_font_outfit_sub">Sans xeométrica llimpia (predeterminada)</string>
+    <string name="ui_font_inter_sub">Fonte moderna y nítida pa pantalla ya interfaz</string>
+    <string name="ui_font_manrope_sub">Sans xeométrica suave y abierta</string>
+    <string name="ui_font_system">Sistema</string>
+    <string name="ui_font_system_sub">Fonte sans-serif predeterminada d’Android TV</string>
+    <string name="ui_font_custom">Personalizada</string>
+    <string name="ui_font_custom_sub_empty">Xubi la to fonte .ttf / .otf pente configuración QR</string>
+    <string name="ui_font_custom_sub_installed">Fonte personalizada xubida (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Xubir o desaniciar fonte personalizada (QR)</string>
 </resources>

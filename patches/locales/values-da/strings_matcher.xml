@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">Tilføj til dock</string>
     <string name="dock_overflow_btn_replace">Erstat en eksisterende dock-plads</string>
     <string name="dock_overflow_max_toast">Dock-grænse nået (%1$d apps)</string>
+    <string name="fs_ui_font">UI-skrifttype</string>
+    <string name="fs_ui_font_title">Vælg UI-skrifttype</string>
+    <string name="ui_font_outfit_sub">Ren geometrisk sans (standard)</string>
+    <string name="ui_font_inter_sub">Skarp moderne skærm- og UI-skrifttype</string>
+    <string name="ui_font_manrope_sub">Blød, åben geometrisk sans</string>
+    <string name="ui_font_system">System</string>
+    <string name="ui_font_system_sub">Android TV standard sans-serif</string>
+    <string name="ui_font_custom">Brugerdefineret</string>
+    <string name="ui_font_custom_sub_empty">Upload din egen .ttf / .otf via QR-opsætning</string>
+    <string name="ui_font_custom_sub_installed">Brugeruploadet skrifttype (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">Upload eller fjern brugerdefineret skrifttype (QR)</string>
 </resources>

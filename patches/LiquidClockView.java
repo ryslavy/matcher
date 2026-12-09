@@ -213,7 +213,8 @@ public final class LiquidClockView extends TextClock {
         float textSize = getTextSize();
         int baseline = getBaseline();
         int padStart = getPaddingLeft();
-        String key = text + "|" + Math.round(textSize * 10f) + "|" + baseline + "|" + padStart + "|" + heroScale;
+        int tfHash = System.identityHashCode(getTypeface());
+        String key = text + "|" + Math.round(textSize * 10f) + "|" + baseline + "|" + padStart + "|" + heroScale + "|" + tfHash;
         if (key.equals(requestedKey)) return;
         requestedKey = key;
 

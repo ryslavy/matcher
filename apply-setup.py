@@ -101,6 +101,8 @@ LAYOUT_FILES = [
 FONT_FILES = [
     "manrope.ttf", "manrope_extralight.xml", "manrope_light.xml",
     "manrope_regular.xml", "manrope_medium.xml",
+    "inter.ttf", "inter_extralight.xml", "inter_light.xml",
+    "inter_regular.xml", "inter_medium.xml",
 ]
 
 STD_ADDONS = [

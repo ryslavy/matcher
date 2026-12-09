@@ -144,8 +144,10 @@ final class Config {
     final boolean glowSnap;
     /** The remote's Settings button clears the TV Settings task before opening it (config.xml / theme settings_key_clear_task). */
     final boolean settingsKeyClearTask;
-    /** The UI font (config.xml ui_font / theme font): outfit, manrope or system. See UiFont. */
+    /** The UI font (config.xml ui_font / theme font / FeaturePrefs override): outfit, inter, manrope, system or custom. See UiFont. */
     final String uiFont;
+    /** Non-zero fingerprint of any custom BYOF font file on disk, so replacing it triggers Home reload. */
+    final long customFontStamp;
     /** App library as a round button in the top bar (config.xml library_button); needs app_library. */
     final boolean libraryButton;
     /** The App library pill after the last Home row; false hides it while libraryButton is on (show_library_pill). */
@@ -311,7 +313,7 @@ final class Config {
                    boolean handleViewInputs, boolean tileMenu, boolean dockEvenPadding, boolean dockBand, boolean cinematicDots, boolean cinematicWhiteFocus, boolean wifiStatusColor, int cinematicScrim, int cinematicArt,
                    Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean waitStorage, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
                    int openOnStartNetworkWait, boolean openOnStartOnWake, boolean iconOnlyVpn, String clockFormat, boolean backOpensClock, boolean glowSnap,
-                   boolean settingsKeyClearTask, String uiFont) {
+                   boolean settingsKeyClearTask, String uiFont, long customFontStamp) {
         this.handleViewInputs = handleViewInputs;
         this.tileMenu = tileMenu;
         this.inputKeycodes = inputKeycodes;
@@ -365,6 +367,7 @@ final class Config {
         this.glowSnap = glowSnap;
         this.settingsKeyClearTask = settingsKeyClearTask;
         this.uiFont = UiFont.choice(uiFont);
+        this.customFontStamp = customFontStamp;
         this.libraryButton = libraryButton;
         this.showLibraryPill = showLibraryPill;
         this.wifiLabelWidth = wifiLabelWidth;
@@ -804,6 +807,10 @@ final class Config {
         Festival festival = json == null ? Festival.NONE : Festival.parse(festivalName(json),
                 string(json, "festival_until", ""), string(json, "greeting", ""), string(json, "accent_color", ""));
 
+        String uiFontOverride = FeaturePrefs.uiFontOverride(ctx);
+        if (!uiFontOverride.isEmpty()) uiFont = uiFontOverride;
+        long customFontStamp = UiFont.customFontStamp(dir);
+
         Config built = new Config(dock, fillDock, hidden, libraryApps, libraryExcludedApps, liveTv, liveTvAction, liveTvInputId, packageMap(launchActions), packageMap(appLabels),
                 packageMap(appBanners), panelService, panelAction, panelExtra, coocaaSources, inputAction, inputSources, inputUriScheme, Math.max(1, columns),
                 Math.max(0, rowsBelow), animations, advancedEffects, shamsi, greetingName, moduleCards, reducedMotion, bootToLiveTv,
@@ -819,7 +826,7 @@ final class Config {
                 Math.max(0, Math.min(90, clockWallpaperDim)), clockGlow, glassStyle, singleRow && dockRow, dockBandAll, lunar, lunarOffset,
                 dateBelowClock, vpnPill, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly,
                 Math.max(0, Math.min(600, openOnStartNetworkWait)), openOnStartOnWake, iconOnlyVpn, clockFormat, backOpensClock, glowSnap,
-                settingsKeyClearTask, uiFont);
+                settingsKeyClearTask, uiFont, customFontStamp);
         UiFont.remember(built.uiFont);
         String finalKey = buildCacheKey(mounted, dir, file, revision, wpSingle, wpDir, picsumFile, choices, featureRev);
         synchronized (CACHE_LOCK) {
@@ -875,7 +882,9 @@ final class Config {
                 || !Objects.equals(a.appBanners, b.appBanners)
                 || !Objects.equals(a.launchActions, b.launchActions)
                 || a.festival != b.festival
-                || !Objects.equals(a.uiFont, b.uiFont); // layouts are re-inflated with the new font
+                || !Objects.equals(a.uiFont, b.uiFont)
+                || ((UiFont.CUSTOM.equals(a.uiFont) || UiFont.CUSTOM.equals(b.uiFont))
+                    && a.customFontStamp != b.customFontStamp); // layouts are re-inflated with the new font
     }
 
     private static String buildCacheKey(boolean mounted, File dir, File file, File revision,
@@ -898,6 +907,7 @@ final class Config {
                 .append(choices.getString(CLOCK_FORMAT_KEY, "")).append('|')
                 .append(choices.getString(WALLPAPER_CHOICE_KEY, "")).append('|')
                 .append(choices.getString(THEME_SIGNATURE_KEY, "")).append('|')
+                .append(UiFont.customFontStamp(dir)).append('|')
                 .append(featureRev);
         return sb.toString();
     }

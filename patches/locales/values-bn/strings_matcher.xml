@@ -367,4 +367,15 @@
     <string name="dock_overflow_btn_add">ডকে যোগ করুন</string>
     <string name="dock_overflow_btn_replace">বিদ্যমান ডক স্লট প্রতিস্থাপন করুন</string>
     <string name="dock_overflow_max_toast">ডকের সর্বোচ্চ সীমা পূর্ণ (%1$dটি অ্যাপ)</string>
+    <string name="fs_ui_font">UI ফন্ট</string>
+    <string name="fs_ui_font_title">UI ফন্ট বেছে নিন</string>
+    <string name="ui_font_outfit_sub">পরিষ্কার জ্যামিতিক স্যান্স (ডিফল্ট)</string>
+    <string name="ui_font_inter_sub">স্পষ্ট আধুনিক ডিসপ্লে ও UI ফন্ট</string>
+    <string name="ui_font_manrope_sub">নরম, খোলা জ্যামিতিক স্যান্স</string>
+    <string name="ui_font_system">সিস্টেম</string>
+    <string name="ui_font_system_sub">Android TV ডিফল্ট স্যান্স-সেরিফ</string>
+    <string name="ui_font_custom">কাস্টম</string>
+    <string name="ui_font_custom_sub_empty">ফোন QR সেটআপের মাধ্যমে নিজের .ttf / .otf আপলোড করুন</string>
+    <string name="ui_font_custom_sub_installed">আপলোড করা কাস্টম ফন্ট (.ttf / .otf)</string>
+    <string name="ui_font_upload_qr">কাস্টম ফন্ট আপলোড বা মুছুন (QR)</string>
 </resources>

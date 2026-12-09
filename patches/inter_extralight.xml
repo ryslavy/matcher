@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inter at weight 200 (Display optical size 32), for themes or settings picking "inter" (UiFont).
+     One variable font file, built once per process. Inter is SIL OFL 1.1 (patches/INTER-OFL.txt). -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <font
+        android:font="@font/inter"
+        android:fontStyle="normal"
+        android:fontWeight="200"
+        android:fontVariationSettings="'wght' 200, 'opsz' 32"
+        tools:targetApi="28" />
+</font-family>

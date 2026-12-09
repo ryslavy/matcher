@@ -2369,6 +2369,36 @@ final class ExpressiveGlass {
         void setSeparateShadow(float radiusPx, float dyPx, int color);
     }
 
+    /**
+     * Draws a TextView's {@link android.text.Layout} at its exact padding/gravity offset without
+     * {@code TextView.onDraw()}'s internal {@code canvas.clipRect(compoundPaddingLeft, ...)}, so drop
+     * shadows from {@code TextPaint.setShadowLayer} never get sliced on the left/top/right/bottom edge.
+     */
+    static boolean drawUnclippedTextLayout(TextView tv, Canvas canvas) {
+        android.text.Layout layout = tv.getLayout();
+        if (layout == null) return false;
+        TextPaint tp = tv.getPaint();
+        int prevColor = tp.getColor();
+        tp.setColor(tv.getCurrentTextColor());
+        tp.drawableState = tv.getDrawableState();
+        float dx = tv.getCompoundPaddingLeft() - tv.getScrollX();
+        int vGrav = tv.getGravity() & android.view.Gravity.VERTICAL_GRAVITY_MASK;
+        float dy = tv.getExtendedPaddingTop() - tv.getScrollY();
+        if (vGrav != android.view.Gravity.TOP) {
+            int avail = tv.getHeight() - tv.getExtendedPaddingTop() - tv.getExtendedPaddingBottom();
+            int diff = avail - layout.getHeight();
+            if (diff > 0) {
+                dy += (vGrav == android.view.Gravity.BOTTOM) ? diff : (diff / 2f);
+            }
+        }
+        int save = canvas.save();
+        canvas.translate(dx, dy);
+        layout.draw(canvas);
+        canvas.restoreToCount(save);
+        tp.setColor(prevColor);
+        return true;
+    }
+
     public static final class LuminousTextView extends TextView implements LuminousTarget {
         private float shadowRadiusPx, shadowDyPx;
         private int shadowColor;
@@ -2394,7 +2424,7 @@ final class ExpressiveGlass {
             if (s != null && shadowRadiusPx > 0f) {
                 tp.setShader(null);
                 tp.setShadowLayer(shadowRadiusPx, 0f, shadowDyPx, shadowColor);
-                super.onDraw(canvas);
+                if (!drawUnclippedTextLayout(this, canvas)) super.onDraw(canvas);
                 tp.clearShadowLayer();
                 tp.setShader(s);
                 super.onDraw(canvas);
@@ -2429,7 +2459,7 @@ final class ExpressiveGlass {
             if (s != null && shadowRadiusPx > 0f) {
                 tp.setShader(null);
                 tp.setShadowLayer(shadowRadiusPx, 0f, shadowDyPx, shadowColor);
-                super.onDraw(canvas);
+                if (!drawUnclippedTextLayout(this, canvas)) super.onDraw(canvas);
                 tp.clearShadowLayer();
                 tp.setShader(s);
                 super.onDraw(canvas);

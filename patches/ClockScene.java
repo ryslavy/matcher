@@ -250,10 +250,12 @@ final class ClockScene {
     private float[] currentDriftedContentPos() {
         boolean drift = appCtx != null && FeaturePrefs.isOledDriftEnabled(appCtx);
         long elapsed = SystemClock.uptimeMillis() - driftStartMs;
+        // #dreamContent carries 36dp horizontal / 30dp vertical shadow-safe padding, so 4dp outer
+        // safeMargin keeps visual clock text >= 40dp/34dp from screen edges while never clipping shadow layers.
         return computeOledDriftedPosition(placedContentX, placedContentY,
                 rootView.getWidth(), rootView.getHeight(),
                 content.getWidth(), content.getHeight(),
-                dp(24), drift, elapsed, density);
+                dp(4), drift, elapsed, density);
     }
 
     /**
@@ -1802,15 +1804,19 @@ final class ClockScene {
             currentRandY = random.nextFloat();
         }
 
+        int padX = content.getPaddingLeft();
+        int padY = content.getPaddingTop();
+        int visualClockW = Math.max(1, clockW - padX - content.getPaddingRight());
+        int visualClockH = Math.max(1, clockH - padY - content.getPaddingBottom());
         int marginX = dp(56);
         int marginY = dp(48);
         placedOnce = true;
 
-        float[] pos = computePlacement(layoutSlot, parentW, parentH, clockW, clockH,
+        float[] pos = computePlacement(layoutSlot, parentW, parentH, visualClockW, visualClockH,
                 mediaW, mediaH, showMedia, marginX, marginY, currentJitterX, currentJitterY,
                 currentRandX, currentRandY);
-        placedContentX = pos[0];
-        placedContentY = pos[1];
+        placedContentX = pos[0] - padX;
+        placedContentY = pos[1] - padY;
         float[] drifted = currentDriftedContentPos();
         if (advanceSlot || !contentAnimating) {
             content.setX(drifted[0]);

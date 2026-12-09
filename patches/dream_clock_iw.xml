@@ -48,11 +48,17 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
 
-    <!-- 4. Floating Clock + Date + Weather + Solar + Conditional Status Badges. -->
+    <!-- 4. Floating Clock + Date + Weather + Solar + Conditional Status Badges.
+         Shadow-safe outer padding keeps LiquidClockView's drop shadow strictly inside #dreamContent's
+         bounds even during alpha / withLayer() fades (zero left-edge saveLayer clipping). -->
     <LinearLayout
         android:id="@+id/dreamContent"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:paddingStart="36dp"
+        android:paddingTop="30dp"
+        android:paddingEnd="36dp"
+        android:paddingBottom="30dp"
         android:orientation="vertical"
         android:clipChildren="false"
         android:clipToPadding="false">
@@ -70,14 +76,14 @@
                 android:id="@+id/dreamClock"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="30dp"
-                android:paddingTop="24dp"
-                android:paddingEnd="32dp"
-                android:paddingBottom="30dp"
-                android:layout_marginStart="-30dp"
-                android:layout_marginTop="-24dp"
-                android:layout_marginEnd="-24dp"
-                android:layout_marginBottom="-24dp"
+                android:paddingStart="34dp"
+                android:paddingTop="28dp"
+                android:paddingEnd="36dp"
+                android:paddingBottom="34dp"
+                android:layout_marginStart="-34dp"
+                android:layout_marginTop="-28dp"
+                android:layout_marginEnd="-28dp"
+                android:layout_marginBottom="-28dp"
                 android:format12Hour="h:mm"
                 android:format24Hour="HH:mm"
                 android:textColor="#F2FFFFFF"

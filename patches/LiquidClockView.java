@@ -325,7 +325,9 @@ public final class LiquidClockView extends TextClock {
         if (s != null && fallbackShadowRadiusPx > 0f) {
             tp.setShader(null);
             tp.setShadowLayer(fallbackShadowRadiusPx, 0f, fallbackShadowDyPx, fallbackShadowColor);
-            super.onDraw(canvas);
+            if (!ExpressiveGlass.drawUnclippedTextLayout(this, canvas)) {
+                super.onDraw(canvas);
+            }
             tp.clearShadowLayer();
             tp.setShader(s);
             super.onDraw(canvas);

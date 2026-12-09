@@ -204,6 +204,8 @@
                 android:layout_alignParentEnd="true"
                 android:layout_toEndOf="@+id/topButtons"
                 android:layout_marginStart="16dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:orientation="horizontal"
                 android:gravity="right|bottom">
 
@@ -274,6 +276,8 @@
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:orientation="vertical">
                     <TextView
                         android:id="@+id/greeting"
@@ -296,6 +300,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         android:baselineAligned="true">
                         <TextClock
                             android:id="@+id/ampm"
@@ -320,10 +326,14 @@
                             android:id="@+id/clock"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:paddingEnd="5dp"
-                            android:paddingBottom="4dp"
-                            android:layout_marginEnd="1dp"
-                            android:layout_marginBottom="-4dp"
+                            android:paddingStart="20dp"
+                            android:paddingTop="16dp"
+                            android:paddingEnd="20dp"
+                            android:paddingBottom="20dp"
+                            android:layout_marginStart="-20dp"
+                            android:layout_marginTop="-16dp"
+                            android:layout_marginEnd="-14dp"
+                            android:layout_marginBottom="-20dp"
                             android:format12Hour="h:mm"
                             android:format24Hour="HH:mm"
                             android:textColor="#FFFFFFFF"

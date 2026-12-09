@@ -334,6 +334,16 @@ public final class LiquidClockView extends TextClock {
         }
     }
 
+    static int shadowRadiusPx(float density, boolean large) {
+        return Math.max(3, Math.round((large ? 9.0f : 5.5f) * density));
+    }
+
+    /** Bitmap pad strictly >= 3 * shadowRadiusPx so the 3-pass drop shadow fades to alpha 0 before any edge. */
+    static int shadowPadPx(float density, boolean large) {
+        int r = shadowRadiusPx(density, large);
+        return Math.max(Math.max(14, Math.round((large ? 30f : 20f) * density)), r * 3 + Math.max(3, Math.round(3f * density)));
+    }
+
     @Nullable
     private static GlassMaps buildGlassMaps(String text, Paint paint, float textSize,
                                             float baseX, float baseY, float density, boolean large) {
@@ -341,7 +351,8 @@ public final class LiquidClockView extends TextClock {
             Rect ink = new Rect();
             paint.getTextBounds(text, 0, text.length(), ink);
             if (ink.width() <= 0 || ink.height() <= 0) return null;
-            int pad = Math.max(10, Math.round((large ? 22f : 14f) * density));
+            int shadowRadius = shadowRadiusPx(density, large);
+            int pad = shadowPadPx(density, large);
             int w = ink.width() + 2 * pad;
             int h = ink.height() + 2 * pad;
             if (w > 2048 || h > 1024) return null;
@@ -352,7 +363,6 @@ public final class LiquidClockView extends TextClock {
             int[] px = new int[w * h];
             cover.getPixels(px, 0, w, 0, 0, w, h);
             int bevelRadius = Math.max(2, Math.round((large ? 2.6f : 1.7f) * density));
-            int shadowRadius = Math.max(3, Math.round((large ? 9.0f : 5.5f) * density));
             int[] slopePx = new int[px.length];
             int[] shadowPx = new int[px.length];
             computeSlopeAndShadow(px, w, h, bevelRadius, shadowRadius, slopePx, shadowPx);

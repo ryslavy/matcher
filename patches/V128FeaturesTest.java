@@ -210,4 +210,16 @@ public class V128FeaturesTest {
         assertTrue(cmds.contains("com.ryslavy.matcher.radio"));
         assertTrue(cmds.contains("APP_AUTO_START"));
     }
+
+    @Test
+    public void liquidClockShadowPadAlwaysCoversThreePassBlur() {
+        for (float d : new float[]{1.0f, 1.5f, 2.0f, 3.0f}) {
+            for (boolean large : new boolean[]{false, true}) {
+                int r = LiquidClockView.shadowRadiusPx(d, large);
+                int pad = LiquidClockView.shadowPadPx(d, large);
+                assertTrue("pad (" + pad + ") must exceed 3*radius (" + (3 * r) + ") at d=" + d + " large=" + large,
+                        pad >= 3 * r + 3);
+            }
+        }
+    }
 }

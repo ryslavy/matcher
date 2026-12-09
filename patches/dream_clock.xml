@@ -61,6 +61,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:baselineAligned="true">
 
             <view
@@ -68,8 +70,14 @@
                 android:id="@+id/dreamClock"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingEnd="8dp"
-                android:paddingBottom="6dp"
+                android:paddingStart="30dp"
+                android:paddingTop="24dp"
+                android:paddingEnd="32dp"
+                android:paddingBottom="30dp"
+                android:layout_marginStart="-30dp"
+                android:layout_marginTop="-24dp"
+                android:layout_marginEnd="-24dp"
+                android:layout_marginBottom="-24dp"
                 android:format12Hour="h:mm"
                 android:format24Hour="HH:mm"
                 android:textColor="#F2FFFFFF"

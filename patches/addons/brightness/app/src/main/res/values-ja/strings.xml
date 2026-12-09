@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">明るさ</string>
+    <string name="quick_brightness">明るさ %1$d%%</string>
+    <string name="quick_night_brightness">夜間の明るさ %1$d%%</string>
+    <string name="quick_hint">◀ ▶ 調整 · OK 閉じる</string>
+    <string name="channel_name">画面の減光</string>
+    <string name="notification_text">画面を暗くしています。変更またはオフにするには「明るさ」を開いてください。</string>
+
+    <string name="perm_title">他のアプリの上に重ねて表示を許可</string>
+    <string name="perm_detail">他のアプリを暗くするために必要です。OKで設定を開きます。</string>
+    <string name="perm_denied">未許可</string>
+    <string name="perm_no_screen">このTVにはこの設定画面がありません。PCから実行してください: adb shell appops set %1$s SYSTEM_ALERT_WINDOW allow</string>
+    <string name="row_dimming">減光</string>
+    <string name="row_dimming_detail">オフにすると画面がすぐに通常の明るさに戻ります。以下の設定は保持されます。</string>
+    <string name="row_brightness">明るさ</string>
+    <string name="row_brightness_detail">夜間モード以外のときの画面の明るさです。</string>
+    <string name="row_night_mode">夜間モード</string>
+    <string name="row_night_brightness">夜間の明るさ</string>
+    <string name="row_night_brightness_detail">夜間モード時の画面の明るさです。</string>
+    <string name="row_warmth">暖色フィルター</string>
+    <string name="row_warmth_detail">夜間モード専用：ブルーライトを抑えて暖かい色合いにします。</string>
+    <string name="row_night_starts">夜間開始時刻</string>
+    <string name="row_night_starts_detail">予約された夜間モードが始まります。◀ ▶ で15分ずつ変更できます。</string>
+    <string name="row_night_ends">夜間終了時刻</string>
+    <string name="row_night_ends_detail">日中の明るさに戻ります。</string>
+    <string name="row_tv_picture">夜間のTV映像調整</string>
+    <string name="row_tv_picture_detail">夜間にTV本体のバックライト・コントラスト・明るさも下げ、朝に日中の設定へ戻します。</string>
+    <string name="row_tv_perm">TV映像制御を許可</string>
+    <string name="row_tv_perm_detail">このアプリによる映像設定の変更を許可するか、TVが一度だけ確認します。OKで確認を表示します。</string>
+    <string name="row_tv_backlight">夜間バックライト</string>
+    <string name="row_tv_backlight_detail">TVのバックライト（パネルが発する光の強さ）です。</string>
+    <string name="row_tv_contrast">夜間コントラスト</string>
+    <string name="row_tv_contrast_detail">TVのコントラストです。下げると白のまぶしさが抑えられます。</string>
+    <string name="row_tv_brightness">夜間TVブライトネス</string>
+    <string name="row_tv_brightness_detail">TV本体の明るさ設定です。下げると暗部がより引き締まります。</string>
+    <string name="row_tv_dynamic">夜間ダイナミックバックライト</string>
+    <string name="row_tv_dynamic_detail">暗い映像のときにTVがバックライトをさらに下げます。</string>
+    <string name="row_tv_take">現在のTV映像設定を取り込む</string>
+    <string name="row_tv_take_detail">TV本体の映像メニューの現在の値を夜間設定として取り込みます。</string>
+    <string name="val_reading">読み込み中…</string>
+    <string name="val_taken">取り込み済み</string>
+    <string name="val_on">オン</string>
+    <string name="val_off">オフ</string>
+    <string name="val_scheduled">スケジュール</string>
+    <string name="night_detail_scheduled">毎日、下の時間帯に適用されます。</string>
+    <string name="night_detail_on">ここでオフにするまで常時適用されます。</string>
+    <string name="night_detail_off">常に日中の明るさを使用します。</string>
+    <string name="status_off">オフ：画面は通常の明るさです。</string>
+    <string name="status_no_perm">オンですが、「他のアプリの上に重ねて表示」が許可されるまで適用されません。</string>
+    <string name="status_night_now">夜間モード中: %1$d%%、暖色 %2$d%%</string>
+    <string name="status_night_until">夜間モード中: %1$d%%、暖色 %2$d%%（%3$sまで）</string>
+    <string name="status_day_now">現在: %1$d%%</string>
+    <string name="status_day_until">現在: %1$d%%。%2$sから夜間モード</string>
+</resources>

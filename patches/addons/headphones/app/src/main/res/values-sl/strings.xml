@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Slušalke</string>
+    <string name="plays_through">Zvok se zdaj predvaja prek: %1$s</string>
+    <string name="output_speakers">zvočnikov TV</string>
+    <string name="output_fixed">zvočnega izhoda TV (HDMI ARC ali optični)</string>
+    <string name="allow_title">Dovoli dostop do Bluetootha</string>
+    <string name="allow_detail">Za seznam vaših slušalk in zaznavo, ko se prekinejo. OK sproži zahtevo.</string>
+    <string name="not_allowed">Ni dovoljeno</string>
+    <string name="pair_title">Seznani ali poveži slušalke</string>
+    <string name="pair_detail">Odpre nastavitve Bluetootha na TV. Slušalke najprej preklopite v način seznanjanja.</string>
+    <string name="guard_title">Tišina ob prekinitvi</string>
+    <string name="guard_detail">Začasno ustavi predvajanje in utiša zvočnike TV, ko se slušalke prekinejo, da zvok ne odmeva po sobi. Znova vklopi zvok, ko se vrnejo.</string>
+    <string name="guard_detail_fixed">Začasno ustavi predvajanje, ko se slušalke prekinejo. Glasnost tega TV je fiksna (ARC ali ojačevalnik), zato zvočnikov ne more utišati.</string>
+    <string name="on">Vklopljeno</string>
+    <string name="off">Izklopljeno</string>
+    <string name="unmute_title">Vklopi zvok zvočnikov</string>
+    <string name="unmute_detail">Utišano ob prekinitvi slušalk.</string>
+    <string name="muted">Utišano</string>
+    <string name="heading_paired">Seznanjene slušalke in zvočniki</string>
+    <string name="no_bluetooth">Ta TV nima Bluetootha</string>
+    <string name="bluetooth_off">Bluetooth je izklopljen</string>
+    <string name="bluetooth_off_detail">Vklopite ga v nastavitvah TV.</string>
+    <string name="none_yet">Še nobenih</string>
+    <string name="none_yet_detail">Za seznanjanje uporabite zgornjo vrstico.</string>
+    <string name="connected">Povezano</string>
+    <string name="connected_battery">Povezano, baterija %1$s</string>
+    <string name="not_connected_detail">Ni povezano. OK odpre nastavitve Bluetootha za povezavo.</string>
+    <string name="unnamed">Neimenovana naprava</string>
+    <string name="heading_several">Več slušalk hkrati</string>
+    <string name="sharing_one_pair">Ta TV pošilja zvok v ene slušalke Bluetooth naenkrat. Za dvoje slušalk uporabite dvojni oddajnik Bluetooth na izhodu za slušalke ali optičnem izhodu TV.</string>
+    <string name="sharing_auracast">Ta TV lahko oddaja v več slušalk LE Audio (Auracast) hkrati: deljenje začnite v nastavitvah Bluetootha na TV.</string>
+    <string name="sharing_no_broadcast">Ta TV pošilja zvok v ene slušalke Bluetooth naenkrat in nima oddajanja LE Audio. Za dvoje slušalk uporabite dvojni oddajnik Bluetooth na izhodu za slušalke ali optičnem izhodu TV.</string>
+</resources>

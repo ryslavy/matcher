@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ακουστικά</string>
+    <string name="plays_through">Ο ήχος παίζει τώρα από: %1$s</string>
+    <string name="output_speakers">τα ηχεία της TV</string>
+    <string name="output_fixed">την έξοδο ήχου της TV (HDMI ARC ή οπτική)</string>
+    <string name="allow_title">Άδεια πρόσβασης Bluetooth</string>
+    <string name="allow_detail">Για εμφάνιση των ακουστικών σας και εντοπισμό αποσύνδεσης. Το OK ζητά άδεια.</string>
+    <string name="not_allowed">Δεν επιτράπηκε</string>
+    <string name="pair_title">Σύζευξη ή σύνδεση ακουστικών</string>
+    <string name="pair_detail">Ανοίγει τις ρυθμίσεις Bluetooth της TV. Βάλτε πρώτα τα ακουστικά σε λειτουργία σύζευξης.</string>
+    <string name="guard_title">Σίγαση κατά την αποσύνδεση</string>
+    <string name="guard_detail">Κάνει παύση στην αναπαραγωγή και σίγαση στα ηχεία της TV όταν αποσυνδεθούν τα ακουστικά, ώστε να μην ακουστεί ήχος στο δωμάτιο. Καταργεί τη σίγαση όταν επανασυνδεθούν.</string>
+    <string name="guard_detail_fixed">Κάνει παύση στην αναπαραγωγή όταν αποσυνδεθούν τα ακουστικά. Η ένταση αυτής της TV είναι σταθερή (ARC ή ενισχυτής), οπότε δεν μπορεί να κάνει και σίγαση στα ηχεία.</string>
+    <string name="on">Ενεργό</string>
+    <string name="off">Ανενεργό</string>
+    <string name="unmute_title">Κατάργηση σίγασης ηχείων</string>
+    <string name="unmute_detail">Έγινε σίγαση όταν αποσυνδέθηκαν τα ακουστικά.</string>
+    <string name="muted">Σε σίγαση</string>
+    <string name="heading_paired">Συζευγμένα ακουστικά και ηχεία</string>
+    <string name="no_bluetooth">Δεν υπάρχει Bluetooth σε αυτή την TV</string>
+    <string name="bluetooth_off">Το Bluetooth είναι ανενεργό</string>
+    <string name="bluetooth_off_detail">Ενεργοποιήστε το στις ρυθμίσεις της TV.</string>
+    <string name="none_yet">Κανένα ακόμη</string>
+    <string name="none_yet_detail">Χρησιμοποιήστε την παραπάνω γραμμή για σύζευξη.</string>
+    <string name="connected">Συνδεδεμένο</string>
+    <string name="connected_battery">Συνδεδεμένο, μπαταρία %1$s</string>
+    <string name="not_connected_detail">Μη συνδεδεμένο. Το OK ανοίγει τις ρυθμίσεις Bluetooth για σύνδεση.</string>
+    <string name="unnamed">Συσκευή χωρίς όνομα</string>
+    <string name="heading_several">Πολλά ακουστικά ταυτόχρονα</string>
+    <string name="sharing_one_pair">Αυτή η TV στέλνει ήχο σε ένα ζευγάρι ακουστικών Bluetooth τη φορά. Για δύο ζευγάρια, χρησιμοποιήστε πομπό Bluetooth διπλής σύνδεσης στην έξοδο ακουστικών ή στην οπτική έξοδο της TV.</string>
+    <string name="sharing_auracast">Αυτή η TV μπορεί να μεταδίδει σε πολλά ακουστικά LE Audio (Auracast) ταυτόχρονα: ξεκινήστε την κοινή χρήση από τις ρυθμίσεις Bluetooth της TV.</string>
+    <string name="sharing_no_broadcast">Αυτή η TV στέλνει ήχο σε ένα ζευγάρι ακουστικών Bluetooth τη φορά· δεν υποστηρίζει εκπομπή LE Audio. Για δύο ζευγάρια, χρησιμοποιήστε πομπό Bluetooth διπλής σύνδεσης στην έξοδο ακουστικών ή στην οπτική έξοδο της TV.</string>
+</resources>

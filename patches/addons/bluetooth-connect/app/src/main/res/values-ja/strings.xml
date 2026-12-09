@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bluetooth接続</string>
+
+    <string name="perm_needed_install">「付近のデバイス」権限が必要です。install.shを一度実行するか、アプリ設定で許可してください。</string>
+    <string name="perm_needed">「付近のデバイス」権限が必要です。アプリ設定で許可してください。</string>
+    <string name="bt_off">Bluetoothがオフです。TVの設定でオンにしてください。</string>
+    <string name="state_working">処理中…</string>
+    <string name="state_connected">接続済み</string>
+    <string name="state_not_connected">未接続</string>
+    <string name="action_disconnect">切断</string>
+    <string name="action_connect">接続</string>
+    <string name="status_none">ペアリング済みのスピーカーがありません。先にTVのBluetooth設定でペアリングしてください。</string>
+    <string name="status_hint">OKでスピーカーを接続または切断します。</string>
+    <string name="status_refused">Androidにより拒否されました。TVのBluetooth設定を使用してください: %1$s</string>
+</resources>

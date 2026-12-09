@@ -68,6 +68,7 @@ final class LocalAdbClient implements Closeable {
     private static final String STOCK_LAUNCHER_PKG = "com.google.android.apps.tv.launcherx";
     private static final String STOCK_LAUNCHER_ACT = "com.google.android.apps.tv.launcherx/.MainActivity";
     private static final String SETUPWRAITH_PKG = "com.google.android.tungsten.setupwraith";
+    static final String SKYWORTH_KEY_SERVICE_PKG = "com.smartdevice.global.service";
     private static final String HOME_QUERY =
             "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME";
 
@@ -77,6 +78,7 @@ final class LocalAdbClient implements Closeable {
             "com.google.android.leanbacklauncher",
             "com.mitv.tvhome",
             "com.droidlogic.mboxlauncher",
+            "com.coocaa.tvhome",
     };
 
     static final String ADDON_HEADPHONES_PKG = "io.github.maxhayim.headphones";
@@ -85,6 +87,7 @@ final class LocalAdbClient implements Closeable {
     static final String ADDON_SLEEP_SERVICE = "io.github.luyzfernando08.sleeptimer/.SleepService";
     static final String ADDON_QUIET_HOURS_PKG = "io.github.maxhayim.quiethours";
     static final String ADDON_BRIGHTNESS_PKG = "io.github.maxhayim.brightness";
+    static final String ADDON_RADIO_PKG = "com.ryslavy.matcher.radio";
 
     static final class RepairSummary {
         final int addonsRepaired;
@@ -176,7 +179,7 @@ final class LocalAdbClient implements Closeable {
         java.util.List<String> out = new java.util.ArrayList<>();
         String[] candidates = {
                 ADDON_HEADPHONES_PKG, ADDON_BT_CONNECT_PKG, ADDON_SLEEP_TIMER_PKG,
-                ADDON_QUIET_HOURS_PKG, ADDON_BRIGHTNESS_PKG
+                ADDON_QUIET_HOURS_PKG, ADDON_BRIGHTNESS_PKG, ADDON_RADIO_PKG
         };
         android.content.pm.PackageManager pm = ctx.getPackageManager();
         for (String pkg : candidates) {
@@ -208,6 +211,8 @@ final class LocalAdbClient implements Closeable {
                 sb.append("cmd appops set ").append(pkg).append(" APP_AUTO_START allow 2>/dev/null; ");
             } else if (ADDON_BRIGHTNESS_PKG.equals(pkg)) {
                 sb.append("cmd appops set ").append(pkg).append(" SYSTEM_ALERT_WINDOW allow 2>/dev/null; ");
+                sb.append("cmd appops set ").append(pkg).append(" APP_AUTO_START allow 2>/dev/null; ");
+            } else if (ADDON_RADIO_PKG.equals(pkg)) {
                 sb.append("cmd appops set ").append(pkg).append(" APP_AUTO_START allow 2>/dev/null; ");
             }
         }
@@ -242,6 +247,20 @@ final class LocalAdbClient implements Closeable {
                     if (claimants.contains(known + "/")) {
                         stockPkg = known;
                         break;
+                    }
+                }
+            }
+
+            // Skyworth/Coocaa safety guard (CleanYourTV #2973 / PR #4132): disabling launcherx when
+            // com.smartdevice.global.service is present and 2+ Android users exist causes remote app
+            // buttons to crash the persistent key service until RescueParty resets settings.
+            if (STOCK_LAUNCHER_PKG.equals(stockPkg)) {
+                String keySvc = adb.shell("pm path " + SKYWORTH_KEY_SERVICE_PKG + " 2>/dev/null");
+                if (keySvc.contains("package:")) {
+                    String usersOut = adb.shell("pm list users 2>/dev/null");
+                    if (isSkyworthMultiUserBlocked(stockPkg, keySvc, usersOut)) {
+                        Log.w(TAG, "Skyworth/Coocaa multi-user guard (#2973): keeping launcherx; use Accessibility redirect");
+                        return DefaultHomeResult.BLOCKED_USE_ACCESSIBILITY;
                     }
                 }
             }
@@ -431,6 +450,20 @@ final class LocalAdbClient implements Closeable {
         try (LocalAdbClient adb = connect(ctx, 45_000, approval)) {
             adb.shell(buildSetScreensaverShellCommand(target));
         }
+    }
+
+    /** Pure guard for CleanYourTV #2973 / PR #4132 (Skyworth/Coocaa multi-user key-service crash). */
+    static boolean isSkyworthMultiUserBlocked(@Nullable String stockPkg,
+                                              @Nullable String keyServicePathOut,
+                                              @Nullable String listUsersOut) {
+        if (!STOCK_LAUNCHER_PKG.equals(stockPkg)) return false;
+        if (keyServicePathOut == null || !keyServicePathOut.contains("package:")) return false;
+        if (listUsersOut == null || listUsersOut.isEmpty()) return false;
+        int users = 0;
+        for (String line : listUsersOut.split("\n")) {
+            if (line.contains("UserInfo{")) users++;
+        }
+        return users > 1;
     }
 
     static boolean isKnownStockLauncher(@Nullable String pkg) {

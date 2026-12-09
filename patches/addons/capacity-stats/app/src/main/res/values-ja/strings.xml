@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">システム容量</string>
+    <string name="loading">計測値を読み込み中…</string>
+    <string name="unavailable">計測値を取得できません</string>
+    <string name="back">戻る</string>
+    <string name="memory">利用可能なRAM: %1$s</string>
+    <string name="memory_used">使用中のRAM: %1$s</string>
+    <string name="storage">利用可能なストレージ: %1$s</string>
+    <string name="note">利用可能なRAMには解放可能なキャッシュが含まれます。使用中のRAMは合計から利用可能分を引いた値です。ストレージはデータ領域を指します。</string>
+</resources>

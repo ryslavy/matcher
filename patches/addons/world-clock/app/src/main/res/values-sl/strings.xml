@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Svetovna ura</string>
+    <string name="add_city">Dodaj mesto</string>
+    <string name="clock_format">Oblika ure</string>
+    <string name="local">Lokalno</string>
+    <string name="search_city">Mesto ali časovni pas</string>
+    <string name="search_hint">Pritisnite OK za vnos; Dol za izbiro mesta</string>
+    <string name="no_cities">Ni ujemajočih se mest</string>
+    <string name="change_city">Zamenjaj mesto</string>
+    <string name="move_earlier">Premakni prej</string>
+    <string name="move_later">Premakni pozneje</string>
+    <string name="remove_city">Odstrani mesto</string>
+    <string name="city_limit">Izberite največ šest ur</string>
+    <string name="already_shown">Ta ura je že prikazana</string>
+    <string name="same_day">Isti dan kot lokalno</string>
+    <string name="tomorrow">V tem mestu je jutri</string>
+    <string name="yesterday">V tem mestu je včeraj</string>
+    <plurals name="day_difference">
+        <item quantity="one">%1$+d dan glede na lokalni čas</item>
+        <item quantity="two">%1$+d dneva glede na lokalni čas</item>
+        <item quantity="few">%1$+d dni glede na lokalni čas</item>
+        <item quantity="other">%1$+d dni glede na lokalni čas</item>
+    </plurals>
+    <string name="local_reference">Datumi glede na %1$s</string>
+    <string name="controls">Puščice za premik · OK za možnosti mesta · Nazaj za vrnitev</string>
+    <string name="format_system">Uporabi nastavitev TV</string>
+    <string name="format_12">12-urni čas</string>
+    <string name="format_24">24-urni čas</string>
+    <string name="close">Zapri</string>
+    <string name="screensaver">Ohranjevalnik zaslona</string>
+    <string name="preview">Predogled · katera koli tipka za vrnitev</string>
+    <string name="background_option">Ozadje: %1$s</string>
+    <string name="motion_option">Gibanje: %1$s</string>
+    <string name="brightness_option">Svetlost ure: %1$s</string>
+    <string name="gradient">Preliv neba</string>
+    <string name="plain">Črna</string>
+    <string name="motion_on">Vklopljeno</string>
+    <string name="motion_reduced">Zmanjšano (mirujoče)</string>
+    <string name="clock_brightness">Svetlost ure</string>
+    <string name="dim">Zatemnjena</string>
+    <string name="medium">Srednja</string>
+    <string name="bright">Svetla</string>
+    <string name="tv_screensaver_settings">Nastavitve ohranjevalnika TV</string>
+    <string name="screensaver_unavailable">Ta TV ne omogoča nastavitev ohranjevalnika zaslona. Predogled je še vedno na voljo.</string>
+    <string name="background">Ozadje</string>
+    <string name="starfield">Zvezdno nebo</string>
+    <string name="world_map">Zemljevid sveta</string>
+    <string name="zone_detail">%1$s · %2$s</string>
+</resources>

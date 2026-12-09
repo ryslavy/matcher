@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hours">"Ure"</string>
+    <string name="remote_minutes">"Minute"</string>
+    <string name="remote_day">"Dan"</string>
+    <string name="remote_month">"Mesec"</string>
+    <string name="remote_year">"Leto"</string>
+    <string name="remote_hint">"Levo / Desno: polje · Gor / Dol: vrednost · OK: naprej · Nazaj: prekliči"</string>
+    <string name="remote_page_hint">"Izberite vrstico s puščicami in pritisnite OK. Spremembe veljajo po shranjevanju."</string>
+    <string name="remote_events">"TEDENSKI DOGODKI"</string>
+    <string name="remote_exclusions">"OBDOBJA BREZ SAMODEJNEGA PREBUJANJA"</string>
+    <string name="remote_wake_time">"Čas prebujanja"</string>
+    <string name="remote_sleep_time">"Čas spanja"</string>
+</resources>

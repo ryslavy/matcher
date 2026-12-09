@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Στατιστικά χωρητικότητας</string>
+    <string name="loading">Ανάγνωση μετρητών…</string>
+    <string name="unavailable">Οι μετρήσεις δεν είναι διαθέσιμες</string>
+    <string name="back">Πίσω</string>
+    <string name="memory">Διαθέσιμη RAM: %1$s</string>
+    <string name="memory_used">Χρησιμοποιημένη RAM: %1$s</string>
+    <string name="storage">Διαθέσιμος χώρος: %1$s</string>
+    <string name="note">Η διαθέσιμη RAM περιλαμβάνει ανακτήσιμες προσωρινές μνήμες· η χρησιμοποιημένη RAM είναι το σύνολο μείον τη διαθέσιμη. Ο αποθηκευτικός χώρος αφορά το σύστημα αρχείων δεδομένων.</string>
+</resources>

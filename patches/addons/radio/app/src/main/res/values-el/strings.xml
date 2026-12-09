@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ραδιόφωνο</string>
+    <string name="radio_title">Ραδιόφωνο</string>
+    <string name="radio_subtitle">Οι προσαρμοσμένες ροές διαδικτυακού ραδιοφώνου σας</string>
+    <string name="radio_btn_add">+ Προσθήκη URL</string>
+    <string name="radio_btn_qr">QR κινητού</string>
+    <string name="radio_btn_search">Αναζήτηση</string>
+
+    <string name="radio_empty_title">Δεν υπάρχουν σταθμοί ακόμη</string>
+    <string name="radio_empty_body">Προσθέστε τα δικά σας URL ροών MP3, AAC, HLS ή Icecast, εισαγάγετε λίστα CSV / M3U από το κινητό σας ή αναζητήστε στον κατάλογο Radio Browser.</string>
+
+    <string name="radio_status_live">ΖΩΝΤΑΝΑ</string>
+    <string name="radio_status_buffering">Σύνδεση\u2026</string>
+    <string name="radio_status_paused">Σε παύση</string>
+    <string name="radio_status_error">Η ροή δεν είναι διαθέσιμη</string>
+    <string name="radio_status_reconnecting">Επανασύνδεση\u2026</string>
+    <string name="radio_notif_channel">Αναπαραγωγή ραδιοφώνου</string>
+    <string name="radio_notif_playing">Αναπαραγωγή διαδικτυακού ραδιοφώνου</string>
+
+    <string name="radio_stations_count">Σταθμοί: %1$d</string>
+    <string name="radio_hint_menu">OK αναπαραγωγή/παύση \u00B7 Παρατεταμένο OK επιλογές</string>
+
+    <string name="radio_add_title">Προσθήκη σταθμού</string>
+    <string name="radio_edit_title">Επεξεργασία σταθμού</string>
+    <string name="radio_field_name">Όνομα σταθμού</string>
+    <string name="radio_field_name_hint">π.χ. Jazz FM</string>
+    <string name="radio_field_url">URL ροής</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">Αποθήκευση</string>
+    <string name="radio_cancel">Ακύρωση</string>
+    <string name="radio_close">Κλείσιμο</string>
+    <string name="radio_invalid_input">Εισαγάγετε όνομα σταθμού και έγκυρο URL ροής http(s)://.</string>
+    <string name="radio_saved_toast">Ο σταθμός αποθηκεύτηκε</string>
+    <string name="radio_deleted_toast">Ο σταθμός αφαιρέθηκε</string>
+    <string name="radio_imported_toast">Εισαγωγή σταθμών: %1$d</string>
+
+    <string name="radio_ctx_play">Αναπαραγωγή</string>
+    <string name="radio_ctx_stop">Διακοπή</string>
+    <string name="radio_ctx_fav_add">Καρφίτσωμα στα αγαπημένα</string>
+    <string name="radio_ctx_fav_remove">Αφαίρεση από τα αγαπημένα</string>
+    <string name="radio_ctx_edit">Επεξεργασία</string>
+    <string name="radio_ctx_move_up">Μετακίνηση πάνω</string>
+    <string name="radio_ctx_move_down">Μετακίνηση κάτω</string>
+    <string name="radio_ctx_delete">Διαγραφή</string>
+
+    <string name="radio_qr_title">Διαχείριση σταθμών από κινητό</string>
+    <string name="radio_qr_hint">Σαρώστε τον κωδικό QR στο ίδιο Wi-Fi για προσθήκη ροών, επεξεργασία σταθμών ή εισαγωγή/εξαγωγή λιστών CSV &amp; M3U.</string>
+    <string name="radio_qr_no_wifi">Συνδέστε την TV σε Wi-Fi ή Ethernet για να χρησιμοποιήσετε την επεξεργασία από κινητό.</string>
+    <string name="radio_qr_failed">Αδυναμία εκκίνησης τοπικού διακομιστή ιστού.</string>
+
+    <string name="radio_search_title">Αναζήτηση στο Radio Browser</string>
+    <string name="radio_search_hint">Όνομα σταθμού, είδος ή χώρα\u2026</string>
+    <string name="radio_search_go">Αναζήτηση</string>
+    <string name="radio_search_loading">Αναζήτηση\u2026</string>
+    <string name="radio_search_empty">Δεν βρέθηκαν σταθμοί. Δοκιμάστε άλλη λέξη-κλειδί.</string>
+    <string name="radio_search_error">Η αναζήτηση απέτυχε. Ελέγξτε τη σύνδεση στο διαδίκτυο.</string>
+    <string name="radio_search_add">+ Προσθήκη</string>
+    <string name="radio_search_added">Αποθηκεύτηκε</string>
+    <string name="radio_search_preview">Προεπισκόπηση</string>
+    <string name="radio_search_prompt">Πληκτρολογήστε όνομα (π.χ. Rock, Jazz, BBC) και πατήστε Αναζήτηση.</string>
+</resources>

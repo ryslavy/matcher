@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hours">"Ώρες"</string>
+    <string name="remote_minutes">"Λεπτά"</string>
+    <string name="remote_day">"Ημέρα"</string>
+    <string name="remote_month">"Μήνας"</string>
+    <string name="remote_year">"Έτος"</string>
+    <string name="remote_hint">"Αριστερά / Δεξιά: πεδίο · Πάνω / Κάτω: τιμή · OK: επόμενο · Πίσω: ακύρωση"</string>
+    <string name="remote_page_hint">"Επιλέξτε γραμμή με τα βέλη και πατήστε OK. Οι αλλαγές εφαρμόζονται μετά την Αποθήκευση."</string>
+    <string name="remote_events">"ΕΒΔΟΜΑΔΙΑΙΑ ΣΥΜΒΑΝΤΑ"</string>
+    <string name="remote_exclusions">"ΠΕΡΙΟΔΟΙ ΧΩΡΙΣ ΑΥΤΟΜΑΤΗ ΑΦΥΠΝΙΣΗ"</string>
+    <string name="remote_wake_time">"Ώρα αφύπνισης"</string>
+    <string name="remote_sleep_time">"Ώρα ύπνου"</string>
+</resources>

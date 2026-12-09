@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ラジオ</string>
+    <string name="radio_title">ラジオ</string>
+    <string name="radio_subtitle">お好みのインターネットラジオ配信</string>
+    <string name="radio_btn_add">+ URLを追加</string>
+    <string name="radio_btn_qr">スマホQR</string>
+    <string name="radio_btn_search">検索</string>
+
+    <string name="radio_empty_title">放送局がまだありません</string>
+    <string name="radio_empty_body">MP3、AAC、HLS、Icecastの配信URLを追加するか、スマホからCSV / M3Uプレイリストを取り込むか、Radio Browserディレクトリを検索してください。</string>
+
+    <string name="radio_status_live">LIVE</string>
+    <string name="radio_status_buffering">接続中\u2026</string>
+    <string name="radio_status_paused">一時停止中</string>
+    <string name="radio_status_error">ストリームを再生できません</string>
+    <string name="radio_status_reconnecting">再接続中\u2026</string>
+    <string name="radio_notif_channel">ラジオ再生</string>
+    <string name="radio_notif_playing">インターネットラジオを再生中</string>
+
+    <string name="radio_stations_count">%1$d局</string>
+    <string name="radio_hint_menu">OK 再生/一時停止 \u00B7 OK長押し オプション</string>
+
+    <string name="radio_add_title">放送局を追加</string>
+    <string name="radio_edit_title">放送局を編集</string>
+    <string name="radio_field_name">放送局名</string>
+    <string name="radio_field_name_hint">例：Jazz FM</string>
+    <string name="radio_field_url">ストリームURL</string>
+    <string name="radio_field_url_hint">https://stream.example.com/live.mp3</string>
+    <string name="radio_save">保存</string>
+    <string name="radio_cancel">キャンセル</string>
+    <string name="radio_close">閉じる</string>
+    <string name="radio_invalid_input">放送局名と有効な http(s):// ストリームURLを入力してください。</string>
+    <string name="radio_saved_toast">放送局を保存しました</string>
+    <string name="radio_deleted_toast">放送局を削除しました</string>
+    <string name="radio_imported_toast">%1$d局をインポートしました</string>
+
+    <string name="radio_ctx_play">再生</string>
+    <string name="radio_ctx_stop">停止</string>
+    <string name="radio_ctx_fav_add">お気に入りに固定</string>
+    <string name="radio_ctx_fav_remove">お気に入りから解除</string>
+    <string name="radio_ctx_edit">編集</string>
+    <string name="radio_ctx_move_up">上へ移動</string>
+    <string name="radio_ctx_move_down">下へ移動</string>
+    <string name="radio_ctx_delete">削除</string>
+
+    <string name="radio_qr_title">スマホから放送局を管理</string>
+    <string name="radio_qr_hint">同じWi-FiでQRコードを読み取り、ストリームの追加、放送局の編集、CSV / M3Uプレイリストの入出力を行えます。</string>
+    <string name="radio_qr_no_wifi">スマホエディターを使用するには、TVをWi-Fiまたは有線LANに接続してください。</string>
+    <string name="radio_qr_failed">ローカルWebサーバーを起動できませんでした。</string>
+
+    <string name="radio_search_title">Radio Browserを検索</string>
+    <string name="radio_search_hint">放送局名、ジャンル、国名\u2026</string>
+    <string name="radio_search_go">検索</string>
+    <string name="radio_search_loading">検索中\u2026</string>
+    <string name="radio_search_empty">放送局が見つかりません。別のキーワードをお試しください。</string>
+    <string name="radio_search_error">検索に失敗しました。インターネット接続を確認してください。</string>
+    <string name="radio_search_add">+ 追加</string>
+    <string name="radio_search_added">保存済み</string>
+    <string name="radio_search_preview">試聴</string>
+    <string name="radio_search_prompt">名前（例：Rock、Jazz、BBC）を入力して「検索」を押してください。</string>
+</resources>

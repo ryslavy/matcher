@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Καιρός</string>
+
+    <string name="feels_like">Αίσθηση %1$d°</string>
+    <string name="humidity">Υγρασία %1$d%%</string>
+    <string name="wind">Άνεμος %1$d km/h</string>
+    <string name="wind_mph">Άνεμος %1$d mph</string>
+    <string name="other_unit_c">%1$d°C</string>
+    <string name="other_unit_f">%1$d°F</string>
+    <string name="high_low">%1$d° / %2$d°</string>
+    <string name="aqi_line">Ποιότητα αέρα %1$d · %2$s</string>
+    <string name="updated">Ενημέρωση %1$s · Open-Meteo</string>
+    <string name="change_city">Αλλαγή πόλης</string>
+    <string name="weather_settings">Ρυθμίσεις καιρού</string>
+    <string name="settings_done">Τέλος</string>
+    <string name="setting_units">Μονάδες θερμοκρασίας</string>
+    <string name="unit_c">Κελσίου (°C)</string>
+    <string name="unit_f">Φαρενάιτ (°F)</string>
+    <string name="setting_both_units">Εμφάνιση και των δύο μονάδων</string>
+    <string name="setting_days">Διάρκεια πρόγνωσης</string>
+    <plurals name="day_count">
+        <item quantity="one">%1$d ημέρα</item>
+        <item quantity="other">%1$d ημέρες</item>
+    </plurals>
+    <string name="setting_humidity">Εμφάνιση υγρασίας</string>
+    <string name="setting_wind">Εμφάνιση ανέμου</string>
+    <string name="setting_reset">Επαναφορά ρυθμίσεων καιρού</string>
+    <string name="setting_value">%1$s · %2$s</string>
+    <string name="option_on">Ενεργό</string>
+    <string name="option_off">Ανενεργό</string>
+    <string name="loading">Φόρτωση καιρού…</string>
+    <string name="offline">Αδυναμία σύνδεσης με το Open-Meteo. Ελέγξτε τη σύνδεση διαδικτύου της TV· νέα προσπάθεια σε 5 λεπτά.</string>
+
+    <string name="pick_title">Ποια πόλη;</string>
+    <string name="pick_hint">Όνομα πόλης, π.χ. Αθήνα</string>
+    <string name="pick_search">Αναζήτηση</string>
+    <string name="pick_none">Δεν βρέθηκε τοποθεσία «%1$s»</string>
+    <string name="pick_first">Επιλέξτε μια πόλη για να δείτε τον καιρό της.</string>
+
+    <string name="aqi_good">Καλή</string>
+    <string name="aqi_moderate">Μέτρια</string>
+    <string name="aqi_sensitive">Ανθυγιεινή για ευαίσθητες ομάδες</string>
+    <string name="aqi_unhealthy">Ανθυγιεινή</string>
+    <string name="aqi_very_unhealthy">Πολύ ανθυγιεινή</string>
+    <string name="aqi_hazardous">Επικίνδυνη</string>
+
+    <string name="sky_clear">Αίθριος</string>
+    <string name="sky_sunny">Ηλιοφάνεια</string>
+    <string name="sky_mostly_clear">Κυρίως αίθριος</string>
+    <string name="sky_mostly_sunny">Κυρίως ηλιοφάνεια</string>
+    <string name="sky_partly_cloudy">Μερικώς νεφελώδης</string>
+    <string name="sky_cloudy">Νεφελώδης</string>
+    <string name="sky_fog">Ομίχλη</string>
+    <string name="sky_drizzle">Ψιχάλα</string>
+    <string name="sky_freezing_drizzle">Παγωμένη ψιχάλα</string>
+    <string name="sky_light_rain">Ασθενής βροχή</string>
+    <string name="sky_rain">Βροχή</string>
+    <string name="sky_heavy_rain">Ισχυρή βροχή</string>
+    <string name="sky_freezing_rain">Παγωμένη βροχή</string>
+    <string name="sky_light_snow">Ασθενής χιονόπτωση</string>
+    <string name="sky_snow">Χιόνι</string>
+    <string name="sky_heavy_snow">Ισχυρή χιονόπτωση</string>
+    <string name="sky_snow_grains">Κόκκοι χιονιού</string>
+    <string name="sky_showers">Μπόρες</string>
+    <string name="sky_snow_showers">Χιονομπόρες</string>
+    <string name="sky_thunderstorm">Καταιγίδα</string>
+</resources>

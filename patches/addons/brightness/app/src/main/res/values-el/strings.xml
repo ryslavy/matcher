@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Φωτεινότητα</string>
+    <string name="quick_brightness">Φωτεινότητα %1$d%%</string>
+    <string name="quick_night_brightness">Νυχτερινή φωτεινότητα %1$d%%</string>
+    <string name="quick_hint">◀ ▶ ρύθμιση · OK κλείσιμο</string>
+    <string name="channel_name">Χαμήλωμα οθόνης</string>
+    <string name="notification_text">Η οθόνη είναι χαμηλωμένη. Ανοίξτε τη Φωτεινότητα για αλλαγή ή απενεργοποίηση.</string>
+
+    <string name="perm_title">Εμφάνιση πάνω από άλλες εφαρμογές</string>
+    <string name="perm_detail">Απαιτείται για το χαμήλωμα άλλων εφαρμογών. Το OK ανοίγει τη ρύθμιση.</string>
+    <string name="perm_denied">Δεν επιτράπηκε</string>
+    <string name="perm_no_screen">Αυτή η TV δεν διαθέτει οθόνη για αυτή τη ρύθμιση. Από υπολογιστή: adb shell appops set %1$s SYSTEM_ALERT_WINDOW allow</string>
+    <string name="row_dimming">Χαμήλωμα οθόνης</string>
+    <string name="row_dimming_detail">Η απενεργοποίηση επαναφέρει αμέσως την οθόνη στο κανονικό. Οι παρακάτω ρυθμίσεις διατηρούνται.</string>
+    <string name="row_brightness">Φωτεινότητα</string>
+    <string name="row_brightness_detail">Πόσο φωτεινή είναι η εικόνα εκτός νυχτερινής λειτουργίας.</string>
+    <string name="row_night_mode">Νυχτερινή λειτουργία</string>
+    <string name="row_night_brightness">Νυχτερινή φωτεινότητα</string>
+    <string name="row_night_brightness_detail">Πόσο φωτεινή είναι η εικόνα στη νυχτερινή λειτουργία.</string>
+    <string name="row_warmth">Θερμότητα</string>
+    <string name="row_warmth_detail">Μόνο στη νυχτερινή λειτουργία: λιγότερο μπλε, πιο ζεστή εικόνα.</string>
+    <string name="row_night_starts">Έναρξη νύχτας</string>
+    <string name="row_night_starts_detail">Έναρξη προγραμματισμένης νυχτερινής λειτουργίας. ◀ ▶ μετακινεί κατά 15 λεπτά.</string>
+    <string name="row_night_ends">Λήξη νύχτας</string>
+    <string name="row_night_ends_detail">Επιστροφή στη φωτεινότητα ημέρας.</string>
+    <string name="row_tv_picture">Εικόνα TV τη νύχτα</string>
+    <string name="row_tv_picture_detail">Χαμηλώνει επίσης τον οπίσθιο φωτισμό, την αντίθεση και τη φωτεινότητα της ίδιας της TV τη νύχτα και επαναφέρει τις τιμές ημέρας το πρωί.</string>
+    <string name="row_tv_perm">Έλεγχος εικόνας TV</string>
+    <string name="row_tv_perm_detail">Η TV ρωτά μία φορά αν η εφαρμογή επιτρέπεται να αλλάζει τις ρυθμίσεις εικόνας. Το OK στέλνει το αίτημα.</string>
+    <string name="row_tv_backlight">Νυχτερινός οπίσθιος φωτισμός</string>
+    <string name="row_tv_backlight_detail">Ο οπίσθιος φωτισμός της TV: το φως που εκπέμπει το πάνελ.</string>
+    <string name="row_tv_contrast">Νυχτερινή αντίθεση</string>
+    <string name="row_tv_contrast_detail">Η αντίθεση της TV. Χαμηλότερη τιμή μειώνει τη φωτεινότητα του λευκού.</string>
+    <string name="row_tv_brightness">Νυχτερινή φωτεινότητα TV</string>
+    <string name="row_tv_brightness_detail">Η φωτεινότητα της TV. Χαμηλότερη τιμή σκουραίνει τις σκιές.</string>
+    <string name="row_tv_dynamic">Νυχτερινός δυναμικός φωτισμός</string>
+    <string name="row_tv_dynamic_detail">Η TV χαμηλώνει ακόμη περισσότερο τον οπίσθιο φωτισμό σε σκοτεινές σκηνές.</string>
+    <string name="row_tv_take">Χρήση τρέχουσας εικόνας TV</string>
+    <string name="row_tv_take_detail">Λαμβάνει τις τρέχουσες τιμές από το μενού εικόνας της TV ως νυχτερινές.</string>
+    <string name="val_reading">Ανάγνωση…</string>
+    <string name="val_taken">Ελήφθη</string>
+    <string name="val_on">Ενεργό</string>
+    <string name="val_off">Ανενεργό</string>
+    <string name="val_scheduled">Προγραμματισμένο</string>
+    <string name="night_detail_scheduled">Κάθε μέρα μεταξύ των παρακάτω ωρών.</string>
+    <string name="night_detail_on">Τώρα, μέχρι να απενεργοποιηθεί από εδώ.</string>
+    <string name="night_detail_off">Φωτεινότητα ημέρας όλη την ημέρα.</string>
+    <string name="status_off">Ανενεργό: η οθόνη είναι κανονική.</string>
+    <string name="status_no_perm">Ενεργό, αλλά δεν εφαρμόζεται μέχρι να επιτραπεί η εμφάνιση πάνω από άλλες εφαρμογές.</string>
+    <string name="status_night_now">Νυχτερινή λειτουργία τώρα: %1$d %%, θερμότητα %2$d %%.</string>
+    <string name="status_night_until">Νυχτερινή λειτουργία τώρα: %1$d %%, θερμότητα %2$d %%, έως %3$s.</string>
+    <string name="status_day_now">Τώρα: %1$d %%.</string>
+    <string name="status_day_until">Τώρα: %1$d %%. Νυχτερινή λειτουργία από %2$s.</string>
+</resources>

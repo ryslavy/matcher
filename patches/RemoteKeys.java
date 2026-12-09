@@ -505,8 +505,11 @@ final class RemoteKeys {
                 // launcher's own clock where the firmware has no such shortcut.
                 Intent dream = new Intent(Intent.ACTION_MAIN)
                         .setClassName("com.android.systemui", "com.android.systemui.Somnambulator");
-                if (ctx.getPackageManager().resolveActivity(dream, 0) == null) dream = new Intent(ctx, ClockActivity.class);
-                start(ctx, dream);
+                // Some Google TV 14 devices expose the native screensaver through the SLEEP action.
+                if (!start(ctx, dream)
+                        && !start(ctx, new Intent("com.google.android.pano.action.SLEEP"))) {
+                    start(ctx, new Intent(ctx, ClockActivity.class));
+                }
                 break;
             case "settings":
                 start(ctx, SystemSettings.intent(ctx, Settings.ACTION_SETTINGS));
@@ -533,10 +536,12 @@ final class RemoteKeys {
         return true;
     }
 
-    private static void start(Context ctx, Intent intent) {
+    private static boolean start(Context ctx, Intent intent) {
         try {
             ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
         } catch (ActivityNotFoundException | SecurityException ignored) {
+            return false;
         }
     }
 

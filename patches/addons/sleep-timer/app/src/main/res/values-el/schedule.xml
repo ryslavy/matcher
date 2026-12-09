@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sched_0">"Πρόγραμμα TV"</string>
+    <string name="sched_1">"Οι ώρες ανήκουν στην επιλεγμένη ημερολογιακή ημέρα. Οι περίοδοι εξαίρεσης αποκλείουν μόνο την αυτόματη αφύπνιση. Το Πίσω ακυρώνει τις μη αποθηκευμένες αλλαγές."</string>
+    <string name="sched_2">"Πρόγραμμα: ΕΝΕΡΓΟ"</string>
+    <string name="sched_3">"Πρόγραμμα: ΑΝΕΝΕΡΓΟ"</string>
+    <string name="sched_4">"+ Προσθήκη ώρας αφύπνισης / ύπνου"</string>
+    <string name="sched_5">"Χωρίς αφύπνιση: "</string>
+    <string name="sched_6">"Περίοδος εξαίρεσης αφύπνισης"</string>
+    <string name="sched_7">"Επεξεργασία ημερομηνιών"</string>
+    <string name="sched_8">"Διαγραφή"</string>
+    <string name="sched_9">"+ Προσθήκη περιόδου εξαίρεσης"</string>
+    <string name="sched_10">"Αποθήκευση"</string>
+    <string name="sched_11">"Αφύπνιση  "</string>
+    <string name="sched_12">"Ύπνος  "</string>
+    <string name="sched_13">"Προσθήκη συμβάντος"</string>
+    <string name="sched_14">"Αφύπνιση"</string>
+    <string name="sched_15">"Ύπνος"</string>
+    <string name="sched_16">"Ημέρες εβδομάδας"</string>
+    <string name="sched_17">"Ακύρωση"</string>
+    <string name="sched_18">"Ώρα"</string>
+    <string name="sched_19">"Επιλέξτε τουλάχιστον μία ημέρα"</string>
+    <string name="sched_20">"Η λήξη πρέπει να είναι ίδια ή μεταγενέστερη από την έναρξη"</string>
+    <string name="sched_21">"Τελευταία ημέρα (συμπεριλαμβάνεται)"</string>
+    <string name="sched_22">"Πρώτη ημέρα (συμπεριλαμβάνεται)"</string>
+    <string name="sched_23">"Δευτέρα"</string>
+    <string name="sched_24">"Τρίτη"</string>
+    <string name="sched_25">"Τετάρτη"</string>
+    <string name="sched_26">"Πέμπτη"</string>
+    <string name="sched_27">"Παρασκευή"</string>
+    <string name="sched_28">"Σάββατο"</string>
+    <string name="sched_29">"Κυριακή"</string>
+</resources>

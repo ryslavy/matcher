@@ -381,6 +381,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             openStartAppOnWake();
         }
     };
+    /** wait_storage: true until adopted/external USB storage has mounted or the 10 s timeout fires. */
+    private boolean waitingForStorage;
+    private final Runnable storageTimeout = this::onStorageMounted;
+    private final BroadcastReceiver storageReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            onStorageMounted();
+        }
+    };
     /** hidden_apps as the adapter sees them (config.xml or a theme's config.json): a hidden app gets no card either. */
     private Set<String> hiddenApps = Collections.emptySet();
     private List<Cards.Card> cards = Collections.emptyList();
@@ -1282,6 +1291,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             } else {
                 registerReceiver(wakeReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON));
             }
+        }
+        if (cfg.waitStorage) {
+            waitingForStorage = true;
+            IntentFilter storageFilter = new IntentFilter();
+            storageFilter.addAction(Intent.ACTION_MEDIA_MOUNTED);
+            storageFilter.addDataScheme("file");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(storageReceiver, storageFilter, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(storageReceiver, storageFilter);
+            }
+            handler.postDelayed(storageTimeout, 10_000L);
         }
 
         // From the application, not this activity: on Android 12 a ConnectivityManager keeps the context it was
@@ -2326,6 +2347,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    private void onStorageMounted() {
+        if (!waitingForStorage) return;
+        waitingForStorage = false;
+        handler.removeCallbacks(storageTimeout);
+        try {
+            unregisterReceiver(storageReceiver);
+        } catch (RuntimeException ignored) {
+        }
+        reloadApps(false);
+    }
+
     @Override
     protected void onDestroy() {
         if (currentInstance == this) currentInstance = null;
@@ -2351,6 +2383,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
+        if (waitingForStorage) {
+            handler.removeCallbacks(storageTimeout);
+            try {
+                unregisterReceiver(storageReceiver);
+            } catch (RuntimeException ignored) {
+            }
+            waitingForStorage = false;
+        }
         wallpaperPlayer.close();
         ConnectivityManager cm = getApplicationContext().getSystemService(ConnectivityManager.class);   // as registered
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);

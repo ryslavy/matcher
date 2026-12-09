@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ώρες ησυχίας</string>
+    <string name="channel_name">Όριο έντασης</string>
+    <string name="notification_text">Διατήρηση της έντασης κάτω από το όριο. Ανοίξτε τις Ώρες ησυχίας για αλλαγή.</string>
+
+    <string name="row_quiet_hours">Ώρες ησυχίας</string>
+    <string name="row_volume_cap">Όριο έντασης</string>
+    <string name="row_volume_cap_detail">Η μέγιστη ένταση της TV κατά τις ώρες ησυχίας.</string>
+    <string name="row_volume_cap_step">Η μέγιστη ένταση της TV κατά τις ώρες ησυχίας: επίπεδο %1$d από %2$d.</string>
+    <string name="row_starts">Έναρξη</string>
+    <string name="row_starts_detail">◀ ▶ μετακινεί κατά 15 λεπτά.</string>
+    <string name="row_ends">Λήξη</string>
+    <string name="row_headphones">Ακουστικά</string>
+    <string name="row_headphones_detail">Τα ακουστικά δεν ενοχλούν το δωμάτιο, οπότε μπορούν να παίζουν πιο δυνατά.</string>
+    <string name="val_off">Ανενεργό</string>
+    <string name="val_always">Πάντα</string>
+    <string name="val_scheduled">Προγραμματισμένο</string>
+    <string name="mode_detail_scheduled">Κάθε μέρα μεταξύ των παρακάτω ωρών.</string>
+    <string name="mode_detail_always">Το όριο ισχύει όλη την ημέρα.</string>
+    <string name="mode_detail_off">Χωρίς όριο.</string>
+    <string name="val_no_cap">Χωρίς όριο</string>
+    <string name="val_capped_too">Με όριο επίσης</string>
+    <string name="status_fixed_volume">Η ένταση αυτής της TV είναι σταθερή (HDMI ARC ή ενισχυτής), οπότε το Android δεν μπορεί να την περιορίσει.</string>
+    <string name="status_off">Ένταση %1$d από %2$d. Οι ώρες ησυχίας είναι ανενεργές.</string>
+    <string name="status_capped">Ένταση %1$d από %2$d. Περιορισμένη στο %3$d.</string>
+    <string name="status_capped_until">Ένταση %1$d από %2$d. Περιορισμένη στο %3$d έως %4$s.</string>
+    <string name="status_capped_hp">Ένταση %1$d από %2$d. Περιορισμένη στο %3$d. Ακουστικά: χωρίς όριο.</string>
+    <string name="status_capped_until_hp">Ένταση %1$d από %2$d. Περιορισμένη στο %3$d έως %4$s. Ακουστικά: χωρίς όριο.</string>
+    <string name="status_from">Ένταση %1$d από %2$d. Ώρες ησυχίας από %3$s.</string>
+</resources>

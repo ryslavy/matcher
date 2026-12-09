@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tihe ure</string>
+    <string name="channel_name">Omejitev glasnosti</string>
+    <string name="notification_text">Glasnost ostaja pod omejitvijo. Odprite Tihe ure za spremembo.</string>
+
+    <string name="row_quiet_hours">Tihe ure</string>
+    <string name="row_volume_cap">Omejitev glasnosti</string>
+    <string name="row_volume_cap_detail">Največja dovoljena glasnost TV med tihimi urami.</string>
+    <string name="row_volume_cap_step">Največja dovoljena glasnost TV med tihimi urami: stopnja %1$d od %2$d.</string>
+    <string name="row_starts">Začetek</string>
+    <string name="row_starts_detail">◀ ▶ premakne za 15 minut.</string>
+    <string name="row_ends">Konec</string>
+    <string name="row_headphones">Slušalke</string>
+    <string name="row_headphones_detail">Slušalke ne zbudijo nikogar v sobi, zato so lahko glasnejše.</string>
+    <string name="val_off">Izklopljeno</string>
+    <string name="val_always">Vedno</string>
+    <string name="val_scheduled">Po urniku</string>
+    <string name="mode_detail_scheduled">Vsak dan med spodnjima urama.</string>
+    <string name="mode_detail_always">Omejitev velja ves dan.</string>
+    <string name="mode_detail_off">Brez omejitve.</string>
+    <string name="val_no_cap">Brez omejitve</string>
+    <string name="val_capped_too">Prav tako omejeno</string>
+    <string name="status_fixed_volume">Glasnost tega TV je fiksna (HDMI ARC ali ojačevalnik), zato je Android ne more omejiti.</string>
+    <string name="status_off">Glasnost %1$d od %2$d. Tihe ure so izklopljene.</string>
+    <string name="status_capped">Glasnost %1$d od %2$d. Omejeno na %3$d.</string>
+    <string name="status_capped_until">Glasnost %1$d od %2$d. Omejeno na %3$d do %4$s.</string>
+    <string name="status_capped_hp">Glasnost %1$d od %2$d. Omejeno na %3$d. Slušalke: brez omejitve.</string>
+    <string name="status_capped_until_hp">Glasnost %1$d od %2$d. Omejeno na %3$d do %4$s. Slušalke: brez omejitve.</string>
+    <string name="status_from">Glasnost %1$d od %2$d. Tihe ure od %3$s.</string>
+</resources>

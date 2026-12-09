@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sched_0">"Urnik TV"</string>
+    <string name="sched_1">"Časi veljajo za izbrani koledarski dan. Izjeme blokirajo samo samodejno prebujanje. Nazaj prekliče neshranjene spremembe."</string>
+    <string name="sched_2">"Urnik: VKLOPLJEN"</string>
+    <string name="sched_3">"Urnik: IZKLOPLJEN"</string>
+    <string name="sched_4">"+ Dodaj čas prebujanja / spanja"</string>
+    <string name="sched_5">"Brez prebujanja: "</string>
+    <string name="sched_6">"Obdobje brez prebujanja"</string>
+    <string name="sched_7">"Uredi datume"</string>
+    <string name="sched_8">"Izbriši"</string>
+    <string name="sched_9">"+ Dodaj obdobje izjeme"</string>
+    <string name="sched_10">"Shrani"</string>
+    <string name="sched_11">"Prebujanje  "</string>
+    <string name="sched_12">"Spanje  "</string>
+    <string name="sched_13">"Dodaj dogodek"</string>
+    <string name="sched_14">"Prebujanje"</string>
+    <string name="sched_15">"Spanje"</string>
+    <string name="sched_16">"Dnevi v tednu"</string>
+    <string name="sched_17">"Prekliči"</string>
+    <string name="sched_18">"Čas"</string>
+    <string name="sched_19">"Izberite vsaj en dan"</string>
+    <string name="sched_20">"Konec mora biti na začetni dan ali po njem"</string>
+    <string name="sched_21">"Zadnji dan (vključno)"</string>
+    <string name="sched_22">"Prvi dan (vključno)"</string>
+    <string name="sched_23">"Ponedeljek"</string>
+    <string name="sched_24">"Torek"</string>
+    <string name="sched_25">"Sreda"</string>
+    <string name="sched_26">"Četrtek"</string>
+    <string name="sched_27">"Petek"</string>
+    <string name="sched_28">"Sobota"</string>
+    <string name="sched_29">"Nedelja"</string>
+</resources>

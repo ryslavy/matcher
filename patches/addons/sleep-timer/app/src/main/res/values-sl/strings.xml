@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Časovnik spanja</string>
+    <string name="hint">Izberite, kdaj gre TV v stanje pripravljenosti. Minuto prej se prikaže opozorilo.</string>
+    <string name="in_minutes">%1$d min</string>
+    <string name="cancel">Prekliči časovnik</string>
+    <string name="state_off">Časovnik ni nastavljen.</string>
+    <string name="state_on">Pripravljenost ob %1$s.</string>
+    <string name="no_service">Storitev Dostopnosti za Časovnik spanja je izklopljena (zaženite namestitveno skripto).</string>
+    <string name="warning_title">TV se izklaplja</string>
+    <string name="warning_seconds">čez %1$d s</string>
+    <string name="more">Še 15 minut</string>
+    <string name="now">Izklopi zdaj</string>
+    <string name="service_label">Časovnik spanja</string>
+    <string name="quick_hint">◀ ▶ izberi čas · OK zapri</string>
+    <string name="service_description">Samo preklopi TV v stanje pripravljenosti, ko se Časovnik spanja izteče. Ne bere zaslona.</string>
+    <string name="schedule_row">Urnik</string>
+</resources>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Παγκόσμιο ρολόι</string>
+    <string name="add_city">Προσθήκη πόλης</string>
+    <string name="clock_format">Μορφή ώρας</string>
+    <string name="local">Τοπική</string>
+    <string name="search_city">Πόλη ή ζώνη ώρας</string>
+    <string name="search_hint">Πατήστε OK για πληκτρολόγηση· Κάτω για επιλογή πόλης</string>
+    <string name="no_cities">Δεν βρέθηκαν πόλεις</string>
+    <string name="change_city">Αλλαγή πόλης</string>
+    <string name="move_earlier">Μετακίνηση νωρίτερα</string>
+    <string name="move_later">Μετακίνηση αργότερα</string>
+    <string name="remove_city">Αφαίρεση πόλης</string>
+    <string name="city_limit">Επιλέξτε έως έξι ρολόγια</string>
+    <string name="already_shown">Αυτό το ρολόι εμφανίζεται ήδη</string>
+    <string name="same_day">Ίδια ημέρα με την τοπική</string>
+    <string name="tomorrow">Αύριο σε αυτή την πόλη</string>
+    <string name="yesterday">Χθες σε αυτή την πόλη</string>
+    <plurals name="day_difference">
+        <item quantity="one">%1$+d ημέρα από την τοπική</item>
+        <item quantity="other">%1$+d ημέρες από την τοπική</item>
+    </plurals>
+    <string name="local_reference">Ημερομηνίες σε σύγκριση με %1$s</string>
+    <string name="controls">Βέλη: πλοήγηση · OK: επιλογές πόλης · Πίσω: επιστροφή</string>
+    <string name="format_system">Χρήση ρύθμισης TV</string>
+    <string name="format_12">12ωρη μορφή</string>
+    <string name="format_24">24ωρη μορφή</string>
+    <string name="close">Κλείσιμο</string>
+    <string name="screensaver">Προφύλαξη οθόνης</string>
+    <string name="preview">Προεπισκόπηση · οποιοδήποτε κουμπί επιστρέφει</string>
+    <string name="background_option">Φόντο: %1$s</string>
+    <string name="motion_option">Κίνηση: %1$s</string>
+    <string name="brightness_option">Φωτεινότητα ρολογιού: %1$s</string>
+    <string name="gradient">Διαβάθμιση ουρανού</string>
+    <string name="plain">Μαύρο</string>
+    <string name="motion_on">Ενεργή</string>
+    <string name="motion_reduced">Μειωμένη (στατικό)</string>
+    <string name="clock_brightness">Φωτεινότητα ρολογιού</string>
+    <string name="dim">Χαμηλή</string>
+    <string name="medium">Μεσαία</string>
+    <string name="bright">Φωτεινή</string>
+    <string name="tv_screensaver_settings">Ρυθμίσεις προφύλαξης οθόνης TV</string>
+    <string name="screensaver_unavailable">Αυτή η TV δεν παρέχει ρυθμίσεις προφύλαξης οθόνης. Η προεπισκόπηση παραμένει διαθέσιμη.</string>
+    <string name="background">Φόντο</string>
+    <string name="starfield">Έναστρος ουρανός</string>
+    <string name="world_map">Παγκόσμιος χάρτης</string>
+    <string name="zone_detail">%1$s · %2$s</string>
+</resources>

@@ -22,7 +22,7 @@ jobs:
   build-release:
     runs-on: ubuntu-latest
     env:
-      UPSTREAM_REF: be6087056a1c7d4f08f3f1cc778d92374d86ef27
+      UPSTREAM_REF: e48b61303a96f5b1af30b9b879355d3d8863c72a
 
     steps:
       - name: Checkout Matcher
@@ -86,6 +86,7 @@ jobs:
           cp -f patches/network_security_config.xml "$L/main/res/xml/network_security_config.xml"
           cp -f patches/home_key_service.xml "$L/main/res/xml/home_key_service.xml"
           cp -f patches/locales_config.xml "$L/main/res/xml/locales_config.xml"
+          [ -f patches/dream_matcher.xml ] && cp -f patches/dream_matcher.xml "$L/main/res/xml/dream_matcher.xml"
           for c in pill_text.xml pill_icon_online.xml pill_icon_offline.xml pill_icon_no_internet.xml; do
             cp -f "patches/$c" "$L/main/res/color/$c"
           done
@@ -119,14 +120,14 @@ jobs:
           done
           cp -f patches/activity_main-iw.xml "$L/main/res/layout-iw/activity_main.xml"
           cp -f patches/dream_clock.xml "$L/main/res/layout-iw/dream_clock.xml"
-          # Overlay all 31 Matcher locale files cleanly beside upstream strings.xml (incl. values-sk/strings.xml)
+          # Overlay all 36 Matcher locale files cleanly beside upstream strings.xml
           for locdir in patches/locales/values*; do
             [ -d "$locdir" ] || continue
             bname="$(basename "$locdir")"
             mkdir -p "$L/main/res/$bname"
             cp -f "$locdir"/*.xml "$L/main/res/$bname/"
           done
-          # Mirror patched add-ons (including all 31 add-on locales)
+          # Mirror patched add-ons (including all 36 add-on locales)
           if [ -d patches/addons ]; then
             cp -rf patches/addons/* cleanyourtv/addons/
           fi
@@ -273,7 +274,7 @@ jobs:
               "repo": repo,
               "tag": tag,
               "version": ver,
-              "notes": f"Matcher {tag} universal signed release (33 locales across launcher & all 9 add-ons).",
+              "notes": f"Matcher {tag} universal signed release (36 locales across launcher & all 9 add-ons).",
               "launcher": {
                   "packageName": "com.gathin.tvhome",
                   "version": ver,

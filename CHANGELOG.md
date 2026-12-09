@@ -4,6 +4,37 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.2.9` — CleanYourTV `v3.7.0` Sync, 36 Languages (`ja`/`el`/`sl`), Netflix/YouTube Glow Fix, Adopted USB `wait_storage`, Sleep Timer Late-Alarm Fix & Multi-User Safety Guards
+
+### Highlights
+- **36 Languages Across Launcher & All 9 Add-ons (`values-ja`, `values-el`, `values-sl`, `locales_config.xml`, `LocaleIntegrityTest`, `validate-addon-locales.py`):**
+  - Added full native **Japanese (`ja`)**, **Greek (`el`)**, and **Slovenian (`sl`)** translations across Matcher Launcher (`strings_matcher.xml`) and all 9 modular GlassKit add-ons (`315/315` add-on locale resource sets + `36` launcher locales validated, `0` BOM, `100%` placeholder & CLDR plural parity).
+  - Rebased cleanly onto upstream **CleanYourTV `v3.7.0`** (`e48b6130`), upgrading Slovak (`sk`), Latin American Spanish (`es-419`), and European Portuguese (`pt-PT`) base strings directly from upstream.
+- **Vivid Netflix & YouTube Ambient Glow Fix (`AppAdapter`, `VividColorTest` — CleanYourTV PR #4675):**
+  - Increased `AppAdapter.vividColor()` sampling resolution from `12×12` to `32×32` so thin red logos on white banners (Netflix, YouTube) preserve saturated red accents instead of averaging out to neutral grey.
+- **Sleep Timer Late-Alarm Reliability Fix (`sleep-timer`: `AlarmReceiver`, `Timer` — CleanYourTV PR #4515):**
+  - Added a 10-minute grace window (`Timer.due()`) and single-retry 60-second warning (`Timer.retryOnce()`) so Android TV devices under Doze or without exact-alarm grants no longer silently drop late sleep alarms and leave the TV on overnight.
+- **Adopted USB Storage Support (`wait_storage` — CleanYourTV PR #4843):**
+  - Added opt-in `wait_storage` switch (`Config`, `MainActivity`, `launcher-config.xml`, `WaitStorageTest`) so apps installed on adopted external USB storage automatically refresh once `ACTION_MEDIA_MOUNTED` fires (or after a 10 s timeout) without delaying Home startup.
+- **Fire TV Appstore Tile & Google TV 14 Native Screensaver Fallback (`AndroidManifest`, `AppAdapter`, `RemoteKeys` — CleanYourTV PR #4658, #4813, #4698):**
+  - Added Fire TV Appstore (`com.amazon.venezia`) discovery & launch support honoring custom `launch_actions` overrides.
+  - Added `com.google.android.pano.action.SLEEP` fallback before `ClockActivity` in `RemoteKeys` for Google TV 14 devices whose native screensaver uses the Pano sleep action.
+- **Hardware Safety Guards & Add-on Permission Polish (`LocalAdbClient`, `V128FeaturesTest`, upstream installers — CleanYourTV PR #4132, #4817):**
+  - Added the **Skyworth/Coocaa multi-user crash guard** (`com.smartdevice.global.service` + `2+` Android users → keeps `launcherx` untouched and directs to Accessibility redirect instead of triggering RescueParty resets).
+  - Verified Amlogic (`com.droidlogic.mboxlauncher`) & Coocaa (`com.coocaa.tvhome`) stock launcher recognition and wired Matcher Radio (`com.ryslavy.matcher.radio`) `APP_AUTO_START` into 1-click `LocalAdbClient` permission repair.
+
+### Feature → Files Map (`v1.2.9`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **36 Languages (`ja`, `el`, `sl` + upstream `v3.7.0` `sk`/`es-419`/`pt-PT`)** | `locales_config.xml`, `LocaleIntegrityTest.java`, `patches/locales/values-{ja,el,sl}/strings_matcher.xml`, `patches/addons/*/…/values-{ja,el,sl}/*.xml`, `tools/validate-addon-locales.py` | Yes (all 9 add-ons) |
+| **Netflix/YouTube `32×32` Vivid Ambient Glow Fix** | `AppAdapter.java` (+ upstream `VividColorTest.java`) | No |
+| **Sleep Timer Late-Alarm Fix & CleanYourTV `v3.7.0` Base Sync** | `.github/workflows/release.yml` (`UPSTREAM_REF=e48b6130`) | Yes (`sleep-timer`, `bluetooth-connect`, `brightness`, `headphones`) |
+| **Adopted USB `wait_storage` Switch** | `Config.java`, `MainActivity.java`, `launcher-config.xml` (+ upstream `WaitStorageTest.java`) | No |
+| **Fire TV Appstore Tile & Google TV 14 Screensaver Fallback** | `AndroidManifest.xml`, `AppAdapter.java`, `RemoteKeys.java` | No |
+| **Skyworth/Coocaa Multi-User & Amlogic Safety Guards + Radio Repair** | `LocalAdbClient.java`, `V128FeaturesTest.java` | No |
+
+---
+
 ## `v1.2.8` — Scrollable Overflow Dock, Interactive System Screensaver, Full Mouse/Air-Mouse Support, 6 GPU Window Animations & Post-Update Reliability Fixes
 
 ### Highlights

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Χρονοδιακόπτης ύπνου</string>
+    <string name="hint">Επιλέξτε πότε η TV θα μπει σε αναμονή. Εμφανίζεται προειδοποίηση ένα λεπτό πριν.</string>
+    <string name="in_minutes">%1$d λεπ.</string>
+    <string name="cancel">Ακύρωση χρονοδιακόπτη</string>
+    <string name="state_off">Δεν έχει οριστεί χρονοδιακόπτης.</string>
+    <string name="state_on">Αναμονή στις %1$s.</string>
+    <string name="no_service">Η υπηρεσία προσβασιμότητας του Χρονοδιακόπτη ύπνου είναι ανενεργή (εκτελέστε το σενάριο εγκατάστασης).</string>
+    <string name="warning_title">Η TV απενεργοποιείται</string>
+    <string name="warning_seconds">σε %1$d δευτερόλεπτα</string>
+    <string name="more">15 λεπτά ακόμη</string>
+    <string name="now">Απενεργοποίηση τώρα</string>
+    <string name="service_label">Χρονοδιακόπτης ύπνου</string>
+    <string name="quick_hint">◀ ▶ επιλογή χρόνου · OK κλείσιμο</string>
+    <string name="service_description">Θέτει μόνο την TV σε αναμονή όταν λήξει ο Χρονοδιακόπτης ύπνου. Δεν διαβάζει την οθόνη.</string>
+    <string name="schedule_row">Πρόγραμμα</string>
+</resources>

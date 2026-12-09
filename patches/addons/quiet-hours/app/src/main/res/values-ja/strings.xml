@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">静音タイム</string>
+    <string name="channel_name">音量上限</string>
+    <string name="notification_text">音量を上限以下に保っています。変更するには「静音タイム」を開いてください。</string>
+
+    <string name="row_quiet_hours">静音タイム</string>
+    <string name="row_volume_cap">音量上限</string>
+    <string name="row_volume_cap_detail">静音タイム中にTVが再生できる最大音量です。</string>
+    <string name="row_volume_cap_step">静音タイム中の最大音量: %1$d / %2$d 段階</string>
+    <string name="row_starts">開始時刻</string>
+    <string name="row_starts_detail">◀ ▶ で15分ずつ変更できます。</string>
+    <string name="row_ends">終了時刻</string>
+    <string name="row_headphones">ヘッドホン</string>
+    <string name="row_headphones_detail">ヘッドホンは部屋に音が漏れないため、上限を超えて上げられます。</string>
+    <string name="val_off">オフ</string>
+    <string name="val_always">常時</string>
+    <string name="val_scheduled">スケジュール</string>
+    <string name="mode_detail_scheduled">毎日、下の時間帯に適用されます。</string>
+    <string name="mode_detail_always">終日、音量上限を適用します。</string>
+    <string name="mode_detail_off">上限なし。</string>
+    <string name="val_no_cap">上限なし</string>
+    <string name="val_capped_too">上限を適用</string>
+    <string name="status_fixed_volume">このTVの音量は固定出力（HDMI ARCまたはアンプ）のため、Android側で制限できません。</string>
+    <string name="status_off">音量 %1$d / %2$d。静音タイムはオフです。</string>
+    <string name="status_capped">音量 %1$d / %2$d。上限 %3$d に制限中。</string>
+    <string name="status_capped_until">音量 %1$d / %2$d。%4$sまで上限 %3$d に制限中。</string>
+    <string name="status_capped_hp">音量 %1$d / %2$d。上限 %3$d に制限中（ヘッドホンは上限なし）。</string>
+    <string name="status_capped_until_hp">音量 %1$d / %2$d。%4$sまで上限 %3$d に制限中（ヘッドホンは上限なし）。</string>
+    <string name="status_from">音量 %1$d / %2$d。%3$sから静音タイム。</string>
+</resources>

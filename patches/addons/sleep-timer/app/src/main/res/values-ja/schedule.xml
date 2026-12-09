@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sched_0">"TVスケジュール"</string>
+    <string name="sched_1">"時刻は選択した曜日に適用されます。除外期間は自動起動のみを停止します。戻るで未保存の変更を取り消します。"</string>
+    <string name="sched_2">"スケジュール: オン"</string>
+    <string name="sched_3">"スケジュール: オフ"</string>
+    <string name="sched_4">"+ 起動 / スリープ時刻を追加"</string>
+    <string name="sched_5">"自動起動なし："</string>
+    <string name="sched_6">"自動起動の除外期間"</string>
+    <string name="sched_7">"日付を編集"</string>
+    <string name="sched_8">"削除"</string>
+    <string name="sched_9">"+ 除外期間を追加"</string>
+    <string name="sched_10">"保存"</string>
+    <string name="sched_11">"起動  "</string>
+    <string name="sched_12">"スリープ  "</string>
+    <string name="sched_13">"イベントを追加"</string>
+    <string name="sched_14">"起動"</string>
+    <string name="sched_15">"スリープ"</string>
+    <string name="sched_16">"曜日"</string>
+    <string name="sched_17">"キャンセル"</string>
+    <string name="sched_18">"時刻"</string>
+    <string name="sched_19">"曜日を1つ以上選択してください"</string>
+    <string name="sched_20">"終了日は開始日以降にしてください"</string>
+    <string name="sched_21">"最終日（含む）"</string>
+    <string name="sched_22">"開始日（含む）"</string>
+    <string name="sched_23">"月曜日"</string>
+    <string name="sched_24">"火曜日"</string>
+    <string name="sched_25">"水曜日"</string>
+    <string name="sched_26">"木曜日"</string>
+    <string name="sched_27">"金曜日"</string>
+    <string name="sched_28">"土曜日"</string>
+    <string name="sched_29">"日曜日"</string>
+</resources>

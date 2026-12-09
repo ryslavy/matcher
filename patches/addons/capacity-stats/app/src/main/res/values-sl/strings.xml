@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stanje zmogljivosti</string>
+    <string name="loading">Branje števcev…</string>
+    <string name="unavailable">Podatki niso na voljo</string>
+    <string name="back">Nazaj</string>
+    <string name="memory">Prosti RAM: %1$s</string>
+    <string name="memory_used">Zasedeni RAM: %1$s</string>
+    <string name="storage">Prosta shramba: %1$s</string>
+    <string name="note">Prosti RAM vključuje sprostljivi predpomnilnik; zasedeni RAM je skupni minus prosti pomnilnik. Shramba se nanaša na podatkovni datotečni sistem.</string>
+</resources>

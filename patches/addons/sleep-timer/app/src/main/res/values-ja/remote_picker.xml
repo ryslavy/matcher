@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hours">"時"</string>
+    <string name="remote_minutes">"分"</string>
+    <string name="remote_day">"日"</string>
+    <string name="remote_month">"月"</string>
+    <string name="remote_year">"年"</string>
+    <string name="remote_hint">"左右: 項目 · 上下: 値 · OK: 次へ · 戻る: キャンセル"</string>
+    <string name="remote_page_hint">"矢印キーで行を選び、OKを押します。変更は保存後に反映されます。"</string>
+    <string name="remote_events">"毎週のイベント"</string>
+    <string name="remote_exclusions">"自動起動を行わない期間"</string>
+    <string name="remote_wake_time">"起動時刻"</string>
+    <string name="remote_sleep_time">"スリープ時刻"</string>
+</resources>

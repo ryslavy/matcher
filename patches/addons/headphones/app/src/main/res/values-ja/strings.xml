@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ヘッドホン</string>
+    <string name="plays_through">現在の音声出力先: %1$s</string>
+    <string name="output_speakers">TVスピーカー</string>
+    <string name="output_fixed">TVの外部音声出力（HDMI ARCまたは光デジタル）</string>
+    <string name="allow_title">Bluetoothアクセスを許可</string>
+    <string name="allow_detail">ヘッドホン一覧の表示と切断の検知に必要です。OKで許可を求めます。</string>
+    <string name="not_allowed">未許可</string>
+    <string name="pair_title">ヘッドホンをペアリング・接続</string>
+    <string name="pair_detail">TVのBluetooth設定を開きます。先にヘッドホンをペアリングモードにしてください。</string>
+    <string name="guard_title">切断時に自動で消音</string>
+    <string name="guard_detail">ヘッドホン切断時に再生を一時停止し、TVスピーカーをミュートして室内に音が漏れないようにします。再接続するとミュートを解除します。</string>
+    <string name="guard_detail_fixed">ヘッドホン切断時に再生を一時停止します。このTVの音量は固定出力（ARCまたはアンプ）のため、スピーカーのミュートは行えません。</string>
+    <string name="on">オン</string>
+    <string name="off">オフ</string>
+    <string name="unmute_title">スピーカーのミュートを解除</string>
+    <string name="unmute_detail">ヘッドホン切断時にミュートされました。</string>
+    <string name="muted">ミュート中</string>
+    <string name="heading_paired">ペアリング済みのヘッドホン・スピーカー</string>
+    <string name="no_bluetooth">このTVにはBluetoothがありません</string>
+    <string name="bluetooth_off">Bluetoothがオフです</string>
+    <string name="bluetooth_off_detail">TVの設定でオンにしてください。</string>
+    <string name="none_yet">まだ登録されていません</string>
+    <string name="none_yet_detail">上の項目からペアリングしてください。</string>
+    <string name="connected">接続済み</string>
+    <string name="connected_battery">接続済み、バッテリー %1$s</string>
+    <string name="not_connected_detail">未接続。OKでBluetooth設定を開いて接続します。</string>
+    <string name="unnamed">名称未設定のデバイス</string>
+    <string name="heading_several">複数ヘッドホンの同時接続</string>
+    <string name="sharing_one_pair">このTVが同時に音声を送信できるBluetoothヘッドホンは1台です。2台同時に使う場合は、TVのイヤホン端子または光デジタル出力にデュアルリンク対応Bluetoothトランスミッターを接続してください。</string>
+    <string name="sharing_auracast">このTVは複数のLE Audio（Auracast）ヘッドホンへ同時にブロードキャストできます。TVのBluetooth設定から共有を開始してください。</string>
+    <string name="sharing_no_broadcast">このTVが同時に音声を送信できるBluetoothヘッドホンは1台のみで、LE Audioブロードキャストには対応していません。2台同時に使う場合は、TVのイヤホン端子または光デジタル出力にデュアルリンク対応Bluetoothトランスミッターを接続してください。</string>
+</resources>

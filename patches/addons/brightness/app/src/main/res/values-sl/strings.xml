@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Svetlost</string>
+    <string name="quick_brightness">Svetlost %1$d%%</string>
+    <string name="quick_night_brightness">Nočna svetlost %1$d%%</string>
+    <string name="quick_hint">◀ ▶ prilagodi · OK zapri</string>
+    <string name="channel_name">Zatemnitev zaslona</string>
+    <string name="notification_text">Zaslon je zatemnjen. Odprite Svetlost za spremembo ali izklop.</string>
+
+    <string name="perm_title">Dovoli prikaz prek drugih aplikacij</string>
+    <string name="perm_detail">Potrebno za zatemnitev drugih aplikacij. OK odpre nastavitve.</string>
+    <string name="perm_denied">Ni dovoljeno</string>
+    <string name="perm_no_screen">Ta TV nima zaslona za to nastavitev. Z računalnika: adb shell appops set %1$s SYSTEM_ALERT_WINDOW allow</string>
+    <string name="row_dimming">Zatemnitev</string>
+    <string name="row_dimming_detail">Izklop takoj povrne običajen zaslon. Spodnje nastavitve se ohranijo.</string>
+    <string name="row_brightness">Svetlost</string>
+    <string name="row_brightness_detail">Kako svetla je slika zunaj nočnega načina.</string>
+    <string name="row_night_mode">Nočni način</string>
+    <string name="row_night_brightness">Nočna svetlost</string>
+    <string name="row_night_brightness_detail">Kako svetla je slika v nočnem načinu.</string>
+    <string name="row_warmth">Toplina barv</string>
+    <string name="row_warmth_detail">Samo v nočnem načinu: manj modre, toplejša slika.</string>
+    <string name="row_night_starts">Začetek noči</string>
+    <string name="row_night_starts_detail">Začetek načrtovanega nočnega načina. ◀ ▶ premakne za 15 minut.</string>
+    <string name="row_night_ends">Konec noči</string>
+    <string name="row_night_ends_detail">Vrnitev na dnevno svetlost.</string>
+    <string name="row_tv_picture">Slika TV ponoči</string>
+    <string name="row_tv_picture_detail">Ponoči zniža tudi lastno osvetlitev ozadja, kontrast in svetlost TV ter zjutraj povrne dnevne vrednosti.</string>
+    <string name="row_tv_perm">Dovoli upravljanje slike TV</string>
+    <string name="row_tv_perm_detail">TV enkrat vpraša, ali sme ta aplikacija spreminjati nastavitve slike. OK sproži zahtevo.</string>
+    <string name="row_tv_backlight">Nočna osvetlitev ozadja</string>
+    <string name="row_tv_backlight_detail">Osvetlitev ozadja TV: svetloba, ki jo oddaja zaslon.</string>
+    <string name="row_tv_contrast">Nočni kontrast</string>
+    <string name="row_tv_contrast_detail">Kontrast TV. Nižja vrednost zatemni bele tone.</string>
+    <string name="row_tv_brightness">Nočna svetlost TV</string>
+    <string name="row_tv_brightness_detail">Svetlost TV. Nižja vrednost potemni sence.</string>
+    <string name="row_tv_dynamic">Nočna dinamična osvetlitev</string>
+    <string name="row_tv_dynamic_detail">TV pri temnih prizorih dodatno zniža osvetlitev ozadja.</string>
+    <string name="row_tv_take">Uporabi trenutno sliko TV</string>
+    <string name="row_tv_take_detail">Prevzame trenutne vrednosti iz menija slike TV kot nočne vrednosti.</string>
+    <string name="val_reading">Branje…</string>
+    <string name="val_taken">Prevzeto</string>
+    <string name="val_on">Vklopljeno</string>
+    <string name="val_off">Izklopljeno</string>
+    <string name="val_scheduled">Po urniku</string>
+    <string name="night_detail_scheduled">Vsak dan med spodnjima urama.</string>
+    <string name="night_detail_on">Zdaj, dokler se tukaj ne izklopi.</string>
+    <string name="night_detail_off">Ves čas dnevna svetlost.</string>
+    <string name="status_off">Izklopljeno: zaslon je normalen.</string>
+    <string name="status_no_perm">Vklopljeno, vendar ni učinka, dokler ni dovoljen prikaz prek drugih aplikacij.</string>
+    <string name="status_night_now">Nočni način: %1$d %%, toplina %2$d %%.</string>
+    <string name="status_night_until">Nočni način: %1$d %%, toplina %2$d %%, do %3$s.</string>
+    <string name="status_day_now">Zdaj: %1$d %%.</string>
+    <string name="status_day_until">Zdaj: %1$d %%. Nočni način od %2$s.</string>
+</resources>

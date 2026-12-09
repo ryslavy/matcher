@@ -182,4 +182,32 @@ public class V128FeaturesTest {
         assertEquals(1, MainActivity.overflowMoveTarget(0, 8, 16, 6, true, KeyEvent.KEYCODE_DPAD_LEFT, 0, 0));
         assertEquals(0, MainActivity.overflowMoveTarget(0, 8, 16, 6, true, KeyEvent.KEYCODE_DPAD_RIGHT, 0, 0));
     }
+
+    @Test
+    public void skyworthMultiUserAndAmlogicSafetyGuardsProtectHomeHandover() {
+        String twoUsers = "Users:\n\tUserInfo{0:Owner:c13} running\n\tUserInfo{10:Kids:10}\n";
+        String oneUser = "Users:\n\tUserInfo{0:Owner:c13} running\n";
+        String hasSvc = "package:/system/priv-app/GlobalKeyService/GlobalKeyService.apk\n";
+
+        // Skyworth/Coocaa with launcherx + global key service + 2 users -> BLOCKED (keep launcherx, use redirect)
+        assertTrue(LocalAdbClient.isSkyworthMultiUserBlocked(
+                "com.google.android.apps.tv.launcherx", hasSvc, twoUsers));
+        // Single user or missing key service or different stock launcher -> allowed
+        assertTrue(!LocalAdbClient.isSkyworthMultiUserBlocked(
+                "com.google.android.apps.tv.launcherx", hasSvc, oneUser));
+        assertTrue(!LocalAdbClient.isSkyworthMultiUserBlocked(
+                "com.google.android.apps.tv.launcherx", "", twoUsers));
+        assertTrue(!LocalAdbClient.isSkyworthMultiUserBlocked(
+                "com.mitv.tvhome", hasSvc, twoUsers));
+
+        // Known stock launchers include Amlogic & Coocaa
+        assertTrue(LocalAdbClient.isKnownStockLauncher("com.droidlogic.mboxlauncher"));
+        assertTrue(LocalAdbClient.isKnownStockLauncher("com.coocaa.tvhome"));
+
+        // Radio add-on auto-start permission is wired into LocalAdbClient repair
+        String cmds = LocalAdbClient.buildAddonPermissionsShell(
+                java.util.Collections.singletonList(LocalAdbClient.ADDON_RADIO_PKG));
+        assertTrue(cmds.contains("com.ryslavy.matcher.radio"));
+        assertTrue(cmds.contains("APP_AUTO_START"));
+    }
 }

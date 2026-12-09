@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vreme</string>
+
+    <string name="feels_like">Občutek %1$d°</string>
+    <string name="humidity">Vlažnost %1$d%%</string>
+    <string name="wind">Veter %1$d km/h</string>
+    <string name="wind_mph">Veter %1$d mph</string>
+    <string name="other_unit_c">%1$d°C</string>
+    <string name="other_unit_f">%1$d°F</string>
+    <string name="high_low">%1$d° / %2$d°</string>
+    <string name="aqi_line">Kakovost zraka %1$d · %2$s</string>
+    <string name="updated">Posodobljeno %1$s · Open-Meteo</string>
+    <string name="change_city">Zamenjaj mesto</string>
+    <string name="weather_settings">Nastavitve vremena</string>
+    <string name="settings_done">Končano</string>
+    <string name="setting_units">Enote temperature</string>
+    <string name="unit_c">Celzij (°C)</string>
+    <string name="unit_f">Fahrenheit (°F)</string>
+    <string name="setting_both_units">Prikaži obe enoti</string>
+    <string name="setting_days">Dolžina napovedi</string>
+    <plurals name="day_count">
+        <item quantity="one">%1$d dan</item>
+        <item quantity="two">%1$d dneva</item>
+        <item quantity="few">%1$d dni</item>
+        <item quantity="other">%1$d dni</item>
+    </plurals>
+    <string name="setting_humidity">Prikaži vlažnost</string>
+    <string name="setting_wind">Prikaži veter</string>
+    <string name="setting_reset">Ponastavi nastavitve vremena</string>
+    <string name="setting_value">%1$s · %2$s</string>
+    <string name="option_on">Vklopljeno</string>
+    <string name="option_off">Izklopljeno</string>
+    <string name="loading">Nalaganje vremena…</string>
+    <string name="offline">Povezava z Open-Meteo ni mogoča. Preverite internetno povezavo TV; nov poskus čez 5 minut.</string>
+
+    <string name="pick_title">Katero mesto?</string>
+    <string name="pick_hint">Ime mesta, npr. Ljubljana</string>
+    <string name="pick_search">Išči</string>
+    <string name="pick_none">Kraja »%1$s« ni mogoče najti</string>
+    <string name="pick_first">Izberite mesto za prikaz vremena.</string>
+
+    <string name="aqi_good">Dobra</string>
+    <string name="aqi_moderate">Zmerna</string>
+    <string name="aqi_sensitive">Nezdrava za občutljive skupine</string>
+    <string name="aqi_unhealthy">Nezdrava</string>
+    <string name="aqi_very_unhealthy">Zelo nezdrava</string>
+    <string name="aqi_hazardous">Nevarna</string>
+
+    <string name="sky_clear">Jasno</string>
+    <string name="sky_sunny">Sončno</string>
+    <string name="sky_mostly_clear">Pretežno jasno</string>
+    <string name="sky_mostly_sunny">Pretežno sončno</string>
+    <string name="sky_partly_cloudy">Delno oblačno</string>
+    <string name="sky_cloudy">Oblačno</string>
+    <string name="sky_fog">Megla</string>
+    <string name="sky_drizzle">Rosenje</string>
+    <string name="sky_freezing_drizzle">Zmrzujoče rosenje</string>
+    <string name="sky_light_rain">Rahel dež</string>
+    <string name="sky_rain">Dež</string>
+    <string name="sky_heavy_rain">Močan dež</string>
+    <string name="sky_freezing_rain">Ledeni dež</string>
+    <string name="sky_light_snow">Rahlo sneženje</string>
+    <string name="sky_snow">Sneg</string>
+    <string name="sky_heavy_snow">Močno sneženje</string>
+    <string name="sky_snow_grains">Snežna zrnca</string>
+    <string name="sky_showers">Plohe</string>
+    <string name="sky_snow_showers">Snežne plohe</string>
+    <string name="sky_thunderstorm">Nevihta</string>
+</resources>

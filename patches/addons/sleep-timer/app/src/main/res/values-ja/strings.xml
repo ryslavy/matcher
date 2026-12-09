@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">スリープタイマー</string>
+    <string name="hint">TVをスタンバイにする時間を選びます。1分前に警告が表示されます。</string>
+    <string name="in_minutes">%1$d分</string>
+    <string name="cancel">タイマーを解除</string>
+    <string name="state_off">タイマーは設定されていません。</string>
+    <string name="state_on">%1$s にスタンバイします。</string>
+    <string name="no_service">スリープタイマーのユーザー補助サービスがオフです（インストールスクリプトを実行してください）。</string>
+    <string name="warning_title">TVの電源が切れます</string>
+    <string name="warning_seconds">あと %1$d秒</string>
+    <string name="more">15分延長</string>
+    <string name="now">今すぐオフ</string>
+    <string name="service_label">スリープタイマー</string>
+    <string name="quick_hint">◀ ▶ 時間を選択 · OK 閉じる</string>
+    <string name="service_description">スリープタイマー終了時にTVをスタンバイにするためだけに使用します。画面内容は読み取りません。</string>
+    <string name="schedule_row">スケジュール</string>
+</resources>

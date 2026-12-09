@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Σύνδεση Bluetooth</string>
+
+    <string name="perm_needed_install">Απαιτείται η άδεια Κοντινές συσκευές: εκτελέστε μία φορά το install.sh ή επιτρέψτε την στις ρυθμίσεις της εφαρμογής.</string>
+    <string name="perm_needed">Απαιτείται η άδεια Κοντινές συσκευές: επιτρέψτε την στις ρυθμίσεις της εφαρμογής.</string>
+    <string name="bt_off">Το Bluetooth είναι ανενεργό. Ενεργοποιήστε το στις ρυθμίσεις της TV.</string>
+    <string name="state_working">Επεξεργασία…</string>
+    <string name="state_connected">Συνδεδεμένο</string>
+    <string name="state_not_connected">Μη συνδεδεμένο</string>
+    <string name="action_disconnect">Αποσύνδεση</string>
+    <string name="action_connect">Σύνδεση</string>
+    <string name="status_none">Δεν υπάρχουν συζευγμένα ηχεία. Κάντε πρώτα σύζευξη ενός ηχείου στις ρυθμίσεις Bluetooth της TV.</string>
+    <string name="status_hint">Το OK συνδέει ή αποσυνδέει ένα ηχείο.</string>
+    <string name="status_refused">Το Android απέρριψε το αίτημα. Χρησιμοποιήστε τις ρυθμίσεις Bluetooth της TV: %1$s</string>
+</resources>

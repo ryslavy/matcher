@@ -137,7 +137,7 @@ public class LocaleIntegrityTest {
             }
         }
 
-        assertTrue("Expected at least 31 localized strings_matcher.xml overlays, found " + checked, checked >= 31);
+        assertTrue("Expected at least 35 localized strings_matcher.xml overlays (36 languages incl. English), found " + checked, checked >= 35);
         assertEquals("Locale integrity issues:\n" + String.join("\n", failures),
                 Collections.emptyList(), failures);
     }

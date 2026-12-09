@@ -4,6 +4,22 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.3.1` — 35 MB Streamed Custom Font Upload & Automatic Optical Sizing (`opsz`) for Variable Fonts
+
+### Highlights
+- **35 MB Disk-Streamed Custom Font Upload (`QrConfigServer`, `UiFont`, `UiFontTest`):**
+  - Raised the Phone QR BYOF custom font limit from **20 MB → 35 MB** so full, unmodified multi-script variable fonts (such as ~21 MB `SF-Pro.ttf` or large CJK fonts) upload cleanly without requiring external subsetting.
+  - Replaced in-memory `byte[]` buffering in `QrConfigServer.handleFontUpload` with a **16 KB disk-streaming pipeline** (`streamBodyToFile` + `UiFont.isValidFontFile` header-only SFNT validation + 90 s timeout), keeping RAM overhead constant even on 2 GB TV boxes.
+- **Automatic Optical Sizing (`opsz`) for Custom Variable Fonts (`UiFont`):**
+  - Inspects the OpenType `fvar` axis directory of uploaded variable fonts for the `'opsz'` axis — automatically applying Display optical sizing (`opsz 32` / `28`) to hero clocks & headers and Text optical sizing (`opsz 17`) to body/button UI labels when supported (with graceful fallback to `'wght'`-only).
+
+### Feature → Files Map (`v1.3.1`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **35 MB Streamed Font Upload & `opsz` Axis Support** | `UiFont.java`, `UiFontTest.java`, `QrConfigServer.java` | No |
+
+---
+
 ## `v1.3.0` — Typography Engine: Bundled Inter Variable Font, Live-Preview TV Font Picker & Custom Font Upload (BYOF `.ttf`/`.otf`)
 
 ### Highlights

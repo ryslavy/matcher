@@ -100,6 +100,16 @@ public class UiFontTest {
         assertEquals(UiFont.CUSTOM_FONT_FILE, UiFont.sanitizeFontFilename(null));
     }
 
+    @Test
+    public void uploadCapAndVariationSettingsSupportLargeVariableFonts() {
+        assertEquals(35 * 1024 * 1024, UiFont.MAX_CUSTOM_FONT_BYTES);
+        assertEquals("'wght' 200", UiFont.variationSettingsForRole("font_body", false));
+        assertEquals("'wght' 200, 'opsz' 32", UiFont.variationSettingsForRole("font_body", true));
+        assertEquals("'wght' 300, 'opsz' 28", UiFont.variationSettingsForRole("font_light", true));
+        assertEquals("'wght' 400, 'opsz' 17", UiFont.variationSettingsForRole("font_regular", true));
+        assertEquals("'wght' 500, 'opsz' 17", UiFont.variationSettingsForRole("font_medium", true));
+    }
+
     /** Every font_* role in fonts.xml names an Outfit font UiFont knows, and Inter + Manrope ship each role's weight. */
     @Test
     public void everyFontRoleCanBeSwapped() throws Exception {
@@ -122,7 +132,10 @@ public class UiFontTest {
             }
             File ttf = new File(res, "font/" + family + ".ttf");
             assertTrue("missing res/font/" + family + ".ttf", ttf.isFile());
+            assertTrue(family + ".ttf must be a valid SFNT file", UiFont.isValidFontFile(ttf));
             assertTrue(family + ".ttf must be a valid variable font", UiFont.hasVariableAxisTable(ttf));
         }
+        assertTrue("inter.ttf declares opsz axis", UiFont.hasOpticalSizeAxis(new File(res, "font/inter.ttf")));
+        assertFalse("manrope.ttf has no opsz axis", UiFont.hasOpticalSizeAxis(new File(res, "font/manrope.ttf")));
     }
 }

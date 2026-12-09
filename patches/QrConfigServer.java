@@ -230,9 +230,9 @@ final class QrConfigServer {
             handlePicsumWallpaper(out);
             return;
         }
-        // Route 2c: Upload custom UI font (.ttf / .otf — BYOF)
+        // Route 2c: Upload custom UI font (.ttf / .otf — BYOF, streamed directly to disk)
         if ((path + "/font").equals(target) && "POST".equals(method)) {
-            handleFontUpload(in, out, head, Math.max(deadline, System.nanoTime() + 45_000_000_000L));
+            handleFontUpload(in, out, head, Math.max(deadline, System.nanoTime() + 90_000_000_000L));
             return;
         }
         // Route 2d: Delete uploaded custom UI font
@@ -352,13 +352,7 @@ final class QrConfigServer {
         int len = contentLength(head);
         if (len <= 0 || len > UiFont.MAX_CUSTOM_FONT_BYTES) {
             respond(out, "413 Payload Too Large", "text/plain; charset=utf-8",
-                    "Font file must be between 1 B and 20 MB.".getBytes(StandardCharsets.UTF_8));
-            return;
-        }
-        byte[] data = readBody(in, len, UiFont.MAX_CUSTOM_FONT_BYTES, deadline);
-        if (data == null || !UiFont.isValidFontMagic(data)) {
-            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
-                    "Unsupported font format (use a valid .ttf or .otf file).".getBytes(StandardCharsets.UTF_8));
+                    "Font file must be between 1 B and 35 MB.".getBytes(StandardCharsets.UTF_8));
             return;
         }
         File dir = Config.dir(appCtx);
@@ -374,9 +368,20 @@ final class QrConfigServer {
         }
         String displayName = UiFont.sanitizeFontFilename(rawName);
         File tmp = new File(dir, UiFont.CUSTOM_FONT_FILE + ".tmp");
-        try (FileOutputStream fos = new FileOutputStream(tmp)) {
-            fos.write(data);
-            fos.getFD().sync();
+        boolean streamed = streamBodyToFile(in, tmp, len, UiFont.MAX_CUSTOM_FONT_BYTES, deadline);
+        if (!streamed) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Upload interrupted or timed out.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if (!UiFont.isValidFontFile(tmp)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Unsupported font format (use a valid .ttf or .otf file).".getBytes(StandardCharsets.UTF_8));
+            return;
         }
         if (!UiFont.testLoadCustomFile(tmp)) {
             //noinspection ResultOfMethodCallIgnored
@@ -398,7 +403,7 @@ final class QrConfigServer {
                     "Could not save font file.".getBytes(StandardCharsets.UTF_8));
             return;
         }
-        boolean isVariable = UiFont.hasVariableAxisTable(data);
+        boolean isVariable = UiFont.hasVariableAxisTable(dst);
         UiFont.invalidateCustomCache();
         FeaturePrefs.setCustomFontName(appCtx, displayName);
         FeaturePrefs.setUiFontOverride(appCtx, UiFont.CUSTOM);
@@ -406,9 +411,9 @@ final class QrConfigServer {
         UiFont.remember(Config.load(appCtx).uiFont);
         MainActivity.requestGracefulReload(appCtx, false);
         LauncherSettingsActivity.refreshFontIfOpen();
-        String sizeLabel = data.length >= 1024 * 1024
-                ? String.format(Locale.US, "%.1f MB", data.length / (1024f * 1024f))
-                : ((data.length / 1024) + " KB");
+        String sizeLabel = len >= 1024 * 1024
+                ? String.format(Locale.US, "%.1f MB", len / (1024f * 1024f))
+                : ((len / 1024) + " KB");
         String msg = "Custom font applied: " + displayName + " (" + sizeLabel
                 + (isVariable ? ", variable" : ", static") + ")";
         respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
@@ -981,7 +986,7 @@ final class QrConfigServer {
                 .append("</select>")
                 .append("<button type='button' class='btn2' onclick='applyFontChoice()'>Apply Font on TV</button>")
                 .append("<hr style='border:0;border-top:1px solid rgba(255,255,255,0.12);margin:14px 0'>")
-                .append("<label>Upload your own font (.ttf or .otf, max 20 MB; variable fonts get full thin/light/regular/medium weights)</label>")
+                .append("<label>Upload your own font (.ttf or .otf, max 35 MB; streamed safely to disk, variable fonts get full thin/light/regular/medium weights)</label>")
                 .append("<input id='fontFile' type='file' accept='.ttf,.otf,font/ttf,font/otf,application/x-font-ttf,application/x-font-opentype'>")
                 .append("<div class='row2' style='margin-top:6px'>")
                 .append("<button type='button' class='btn2' onclick='uploadFont()'>Upload &amp; Apply Font</button>")
@@ -1111,6 +1116,27 @@ final class QrConfigServer {
             n += got;
         }
         return body;
+    }
+
+    /** Streams a large upload directly to disk with a fixed 16 KB buffer to avoid big heap allocations on 2 GB TVs. */
+    private static boolean streamBodyToFile(InputStream in, File dst, int len, int maxBytes, long deadline) {
+        if (len <= 0 || len > maxBytes) return false;
+        byte[] buf = new byte[16 * 1024];
+        try (FileOutputStream fos = new FileOutputStream(dst)) {
+            int remaining = len;
+            while (remaining > 0) {
+                if (System.nanoTime() > deadline) return false;
+                int want = Math.min(buf.length, remaining);
+                int got = in.read(buf, 0, want);
+                if (got < 0) return false;
+                fos.write(buf, 0, got);
+                remaining -= got;
+            }
+            fos.getFD().sync();
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private static String val(Map<String, String> map, String key) {

@@ -46,7 +46,7 @@ final class UiFont {
     static final String[] CUSTOM_FONT_CANDIDATES = {
             CUSTOM_FONT_FILE, "custom-font.otf", "font.ttf", "font.otf"
     };
-    static final int MAX_CUSTOM_FONT_BYTES = 20 * 1024 * 1024;
+    static final int MAX_CUSTOM_FONT_BYTES = 35 * 1024 * 1024;
 
     private static final int SFNT_HEADER_READ_LIMIT = 12 + 512 * 16;
 
@@ -56,6 +56,7 @@ final class UiFont {
     private static final Object CUSTOM_LOCK = new Object();
     private static String cachedCustomStamp = "";
     private static boolean cachedCustomIsVariable;
+    private static boolean cachedCustomHasOpsz;
     private static final Map<String, Typeface> CUSTOM_CACHE = new HashMap<>();
 
     private UiFont() {}
@@ -141,6 +142,85 @@ final class UiFont {
     /** Pure-JVM validation of TrueType (.ttf) or OpenType CFF (.otf) SFNT magic & table directory bounds. */
     static boolean isValidFontMagic(@Nullable byte[] b) {
         return isValidFontHeader(b, b == null ? 0 : b.length);
+    }
+
+    /** Validates SFNT magic & table directory bounds by reading only the file header (zero full-file heap load). */
+    static boolean isValidFontFile(@Nullable File file) {
+        if (file == null || !file.isFile() || file.length() < 12L) return false;
+        int toRead = (int) Math.min(file.length(), SFNT_HEADER_READ_LIMIT);
+        byte[] buf = new byte[toRead];
+        try (FileInputStream fis = new FileInputStream(file)) {
+            int off = 0;
+            while (off < toRead) {
+                int got = fis.read(buf, off, toRead - off);
+                if (got < 0) break;
+                off += got;
+            }
+            return isValidFontHeader(buf, off);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Builds OpenType variation settings string for a role, adding optical sizing (opsz) when the font declares it. */
+    static String variationSettingsForRole(@Nullable String role, boolean hasOpsz) {
+        int weight = weightForRole(role);
+        if (!hasOpsz) return "'wght' " + weight;
+        int opsz;
+        if ("font_body".equals(role) || "font_extralight".equals(role)) opsz = 32;
+        else if ("font_light".equals(role)) opsz = 28;
+        else opsz = 17;
+        return "'wght' " + weight + ", 'opsz' " + opsz;
+    }
+
+    /** Detects whether a variable font's fvar table declares the optical-size ('opsz') axis. */
+    static boolean hasOpticalSizeAxis(@Nullable File file) {
+        if (file == null || !file.isFile() || file.length() < 32L) return false;
+        int toRead = (int) Math.min(file.length(), SFNT_HEADER_READ_LIMIT);
+        byte[] buf = new byte[toRead];
+        try (FileInputStream fis = new FileInputStream(file)) {
+            int off = 0;
+            while (off < toRead) {
+                int got = fis.read(buf, off, toRead - off);
+                if (got < 0) break;
+                off += got;
+            }
+            if (!isValidFontHeader(buf, off)) return false;
+            int numTables = ((buf[4] & 0xFF) << 8) | (buf[5] & 0xFF);
+            long fvarOff = -1L;
+            long fvarLen = 0L;
+            for (int i = 0; i < numTables; i++) {
+                int o = 12 + i * 16;
+                if (buf[o] == 'f' && buf[o + 1] == 'v' && buf[o + 2] == 'a' && buf[o + 3] == 'r') {
+                    fvarOff = ((buf[o + 8] & 0xFFL) << 24) | ((buf[o + 9] & 0xFFL) << 16)
+                            | ((buf[o + 10] & 0xFFL) << 8) | (buf[o + 11] & 0xFFL);
+                    fvarLen = ((buf[o + 12] & 0xFFL) << 24) | ((buf[o + 13] & 0xFFL) << 16)
+                            | ((buf[o + 14] & 0xFFL) << 8) | (buf[o + 15] & 0xFFL);
+                    break;
+                }
+            }
+            if (fvarOff < 12L || fvarLen < 16L || fvarOff + 16L > file.length()) return false;
+            int readLen = (int) Math.min(fvarLen, 1024L);
+            byte[] fvar = new byte[readLen];
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "r")) {
+                raf.seek(fvarOff);
+                raf.readFully(fvar);
+            }
+            int axesOff = ((fvar[4] & 0xFF) << 8) | (fvar[5] & 0xFF);
+            int axisCount = ((fvar[8] & 0xFF) << 8) | (fvar[9] & 0xFF);
+            int axisSize = ((fvar[10] & 0xFF) << 8) | (fvar[11] & 0xFF);
+            if (axisSize < 16 || axisCount <= 0 || axisCount > 32) return false;
+            for (int i = 0; i < axisCount; i++) {
+                int ao = axesOff + i * axisSize;
+                if (ao + 4 > fvar.length) break;
+                if (fvar[ao] == 'o' && fvar[ao + 1] == 'p' && fvar[ao + 2] == 's' && fvar[ao + 3] == 'z') {
+                    return true;
+                }
+            }
+            return false;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private static boolean isValidFontHeader(@Nullable byte[] b, int len) {
@@ -240,6 +320,7 @@ final class UiFont {
         synchronized (CUSTOM_LOCK) {
             cachedCustomStamp = "";
             cachedCustomIsVariable = false;
+            cachedCustomHasOpsz = false;
             CUSTOM_CACHE.clear();
         }
     }
@@ -383,24 +464,32 @@ final class UiFont {
         if (file == null) return null;
         String stamp = file.getAbsolutePath() + "|" + file.lastModified() + "|" + file.length();
         boolean isVar;
+        boolean hasOpsz;
         synchronized (CUSTOM_LOCK) {
             if (!stamp.equals(cachedCustomStamp)) {
                 CUSTOM_CACHE.clear();
                 cachedCustomStamp = stamp;
                 cachedCustomIsVariable = hasVariableAxisTable(file);
+                cachedCustomHasOpsz = cachedCustomIsVariable && hasOpticalSizeAxis(file);
             } else {
                 Typeface hit = CUSTOM_CACHE.get(role);
                 if (hit != null) return hit;
             }
             isVar = cachedCustomIsVariable;
+            hasOpsz = cachedCustomHasOpsz;
         }
         int weight = weightForRole(role);
         Typeface built = null;
         try {
             if (isVar) {
                 built = new Typeface.Builder(file)
-                        .setFontVariationSettings("'wght' " + weight)
+                        .setFontVariationSettings(variationSettingsForRole(role, hasOpsz))
                         .build();
+                if (built == null && hasOpsz) {
+                    built = new Typeface.Builder(file)
+                            .setFontVariationSettings(variationSettingsForRole(role, false))
+                            .build();
+                }
             }
             if (built == null) {
                 Typeface base = new Typeface.Builder(file).build();

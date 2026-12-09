@@ -380,4 +380,32 @@
     <string name="ui_font_custom_sub_empty">Загрузите свой .ttf / .otf через QR-настройку с телефона</string>
     <string name="ui_font_custom_sub_installed">Загруженный пользовательский шрифт (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Загрузить или удалить свой шрифт (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Недавние</string>
+    <string name="pill_apps_short">Приложения</string>
+    <string name="pill_discover_short">Обзор</string>
+    <string name="fs_top_bar_icons">Значки верхней панели и Пункта управления</string>
+    <string name="fs_top_bar_icons_note">Выберите для каждого ярлыка расположение и форму на главном экране (круглый или широкий). Настройки всегда остаются на главном экране.</string>
+    <string name="fs_top_pill_style">Стиль кнопок главного экрана</string>
+    <string name="pill_style_round">Круглые (только значок)</string>
+    <string name="pill_style_wide">Широкие (значок + текст)</string>
+    <string name="pill_style_round_short">Круглые</string>
+    <string name="pill_style_wide_short">Широкие</string>
+    <string name="icon_place_home">Главный экран</string>
+    <string name="icon_place_cc">Пункт управления</string>
+    <string name="icon_place_both">Оба</string>
+    <string name="icon_place_hidden">Скрыто</string>
+    <string name="fs_top_bar_icons_reset">Сбросить расположение значков</string>
+    <string name="fs_weather_location">Город погоды и заставки</string>
+    <string name="fs_weather_search_hint">Введите название города…</string>
+    <string name="fs_weather_search_btn">Поиск</string>
+    <string name="fs_weather_searching">Поиск…</string>
+    <string name="fs_weather_no_results">Подходящие города не найдены</string>
+    <string name="fs_weather_search_error">Не удалось подключиться к Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Синхронизировать из модуля Погода</string>
+    <string name="fs_weather_synced_tag">Погода</string>
+    <string name="fs_weather_synced_toast">Город синхронизирован: %1$s</string>
+    <string name="fs_weather_addon_empty">Сначала выберите город в модуле Погода</string>
+    <string name="fs_weather_saved_toast">Выбран город: %1$s</string>
+    <string name="fs_weather_reset">Сбросить по умолчанию</string>
 </resources>

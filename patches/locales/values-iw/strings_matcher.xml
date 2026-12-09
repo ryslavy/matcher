@@ -380,4 +380,32 @@
     <string name="ui_font_custom_sub_empty">העלה קובץ ‎.ttf / .otf משלך דרך הגדרת QR בנייד</string>
     <string name="ui_font_custom_sub_installed">גופן מותאם שהועלה (‎.ttf / .otf)</string>
     <string name="ui_font_upload_qr">העלאה או הסרה של גופן מותאם (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">אחרונים</string>
+    <string name="pill_apps_short">אפליקציות</string>
+    <string name="pill_discover_short">גלה</string>
+    <string name="fs_top_bar_icons">סמלי הסרגל העליון ומרכז הבקרה</string>
+    <string name="fs_top_bar_icons_note">בחר היכן יופיע כל קיצור והאם יהיה עגול או רחב במסך הבית. ההגדרות תמיד נשארות במסך הבית.</string>
+    <string name="fs_top_pill_style">סגנון כפתורי מסך הבית</string>
+    <string name="pill_style_round">עגול (סמל בלבד)</string>
+    <string name="pill_style_wide">רחב (סמל + טקסט)</string>
+    <string name="pill_style_round_short">עגול</string>
+    <string name="pill_style_wide_short">רחב</string>
+    <string name="icon_place_home">מסך הבית</string>
+    <string name="icon_place_cc">מרכז הבקרה</string>
+    <string name="icon_place_both">שניהם</string>
+    <string name="icon_place_hidden">מוסתר</string>
+    <string name="fs_top_bar_icons_reset">איפוס פריסת הסמלים</string>
+    <string name="fs_weather_location">מיקום מזג אוויר ושומר מסך</string>
+    <string name="fs_weather_search_hint">הזן שם עיר…</string>
+    <string name="fs_weather_search_btn">חפש</string>
+    <string name="fs_weather_searching">מחפש…</string>
+    <string name="fs_weather_no_results">לא נמצאו ערים תואמות</string>
+    <string name="fs_weather_search_error">לא ניתן להתחבר ל-Open-Meteo</string>
+    <string name="fs_weather_sync_addon">סנכרן מתוסף מזג האוויר</string>
+    <string name="fs_weather_synced_tag">מזג אוויר</string>
+    <string name="fs_weather_synced_toast">המיקום סונכרן: %1$s</string>
+    <string name="fs_weather_addon_empty">בחר תחילה עיר בתוסף מזג האוויר</string>
+    <string name="fs_weather_saved_toast">המיקום הוגדר ל-%1$s</string>
+    <string name="fs_weather_reset">איפוס לברירת מחדל</string>
 </resources>

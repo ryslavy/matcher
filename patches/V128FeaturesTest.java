@@ -4,7 +4,10 @@ import android.view.KeyEvent;
 
 import org.junit.Test;
 
+import java.util.List;
+
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -221,5 +224,108 @@ public class V128FeaturesTest {
                         pad >= 3 * r + 3);
             }
         }
+    }
+
+    @Test
+    public void topPillStyleAndIconPlacementHelpers() {
+        assertEquals("", FeaturePrefs.normalizePillStyle(null));
+        assertEquals("", FeaturePrefs.normalizePillStyle("auto"));
+        assertEquals(FeaturePrefs.PILL_STYLE_ROUND, FeaturePrefs.normalizePillStyle("round"));
+        assertEquals(FeaturePrefs.PILL_STYLE_ROUND, FeaturePrefs.normalizePillStyle("ROUND"));
+        assertEquals(FeaturePrefs.PILL_STYLE_WIDE, FeaturePrefs.normalizePillStyle("wide"));
+
+        assertEquals(FeaturePrefs.ICON_PLACE_HOME, FeaturePrefs.normalizeIconPlacement("home", FeaturePrefs.ICON_PLACE_CC));
+        assertEquals(FeaturePrefs.ICON_PLACE_CC, FeaturePrefs.normalizeIconPlacement("cc", FeaturePrefs.ICON_PLACE_HOME));
+        assertEquals(FeaturePrefs.ICON_PLACE_BOTH, FeaturePrefs.normalizeIconPlacement("both", FeaturePrefs.ICON_PLACE_HOME));
+        assertEquals(FeaturePrefs.ICON_PLACE_HIDDEN, FeaturePrefs.normalizeIconPlacement("hidden", FeaturePrefs.ICON_PLACE_HOME));
+        assertEquals(FeaturePrefs.ICON_PLACE_CC, FeaturePrefs.normalizeIconPlacement("bogus", FeaturePrefs.ICON_PLACE_CC));
+
+        assertEquals(FeaturePrefs.ICON_PLACE_CC, FeaturePrefs.nextIconPlacement(FeaturePrefs.ICON_PLACE_HOME));
+        assertEquals(FeaturePrefs.ICON_PLACE_BOTH, FeaturePrefs.nextIconPlacement(FeaturePrefs.ICON_PLACE_CC));
+        assertEquals(FeaturePrefs.ICON_PLACE_HIDDEN, FeaturePrefs.nextIconPlacement(FeaturePrefs.ICON_PLACE_BOTH));
+        assertEquals(FeaturePrefs.ICON_PLACE_HOME, FeaturePrefs.nextIconPlacement(FeaturePrefs.ICON_PLACE_HIDDEN));
+
+        assertTrue(FeaturePrefs.showOnHome(FeaturePrefs.ICON_PLACE_HOME));
+        assertTrue(FeaturePrefs.showOnHome(FeaturePrefs.ICON_PLACE_BOTH));
+        assertFalse(FeaturePrefs.showOnHome(FeaturePrefs.ICON_PLACE_CC));
+        assertFalse(FeaturePrefs.showOnHome(FeaturePrefs.ICON_PLACE_HIDDEN));
+
+        assertTrue(FeaturePrefs.showInControlCenter(FeaturePrefs.ICON_PLACE_CC));
+        assertTrue(FeaturePrefs.showInControlCenter(FeaturePrefs.ICON_PLACE_BOTH));
+        assertFalse(FeaturePrefs.showInControlCenter(FeaturePrefs.ICON_PLACE_HOME));
+        assertFalse(FeaturePrefs.showInControlCenter(FeaturePrefs.ICON_PLACE_HIDDEN));
+    }
+
+    @Test
+    public void ambientWeatherGeocodingParserHandlesUnicodeAndNestedArrays() {
+        String sample = "{\"results\":["
+                + "{\"id\":3067696,\"name\":\"Prague\",\"latitude\":50.08804,\"longitude\":14.42076,"
+                + "\"country\":\"Czechia\",\"admin1\":\"Prague\",\"postcodes\":[\"100 00\",\"101 00\"]},"
+                + "{\"id\":3077916,\"name\":\"\\u010cesk\\u00e9 Bud\\u011bjovice\",\"latitude\":48.97447,\"longitude\":14.47434,"
+                + "\"country\":\"Czechia\",\"admin1\":\"South Bohemia\"},"
+                + "{\"id\":1,\"name\":\"BadCoords\",\"latitude\":999.0,\"longitude\":10.0}"
+                + "],\"generationtime_ms\":0.7}";
+        List<AmbientWeather.Place> places = AmbientWeather.parseGeocodingJson(sample);
+        assertEquals(2, places.size());
+
+        assertEquals("Prague", places.get(0).name);
+        assertEquals("Czechia", places.get(0).detail);
+        assertEquals("Prague \u00B7 Czechia", places.get(0).displayLabel());
+        assertEquals("50.0880", places.get(0).latString());
+        assertEquals("14.4208", places.get(0).lonString());
+
+        assertEquals("\u010cesk\u00e9 Bud\u011bjovice", places.get(1).name);
+        assertEquals("South Bohemia, Czechia", places.get(1).detail);
+        assertEquals("48.9745", places.get(1).latString());
+        assertEquals("14.4743", places.get(1).lonString());
+
+        assertTrue(AmbientWeather.parseGeocodingJson(null).isEmpty());
+        assertTrue(AmbientWeather.parseGeocodingJson("{\"generationtime_ms\":0.2}").isEmpty());
+    }
+
+    @Test
+    public void topBarOverflowPlanNeverExceedsHeaderBudget() {
+        int roundPx = 84;
+        int minWide = 148;
+        int normalGap = 20;
+        int compactGap = 12;
+        int budget = 1150;
+
+        // Case 1: 2 wide pills + 4 round pills -> fits in generous normal spacing with zero caps
+        int[] norm1 = {190, 84, 210, 84, 84, 84};
+        int[] comp1 = {166, 84, 186, 84, 84, 84};
+        boolean[] wide1 = {true, false, true, false, false, false};
+        MainActivity.TopBarPlan p1 = MainActivity.computeTopBarPlan(
+                norm1, comp1, wide1, normalGap, compactGap, budget, minWide, roundPx);
+        assertEquals(normalGap, p1.gapPx);
+        assertFalse(p1.compactPadding);
+        for (int w : p1.targetWidths) assertEquals(-1, w);
+
+        // Case 2: 6 wide pills + media vinyl -> total normal overflows budget, must fit strictly inside budget
+        int[] norm2 = {210, 84, 310, 230, 250, 220, 240};
+        int[] comp2 = {186, 84, 286, 206, 226, 196, 216};
+        boolean[] wide2 = {true, false, true, true, true, true, true};
+        MainActivity.TopBarPlan p2 = MainActivity.computeTopBarPlan(
+                norm2, comp2, wide2, normalGap, compactGap, budget, minWide, roundPx);
+        assertEquals(compactGap, p2.gapPx);
+        assertTrue(p2.compactPadding);
+        int used = (norm2.length - 1) * p2.gapPx;
+        for (int i = 0; i < norm2.length; i++) {
+            int eff = p2.targetWidths[i] > 0 ? p2.targetWidths[i] : comp2[i];
+            assertTrue("No pill may shrink below roundPx", eff >= roundPx);
+            used += eff;
+        }
+        assertTrue("Total top-bar width (" + used + ") must stay <= budget (" + budget + ")", used <= budget);
+
+        // Case 3: Extreme narrow budget -> auto-collapses excess wide pills cleanly to roundPx instead of overflowing
+        MainActivity.TopBarPlan p3 = MainActivity.computeTopBarPlan(
+                norm2, comp2, wide2, normalGap, compactGap, 760, minWide, roundPx);
+        int used3 = (norm2.length - 1) * p3.gapPx;
+        for (int i = 0; i < norm2.length; i++) {
+            int eff = p3.targetWidths[i] > 0 ? p3.targetWidths[i] : comp2[i];
+            assertTrue(eff >= roundPx);
+            used3 += eff;
+        }
+        assertTrue("Extreme narrow budget (" + used3 + ") must fit <= 760", used3 <= 760);
     }
 }

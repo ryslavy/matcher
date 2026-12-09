@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Téléverser un fichier .ttf / .otf via QR sur téléphone</string>
     <string name="ui_font_custom_sub_installed">Police personnalisée importée (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Importer ou supprimer la police personnalisée (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Récentes</string>
+    <string name="pill_apps_short">Apps</string>
+    <string name="pill_discover_short">Découvrir</string>
+    <string name="fs_top_bar_icons">Icônes de la barre supérieure et du Centre de contrôle</string>
+    <string name="fs_top_bar_icons_note">Choisissez où apparaît chaque raccourci et s’il est rond ou large sur l’accueil. Paramètres reste toujours sur l’accueil.</string>
+    <string name="fs_top_pill_style">Style des boutons d’accueil</string>
+    <string name="pill_style_round">Rond (icône seule)</string>
+    <string name="pill_style_wide">Large (icône + texte)</string>
+    <string name="pill_style_round_short">Rond</string>
+    <string name="pill_style_wide_short">Large</string>
+    <string name="icon_place_home">Accueil</string>
+    <string name="icon_place_cc">Centre de contrôle</string>
+    <string name="icon_place_both">Les deux</string>
+    <string name="icon_place_hidden">Masqué</string>
+    <string name="fs_top_bar_icons_reset">Réinitialiser les icônes</string>
+    <string name="fs_weather_location">Lieu météo et écran de veille</string>
+    <string name="fs_weather_search_hint">Nom de la ville…</string>
+    <string name="fs_weather_search_btn">Rechercher</string>
+    <string name="fs_weather_searching">Recherche…</string>
+    <string name="fs_weather_no_results">Aucune ville correspondante</string>
+    <string name="fs_weather_search_error">Impossible de joindre Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Synchroniser depuis le module Météo</string>
+    <string name="fs_weather_synced_tag">Météo</string>
+    <string name="fs_weather_synced_toast">Lieu synchronisé : %1$s</string>
+    <string name="fs_weather_addon_empty">Définissez d’abord une ville dans le module Météo</string>
+    <string name="fs_weather_saved_toast">Lieu défini sur %1$s</string>
+    <string name="fs_weather_reset">Réinitialiser par défaut</string>
 </resources>

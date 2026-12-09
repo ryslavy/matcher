@@ -380,4 +380,32 @@
     <string name="ui_font_custom_sub_empty">Nahraj vlastní .ttf / .otf přes QR nastavení z telefonu</string>
     <string name="ui_font_custom_sub_installed">Vlastní nahrané písmo (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Nahrát nebo odebrat vlastní písmo (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Nedávné</string>
+    <string name="pill_apps_short">Aplikace</string>
+    <string name="pill_discover_short">Objevovat</string>
+    <string name="fs_top_bar_icons">Ikony horní lišty a Ovládacího centra</string>
+    <string name="fs_top_bar_icons_note">Pro každou ikonu zvol umístění a zda bude na Domů kulatá nebo široká. Nastavení vždy zůstává na Domů.</string>
+    <string name="fs_top_pill_style">Styl pilulek na Domů</string>
+    <string name="pill_style_round">Kulatá (jen ikona)</string>
+    <string name="pill_style_wide">Široká (ikona + text)</string>
+    <string name="pill_style_round_short">Kulatá</string>
+    <string name="pill_style_wide_short">Široká</string>
+    <string name="icon_place_home">Domů</string>
+    <string name="icon_place_cc">Ovládací centrum</string>
+    <string name="icon_place_both">Obojí</string>
+    <string name="icon_place_hidden">Skryto</string>
+    <string name="fs_top_bar_icons_reset">Obnovit výchozí rozložení ikon</string>
+    <string name="fs_weather_location">Poloha počasí a spořiče</string>
+    <string name="fs_weather_search_hint">Zadej název města…</string>
+    <string name="fs_weather_search_btn">Hledat</string>
+    <string name="fs_weather_searching">Hledám…</string>
+    <string name="fs_weather_no_results">Žádné odpovídající město nenalezeno</string>
+    <string name="fs_weather_search_error">Nepodařilo se připojit k Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Synchronizovat z doplňku Počasí</string>
+    <string name="fs_weather_synced_tag">Počasí</string>
+    <string name="fs_weather_synced_toast">Poloha synchronizována: %1$s</string>
+    <string name="fs_weather_addon_empty">Nejprve nastav město v doplňku Počasí</string>
+    <string name="fs_weather_saved_toast">Poloha nastavena na %1$s</string>
+    <string name="fs_weather_reset">Obnovit výchozí</string>
 </resources>

@@ -148,6 +148,8 @@ final class Config {
     final String uiFont;
     /** Non-zero fingerprint of any custom BYOF font file on disk, so replacing it triggers Home reload. */
     final long customFontStamp;
+    /** Combined pill style & icon placement signature so Home rebuilds cleanly when icons move. */
+    final String topBarIconsSignature;
     /** App library as a round button in the top bar (config.xml library_button); needs app_library. */
     final boolean libraryButton;
     /** The App library pill after the last Home row; false hides it while libraryButton is on (show_library_pill). */
@@ -313,7 +315,7 @@ final class Config {
                    boolean handleViewInputs, boolean tileMenu, boolean dockEvenPadding, boolean dockBand, boolean cinematicDots, boolean cinematicWhiteFocus, boolean wifiStatusColor, int cinematicScrim, int cinematicArt,
                    Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean waitStorage, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
                    int openOnStartNetworkWait, boolean openOnStartOnWake, boolean iconOnlyVpn, String clockFormat, boolean backOpensClock, boolean glowSnap,
-                   boolean settingsKeyClearTask, String uiFont, long customFontStamp) {
+                   boolean settingsKeyClearTask, String uiFont, long customFontStamp, String topBarIconsSignature) {
         this.handleViewInputs = handleViewInputs;
         this.tileMenu = tileMenu;
         this.inputKeycodes = inputKeycodes;
@@ -368,6 +370,7 @@ final class Config {
         this.settingsKeyClearTask = settingsKeyClearTask;
         this.uiFont = UiFont.choice(uiFont);
         this.customFontStamp = customFontStamp;
+        this.topBarIconsSignature = topBarIconsSignature != null ? topBarIconsSignature : "";
         this.libraryButton = libraryButton;
         this.showLibraryPill = showLibraryPill;
         this.wifiLabelWidth = wifiLabelWidth;
@@ -810,6 +813,7 @@ final class Config {
         String uiFontOverride = FeaturePrefs.uiFontOverride(ctx);
         if (!uiFontOverride.isEmpty()) uiFont = uiFontOverride;
         long customFontStamp = UiFont.customFontStamp(dir);
+        String topBarIconsSig = FeaturePrefs.topBarIconsSignature(ctx, showInputsPill, showNetworkPill, libraryButton && library);
 
         Config built = new Config(dock, fillDock, hidden, libraryApps, libraryExcludedApps, liveTv, liveTvAction, liveTvInputId, packageMap(launchActions), packageMap(appLabels),
                 packageMap(appBanners), panelService, panelAction, panelExtra, coocaaSources, inputAction, inputSources, inputUriScheme, Math.max(1, columns),
@@ -826,7 +830,7 @@ final class Config {
                 Math.max(0, Math.min(90, clockWallpaperDim)), clockGlow, glassStyle, singleRow && dockRow, dockBandAll, lunar, lunarOffset,
                 dateBelowClock, vpnPill, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly,
                 Math.max(0, Math.min(600, openOnStartNetworkWait)), openOnStartOnWake, iconOnlyVpn, clockFormat, backOpensClock, glowSnap,
-                settingsKeyClearTask, uiFont, customFontStamp);
+                settingsKeyClearTask, uiFont, customFontStamp, topBarIconsSig);
         UiFont.remember(built.uiFont);
         String finalKey = buildCacheKey(mounted, dir, file, revision, wpSingle, wpDir, picsumFile, choices, featureRev);
         synchronized (CACHE_LOCK) {
@@ -883,6 +887,7 @@ final class Config {
                 || !Objects.equals(a.launchActions, b.launchActions)
                 || a.festival != b.festival
                 || !Objects.equals(a.uiFont, b.uiFont)
+                || !Objects.equals(a.topBarIconsSignature, b.topBarIconsSignature)
                 || ((UiFont.CUSTOM.equals(a.uiFont) || UiFont.CUSTOM.equals(b.uiFont))
                     && a.customFontStamp != b.customFontStamp); // layouts are re-inflated with the new font
     }

@@ -730,6 +730,24 @@ final class ClockScene {
             }
             mediaTracker.start();
             refreshAmbientMeta();
+            final Context syncCtx = appCtx;
+            if (FeaturePrefs.weatherCityOverride(syncCtx).isEmpty()) {
+                AmbientWeather.runAsync(() -> {
+                    if (FeaturePrefs.syncFromWeatherAddon(syncCtx) == null) return;
+                    String newCity = FeaturePrefs.weatherCity(syncCtx);
+                    String newLat = FeaturePrefs.weatherLatitude(syncCtx);
+                    String newLon = FeaturePrefs.weatherLongitude(syncCtx);
+                    handler.post(() -> {
+                        if (!started) return;
+                        if (!newCity.equals(weatherCity) || !newLat.equals(latitude) || !newLon.equals(longitude)) {
+                            weatherCity = newCity;
+                            latitude = newLat;
+                            longitude = newLon;
+                            refreshAmbientMeta();
+                        }
+                    });
+                });
+            }
         }
 
         rootView.post(() -> {

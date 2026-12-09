@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Last opp din egen .ttf / .otf via QR-oppsett</string>
     <string name="ui_font_custom_sub_installed">Egen opplastet skrifttype (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Last opp eller fjern egendefinert skrifttype (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Nylige</string>
+    <string name="pill_apps_short">Apper</string>
+    <string name="pill_discover_short">Utforsk</string>
+    <string name="fs_top_bar_icons">Ikoner på topplinje og Kontrollsenter</string>
+    <string name="fs_top_bar_icons_note">Velg hvor hver snarvei vises, og om den er rund eller bred på startskjermen. Innstillinger forblir alltid på startskjermen.</string>
+    <string name="fs_top_pill_style">Knappestil på startskjerm</string>
+    <string name="pill_style_round">Rund (kun ikon)</string>
+    <string name="pill_style_wide">Bred (ikon + tekst)</string>
+    <string name="pill_style_round_short">Rund</string>
+    <string name="pill_style_wide_short">Bred</string>
+    <string name="icon_place_home">Hjem</string>
+    <string name="icon_place_cc">Kontrollsenter</string>
+    <string name="icon_place_both">Begge</string>
+    <string name="icon_place_hidden">Skjult</string>
+    <string name="fs_top_bar_icons_reset">Tilbakestill ikonoppsett</string>
+    <string name="fs_weather_location">Sted for vær og skjermsparer</string>
+    <string name="fs_weather_search_hint">Skriv bynavn…</string>
+    <string name="fs_weather_search_btn">Søk</string>
+    <string name="fs_weather_searching">Søker…</string>
+    <string name="fs_weather_no_results">Ingen byer funnet</string>
+    <string name="fs_weather_search_error">Kunne ikke nå Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Synkroniser fra Vær-tillegget</string>
+    <string name="fs_weather_synced_tag">Vær</string>
+    <string name="fs_weather_synced_toast">Sted synkronisert: %1$s</string>
+    <string name="fs_weather_addon_empty">Velg en by i Vær-tillegget først</string>
+    <string name="fs_weather_saved_toast">Sted satt til %1$s</string>
+    <string name="fs_weather_reset">Tilbakestill til standard</string>
 </resources>

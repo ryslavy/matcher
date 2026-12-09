@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Lataa oma .ttf / .otf puhelimen QR-asetuksista</string>
     <string name="ui_font_custom_sub_installed">Käyttäjän lataama mukautettu fontti (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Lataa tai poista mukautettu fontti (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Viimeisimmät</string>
+    <string name="pill_apps_short">Sovellukset</string>
+    <string name="pill_discover_short">Tutki</string>
+    <string name="fs_top_bar_icons">Yläpalkin ja Ohjauskeskuksen kuvakkeet</string>
+    <string name="fs_top_bar_icons_note">Valitse kunkin pikakuvakkeen sijainti ja onko se aloitusnäytöllä pyöreä vai leveä. Asetukset pysyy aina aloitusnäytöllä.</string>
+    <string name="fs_top_pill_style">Aloitusnäytön painiketyyli</string>
+    <string name="pill_style_round">Pyöreä (vain kuvake)</string>
+    <string name="pill_style_wide">Leveä (kuvake + teksti)</string>
+    <string name="pill_style_round_short">Pyöreä</string>
+    <string name="pill_style_wide_short">Leveä</string>
+    <string name="icon_place_home">Aloitus</string>
+    <string name="icon_place_cc">Ohjauskeskus</string>
+    <string name="icon_place_both">Molemmat</string>
+    <string name="icon_place_hidden">Piilotettu</string>
+    <string name="fs_top_bar_icons_reset">Palauta kuvakeasettelu</string>
+    <string name="fs_weather_location">Sään ja näytönsäästäjän sijainti</string>
+    <string name="fs_weather_search_hint">Kirjoita kaupunki…</string>
+    <string name="fs_weather_search_btn">Hae</string>
+    <string name="fs_weather_searching">Haetaan…</string>
+    <string name="fs_weather_no_results">Kaupunkeja ei löytynyt</string>
+    <string name="fs_weather_search_error">Yhteys Open-Meteoon epäonnistui</string>
+    <string name="fs_weather_sync_addon">Synkronoi Sää-lisäosasta</string>
+    <string name="fs_weather_synced_tag">Sää</string>
+    <string name="fs_weather_synced_toast">Sijainti synkronoitu: %1$s</string>
+    <string name="fs_weather_addon_empty">Aseta ensin kaupunki Sää-lisäosassa</string>
+    <string name="fs_weather_saved_toast">Sijainniksi asetettiin %1$s</string>
+    <string name="fs_weather_reset">Palauta oletus</string>
 </resources>

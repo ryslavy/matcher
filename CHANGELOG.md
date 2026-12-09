@@ -4,6 +4,30 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.3.2` — Customizable Home & Control Center Icons, Round/Wide Pill Styles, Weather Add-on Location Sync & World Clock Blur Fix
+
+### Highlights
+- **Customizable Home & Control Center Shortcuts + Per-Pill Round/Wide Styles (`FeaturePrefs`, `MainActivity`, `QuickSettingsActivity`, `LauncherFeatureSettings`, `activity_main.xml`):**
+  - Added **Launcher Settings → Appearance → Top bar & Control Center icons**: independently place **Inputs**, **Wi-Fi**, **Recent apps**, **App library**, and **Continue Watching / Discover** on **Home**, in **Control Center**, **Both**, or **Hidden** (while **Settings** always stays on Home), and independently choose **Round (icon only)** (`42×42 dp` frosted circle) or **Wide (icon + short label)** for each of the 6 Home pills.
+  - Added dynamic top-bar width budgeting (`fitTopButtonsToHeader`) so even enabling wide pills across multiple shortcuts never crushes the clock/date header, squashes Settings, or pushes the Dock off-screen.
+  - Unified the default **Inputs** pill (`icon_only_inputs = true`) to match the exact round `42×42 dp` frosted glass shape of the other Home top-bar pills, and enabled placing the **Discover / Continue Watching** compass directly on the Home screen.
+- **Automatic Weather Add-on Location Sync + On-TV City Search (`WeatherLocationProvider`, `AmbientWeather`, `FeaturePrefs`, `ClockScene`, `TvHomeApp`, `LauncherFeatureSettings`):**
+  - Added a read-only `WeatherLocationProvider` to the **Weather** add-on (`io.github.sumyabazar1.weather`) so Matcher Launcher automatically mirrors the Weather add-on's configured city and coordinates for screensaver weather, sunrise/sunset, and day/night wallpapers.
+  - Added **Launcher Settings → Wallpaper → Weather & screensaver location** with direct on-TV Open-Meteo city search (no API key, no phone needed), one-click **Sync from Weather add-on**, and **Reset to default**.
+- **World Clock & Add-on Preview-Return Blur Fix (`GlassKit`, `MainActivity`, `ExpressiveGlass`):**
+  - Fixed Home's blurred backdrop disappearing after returning from fullscreen sub-activities inside translucent add-ons (such as **World Clock → Preview screensaver → Back**) by broadcasting `ACTION_ADDON_RESUMED` from `GlassKit.Modal.onResume()` and restoring the backdrop blur veil in `MainActivity.onStart()`.
+- **36-Language Coverage & Expanded Unit Tests (`V128FeaturesTest`, `LocaleIntegrityTest`):**
+  - Added native translations for all 25 new top-bar, icon placement, and weather location strings across all **36 launcher languages** (`0` BOM), plus JVM unit tests for pill/icon placement helpers and pure-JVM Open-Meteo geocoding parsing.
+
+### Feature → Files Map (`v1.3.2`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **Round/Wide Pills & Home/Control Center Icon Placement** | `FeaturePrefs.java`, `Config.java`, `MainActivity.java`, `QuickSettingsActivity.java`, `LauncherFeatureSettings.java`, `activity_main.xml`, `activity_main-iw.xml`, `ic_discover.xml`, `launcher-config.xml`, `patches/locales/values*/strings_matcher.xml` | No |
+| **Weather Add-on Location Sync & On-TV City Search** | `AmbientWeather.java`, `FeaturePrefs.java`, `TvHomeApp.java`, `ClockScene.java`, `QrConfigServer.java`, `LauncherFeatureSettings.java`, `AndroidManifest.xml`, `patches/addons/weather/.../WeatherLocationProvider.java`, `WeatherActivity.java`, `AndroidManifest.xml` | Yes (`weather`) |
+| **World Clock / Add-on Preview-Return Blur Fix** | `ExpressiveGlass.java`, `MainActivity.java`, `GlassKit.java` (all 9 add-ons) | Yes (all 9 add-ons) |
+
+---
+
 ## `v1.3.1` — 35 MB Streamed Custom Font Upload & Automatic Optical Sizing (`opsz`) for Variable Fonts
 
 ### Highlights

@@ -109,6 +109,8 @@
         <provider android:authorities="com.skyworth.tv.sdk.provider" />
         <!-- Android TV Watch Next & preview channels provider. -->
         <provider android:authorities="android.media.tv" />
+        <!-- Weather add-on location sync provider (read-only city + coordinates). -->
+        <provider android:authorities="io.github.sumyabazar1.weather.location" />
         <!-- Nuvio deep links for Trending Picks. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

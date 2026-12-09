@@ -362,6 +362,7 @@ final class ExpressiveGlass {
     static final String SHM_INTERFACE_TOKEN = "com.gathin.tvhome.ILiveBackdropShm";
     static final int SHM_TX_GET_HANDLE = android.os.IBinder.FIRST_CALL_TRANSACTION + 17;
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
+    static final String ACTION_ADDON_RESUMED = "com.gathin.tvhome.ACTION_ADDON_RESUMED";
     static final String ACTION_ADDON_BACKDROP_UPDATED = "com.gathin.tvhome.ACTION_ADDON_BACKDROP_UPDATED";
 
     /** Cross-process SharedMemory header layout for live ~15 Hz Aerial video+UI backdrop streaming into add-ons. */

@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Xubi la to fonte .ttf / .otf pente configuración QR</string>
     <string name="ui_font_custom_sub_installed">Fonte personalizada xubida (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Xubir o desaniciar fonte personalizada (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Recientes</string>
+    <string name="pill_apps_short">Apps</string>
+    <string name="pill_discover_short">Descubrir</string>
+    <string name="fs_top_bar_icons">Iconos de la barra cimera y del Centru de control</string>
+    <string name="fs_top_bar_icons_note">Escueyi ónde apaez cada atayu y si ye redondu o anchu nel aniciu. Axustes queda siempre nel aniciu.</string>
+    <string name="fs_top_pill_style">Estilu de botones nel aniciu</string>
+    <string name="pill_style_round">Redondu (namás iconu)</string>
+    <string name="pill_style_wide">Anchu (iconu + testu)</string>
+    <string name="pill_style_round_short">Redondu</string>
+    <string name="pill_style_wide_short">Anchu</string>
+    <string name="icon_place_home">Aniciu</string>
+    <string name="icon_place_cc">Centru de control</string>
+    <string name="icon_place_both">Los dos</string>
+    <string name="icon_place_hidden">Anubríu</string>
+    <string name="fs_top_bar_icons_reset">Reafitar iconos</string>
+    <string name="fs_weather_location">Allugamientu del tiempu y curiapantalles</string>
+    <string name="fs_weather_search_hint">Escribi una ciudá…</string>
+    <string name="fs_weather_search_btn">Guetar</string>
+    <string name="fs_weather_searching">Guetando…</string>
+    <string name="fs_weather_no_results">Nun s’alcontraron ciudaes</string>
+    <string name="fs_weather_search_error">Nun se pudo coneutar con Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Sincronizar dende’l complementu Tiempu</string>
+    <string name="fs_weather_synced_tag">Tiempu</string>
+    <string name="fs_weather_synced_toast">Allugamientu sincronizáu: %1$s</string>
+    <string name="fs_weather_addon_empty">Configura primero una ciudá nel complementu Tiempu</string>
+    <string name="fs_weather_saved_toast">Allugamientu afitáu en %1$s</string>
+    <string name="fs_weather_reset">Reafitar valor predetermináu</string>
 </resources>

@@ -258,6 +258,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private MediaSessionTracker mediaTracker;
     private MediaMiniPlayerDialog mediaMiniPlayer;
     private View btnRecents;
+    private View btnDiscover;
     private Map<String, String> mediaAppLabels = Collections.emptyMap();
     private TextView btnWifi;
     /** The network pill's icon as last set, so a refresh that changes nothing does not lay the top bar out again. */
@@ -500,6 +501,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         public void onReceive(Context context, Intent intent) {
             if (ExpressiveGlass.ACTION_ADDON_DISMISSING.equals(intent.getAction())) {
                 fadeOutAddonBlurNow();
+            } else if (ExpressiveGlass.ACTION_ADDON_RESUMED.equals(intent.getAction())) {
+                restoreAddonBlurNow();
             }
         }
     };
@@ -1132,20 +1135,49 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnReorder = findViewById(R.id.btnReorder);
         btnReorder.setOnClickListener(v -> toggleReorder());
         btnReorder.setVisibility(cfg.reorderButton ? View.VISIBLE : View.GONE);
-        if (!cfg.showNetworkPill) btnWifi.setVisibility(View.GONE);
-        showInputsPill = cfg.showInputsPill;
-        showInputsMenuRow = cfg.showInputsPill;
+        String inputsPlace = FeaturePrefs.iconPlacementInputs(this, cfg.showInputsPill);
+        String wifiPlace = FeaturePrefs.iconPlacementWifi(this, cfg.showNetworkPill);
+        String recentsPlace = FeaturePrefs.iconPlacementRecents(this);
+        String libraryPlace = FeaturePrefs.iconPlacementLibrary(this, cfg.libraryButton && cfg.appLibrary);
+        String discoverPlace = FeaturePrefs.iconPlacementDiscover(this);
+
+        boolean wifiOnHome = FeaturePrefs.showOnHome(wifiPlace);
+        boolean inputsOnHome = FeaturePrefs.showOnHome(inputsPlace);
+        boolean recentsOnHome = FeaturePrefs.showOnHome(recentsPlace);
+        boolean libraryOnHome = cfg.appLibrary && FeaturePrefs.showOnHome(libraryPlace);
+        boolean discoverOnHome = FeaturePrefs.showOnHome(discoverPlace);
+
+        if (!wifiOnHome) btnWifi.setVisibility(View.GONE);
+        showInputsPill = inputsOnHome;
+        showInputsMenuRow = cfg.showInputsPill || FeaturePrefs.showInControlCenter(inputsPlace);
         btnLibraryTop = findViewById(R.id.btnLibraryTop);
         btnLibraryTop.setOnClickListener(v -> onLibraryRequested());
-        btnLibraryTop.setVisibility(cfg.libraryButton && cfg.appLibrary ? View.VISIBLE : View.GONE);
+        btnLibraryTop.setVisibility(libraryOnHome ? View.VISIBLE : View.GONE);
         btnRecents = findViewById(R.id.btnRecents);
         if (btnRecents != null) {
             btnRecents.setOnClickListener(v -> showRecents());
+            btnRecents.setVisibility(recentsOnHome ? View.VISIBLE : View.GONE);
+        }
+        btnDiscover = findViewById(R.id.btnDiscover);
+        if (btnDiscover != null) {
+            btnDiscover.setOnClickListener(v -> showDiscover());
+            btnDiscover.setVisibility(discoverOnHome ? View.VISIBLE : View.GONE);
         }
         addTopBarApps(cfg.topBarApps, cfg.launchActions);
-        iconOnlyButtons = cfg.iconOnlyButtons;
         topMenu = cfg.topMenu;
-        wifiIconOnly = iconOnlyButtons && cfg.wifiLabelWidth <= 0;
+        boolean defaultInputsWide = !cfg.iconOnlyInputs && !cfg.iconOnlyButtons;
+        boolean defaultWifiWide = !cfg.iconOnlyButtons || cfg.wifiLabelWidth > 0;
+        boolean defaultOtherWide = !cfg.iconOnlyButtons;
+
+        boolean wideInputs = !cfg.topMenu && FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_INPUTS, defaultInputsWide);
+        boolean wideWifi = !cfg.topMenu && FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_WIFI, defaultWifiWide);
+        boolean wideRecents = FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_RECENTS, defaultOtherWide);
+        boolean wideDiscover = FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_DISCOVER, defaultOtherWide);
+        boolean wideLibrary = FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_LIBRARY, defaultOtherWide);
+        boolean wideSettings = !cfg.topMenu && FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_SETTINGS, defaultOtherWide);
+
+        iconOnlyButtons = !wideSettings;
+        wifiIconOnly = !wideWifi;
         if (cfg.wifiStatusColor) {
             wifiPlainTint = btnWifi.getCompoundDrawableTintList();
             wifiOnlineTint = getColorStateList(R.color.pill_icon_online);
@@ -1155,6 +1187,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         LinearLayout topButtonsBar = findViewById(R.id.topButtons);
+        wideTopPills.clear();
         if (cfg.topMenu) {
             // One gear: Inputs and Wi-Fi move into its dropdown. The Wi-Fi pill stays hidden but keeps its
             // label up to date, which the menu's Wi-Fi row shows.
@@ -1163,7 +1196,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             btnWifi.setVisibility(View.GONE);
             ((TextView) btnSettings).setText(R.string.settings);
             ((TextView) btnSettings).setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_settings, 0, 0, 0);
-            if (!iconOnlyButtons) makeIconOnly((TextView) btnSettings);
+            makeIconOnly((TextView) btnSettings);
             btnSettings.setOnClickListener(v -> showTopMenu());
             // The lone gear sits at the header's middle, not on its bottom line like the row of pills.
             RelativeLayout.LayoutParams tlp = (RelativeLayout.LayoutParams) topButtonsBar.getLayoutParams();
@@ -1171,13 +1204,37 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             tlp.bottomMargin = 0;
             topButtonsBar.setLayoutParams(tlp);
             topButtonsBar.setGravity(Gravity.CENTER_VERTICAL);
+        } else {
+            if (wideInputs) registerWidePill((TextView) btnInputs, getString(R.string.inputs));
+            else makeIconOnly((TextView) btnInputs);
+
+            if (wideWifi) {
+                int wifiCapDp = cfg.wifiLabelWidth > 0 ? cfg.wifiLabelWidth : 160;
+                btnWifi.setMaxWidth(Math.round(wifiCapDp * density));
+                registerWidePill(btnWifi, null);
+            } else {
+                makeIconOnly(btnWifi);
+            }
+
+            if (wideSettings) registerWidePill((TextView) btnSettings, ((TextView) btnSettings).getText());
+            else makeIconOnly((TextView) btnSettings);
         }
-        if (iconOnlyButtons) {
-            if (cfg.wifiLabelWidth > 0) btnWifi.setMaxWidth(Math.round(cfg.wifiLabelWidth * density));
-            else makeIconOnly(btnWifi);
-            makeIconOnly((TextView) btnSettings);
+        if (btnRecents instanceof TextView) {
+            if (wideRecents) registerWidePill((TextView) btnRecents, getString(R.string.pill_recents_short));
+            else makeIconOnly((TextView) btnRecents);
         }
-        if (cfg.iconOnlyInputs) makeIconOnly((TextView) btnInputs);
+        if (btnDiscover instanceof TextView) {
+            if (wideDiscover) registerWidePill((TextView) btnDiscover, getString(R.string.pill_discover_short));
+            else makeIconOnly((TextView) btnDiscover);
+        }
+        if (btnLibraryTop instanceof TextView) {
+            if (wideLibrary) registerWidePill((TextView) btnLibraryTop, getString(R.string.pill_apps_short));
+            else makeIconOnly((TextView) btnLibraryTop);
+        }
+        if (btnReorder instanceof TextView) {
+            makeIconOnly((TextView) btnReorder);
+        }
+        fitTopButtonsToHeader();
         // Apply the same live frosted-glass blurred backdrop as the dock to EVERY top-right button.
         for (int i = 0; i < topButtonsBar.getChildCount(); i++) {
             View pill = topButtonsBar.getChildAt(i);
@@ -1232,20 +1289,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnSettings.setOnKeyListener(pillKeys);
         btnReorder.setOnKeyListener(pillKeys);
         if (btnRecents != null) btnRecents.setOnKeyListener(pillKeys);
+        if (btnDiscover != null) btnDiscover.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
         if (btnMedia != null) pills.add(btnMedia);
         if (btnRecents != null) pills.add(btnRecents);
+        if (btnDiscover != null) pills.add(btnDiscover);
         pills.addAll(topAppButtons);
         for (View button : pills) {
-            final boolean round = button == btnMedia || button == btnRecents || button == btnReorder
-                    || button == btnLibraryTop || iconOnlyButtons || topAppButtons.contains(button);
-            final float activeScale = round ? 1.10f : 1.06f;
+            final float activeScale = isTopPillCurrentlyRound(button) ? 1.10f : 1.06f;
             FocusRingController.configure(button, activeScale, 2f, FocusRingController.RADIUS_CAPSULE, 0);
             button.setOnFocusChangeListener((v, focused) -> {
                 boolean animatePill = animations && advancedEffects && !reducedMotion;
-                Motion.animateFocus(v, focused, animatePill ? activeScale : 1f,
+                float scale = isTopPillCurrentlyRound(v) ? 1.10f : 1.06f;
+                Motion.animateFocus(v, focused, animatePill ? scale : 1f,
                         animatePill ? 2f : 0f, density, !animatePill);
             });
         }
@@ -1276,13 +1334,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         timeFilter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         // Registered for the activity's whole life, not only while it is started: an app installed or updated while
         // another app is in front must still mark the tiles stale, or Home would have to rebuild on every return.
+        IntentFilter addonFilter = new IntentFilter(ExpressiveGlass.ACTION_ADDON_DISMISSING);
+        addonFilter.addAction(ExpressiveGlass.ACTION_ADDON_RESUMED);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(packageReceiver, packageFilter, Context.RECEIVER_NOT_EXPORTED);
-            registerReceiver(addonDismissReceiver, new IntentFilter(ExpressiveGlass.ACTION_ADDON_DISMISSING),
-                    Context.RECEIVER_EXPORTED);
+            registerReceiver(addonDismissReceiver, addonFilter, Context.RECEIVER_EXPORTED);
         } else {
             registerReceiver(packageReceiver, packageFilter);
-            registerReceiver(addonDismissReceiver, new IntentFilter(ExpressiveGlass.ACTION_ADDON_DISMISSING));
+            registerReceiver(addonDismissReceiver, addonFilter);
         }
         addonDismissReceiverRegistered = true;
         if (openOnStartOnWake) {
@@ -1349,7 +1408,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean openInputsIfAsked(Intent intent) {
         if (intent == null || !ACTION_VIEW_INPUTS.equals(intent.getAction())) return false;
         setIntent(new Intent(Intent.ACTION_MAIN));
-        View anchor = topMenu ? findViewById(R.id.btnSettings) : btnInputs;
+        View anchor = (topMenu || btnInputs.getVisibility() != View.VISIBLE)
+                ? findViewById(R.id.btnSettings) : btnInputs;
         if (anchor.getVisibility() != View.VISIBLE) return true;
         if (anchor.isLaidOut()) {
             // Android 9 delivers a new intent to a paused activity with a brief resume and pause around it, and
@@ -1504,6 +1564,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateClockVisibility();
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
         tileRefresh.onStart();
+        if (addonModalOpen && !resumed && homeBackdropBlurEnabled && !backdropBlurred) {
+            updateBackdropBlur();
+        }
     }
 
     @Override
@@ -2293,8 +2356,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean inGrid = FocusRingController.isDescendantOf(target, grid);
         glassOnTopBar = !inGrid;
         glass.setLightSurface(ExpressiveGlass.isLightGlass() && !inGrid);
-        boolean round = target == btnMedia || target == btnRecents || target == btnReorder
-                || target == btnLibraryTop || iconOnlyButtons || topAppButtons.contains(target);
+        boolean round = isTopPillCurrentlyRound(target);
         float scale = (!animations || !advancedEffects || inGrid) ? 1f : (round ? 1.10f : 1.06f);
         float liftPx = (animations && advancedEffects && !reducedMotion && !inGrid) ? 2f * density : 0f;
         float pad = GlassView.insetPx(density);
@@ -3035,6 +3097,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (inst != null && !inst.isDestroyed()) {
             inst.runOnUiThread(() -> {
                 if (!inst.hasBackdropModal()) inst.setBackdropBlur(false);
+            });
+        }
+    }
+
+    /** Re-applies Home's blur veil when an add-on modal resumes after returning from a fullscreen sub-activity (e.g. World Clock preview). */
+    static void restoreAddonBlurNow() {
+        MainActivity inst = currentInstance;
+        if (inst != null && !inst.isDestroyed() && !inst.resumed) {
+            addonModalOpen = true;
+            inst.runOnUiThread(() -> {
+                if (!inst.isDestroyed() && !inst.resumed && inst.started) {
+                    inst.updateBackdropBlur();
+                }
             });
         }
     }
@@ -4096,6 +4171,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         OverlayActivity.launch(this, OverlayActivity.MODE_RECENTS);
     }
 
+    private void showDiscover() {
+        if (openFolder != null) openFolder.close();
+        if (mediaMiniPlayer != null) mediaMiniPlayer.close();
+        if (openPopup != null) openPopup.dismiss();
+        OverlayActivity.launch(this, OverlayActivity.MODE_DISCOVER);
+    }
+
     private void onMediaSessionsUpdated(List<android.media.session.MediaController> controllers) {
         if (btnMedia == null || vinylDisc == null) return;
         boolean hasAny = controllers != null && !controllers.isEmpty();
@@ -4116,12 +4198,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                                 btnMedia.setScaleX(1f);
                                 btnMedia.setScaleY(1f);
                                 btnMedia.setAlpha(1f);
+                                fitTopButtonsToHeader();
                             }).start();
                 } else {
                     btnMedia.setVisibility(View.GONE);
                     btnMedia.setScaleX(1f);
                     btnMedia.setScaleY(1f);
                     btnMedia.setAlpha(1f);
+                    fitTopButtonsToHeader();
                 }
             }
             if (hadFocus) (btnWifi.getVisibility() == View.VISIBLE && btnWifi.isFocusable() ? btnWifi : firstTopButton()).requestFocus();
@@ -4160,6 +4244,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             btnMedia.animate().cancel();
             boolean poppingIn = btnMedia.getVisibility() != View.VISIBLE;
             btnMedia.setVisibility(View.VISIBLE);
+            fitTopButtonsToHeader();
             invalidateTopButtons();
             if (poppingIn && animations && !reducedMotion && !backdropBlurred) {
                 btnMedia.setScaleX(0.35f);
@@ -6016,9 +6101,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             text = stub || icon == R.drawable.ic_ethernet ? "" : name;
             SpannableString label = new SpannableString(text + " " + badge);
             label.setSpan(span, text.length() + 1, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            lastWifiWideText = label;
             if (!TextUtils.equals(btnWifi.getText(), label)) btnWifi.setText(label);
-        } else if (!TextUtils.equals(btnWifi.getText(), text)) {
-            btnWifi.setText(text);
+        } else {
+            lastWifiWideText = text;
+            if (!TextUtils.equals(btnWifi.getText(), text)) {
+                btnWifi.setText(text);
+            }
+        }
+        if (!wifiIconOnly) {
+            fitTopButtonsToHeader();
         }
         if (festive && lamp != null) {
             if (online && flame == 0) flame = 3;   // online some other way (cellular, USB tethering)
@@ -6068,15 +6160,247 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The app library button in the top bar (library_button). */
     private View btnLibraryTop;
 
+    /** Desired wide top-bar pills mapped to their static short label (or null when dynamically updated like Wi-Fi). */
+    private final Map<TextView, CharSequence> wideTopPills = new java.util.LinkedHashMap<>();
+    @androidx.annotation.Nullable
+    private CharSequence lastWifiWideText;
+
+    private boolean isTopPillCurrentlyRound(View v) {
+        if (v == btnMedia || topAppButtons.contains(v)) return true;
+        if (v instanceof TextView) return TextUtils.isEmpty(((TextView) v).getText());
+        return true;
+    }
+
     /** Turns a labelled top pill into the round TopButtonIcon shape: no text, the icon centred by even padding. */
     private void makeIconOnly(TextView pill) {
-        pill.setContentDescription(pill.getText());
+        if (!TextUtils.isEmpty(pill.getText())) pill.setContentDescription(pill.getText());
         pill.setText(null);
         pill.setMaxWidth(Integer.MAX_VALUE);
         int pad = Math.round(10 * density);
         pill.setPaddingRelative(pad, 0, pad, 0);
         pill.setCompoundDrawablePadding(0);
         pill.getLayoutParams().width = Math.round(42 * density);
+    }
+
+    /** Registers a pill as wide (icon + label) and applies its default generous capsule metrics. */
+    private void registerWidePill(TextView pill, @androidx.annotation.Nullable CharSequence staticLabel) {
+        wideTopPills.put(pill, staticLabel);
+        if (staticLabel != null) {
+            pill.setText(staticLabel);
+            pill.setContentDescription(staticLabel);
+        }
+        pill.setSingleLine(true);
+        pill.setEllipsize(TextUtils.TruncateAt.END);
+        pill.setPaddingRelative(Math.round(16 * density), 0, Math.round(20 * density), 0);
+        pill.setCompoundDrawablePadding(Math.round(9 * density));
+        pill.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
+    }
+
+    /** Pure-JVM plan describing horizontal spacing & capped/collapsed widths so topButtons never crushes clock/date. */
+    static final class TopBarPlan {
+        final int gapPx;
+        final boolean compactPadding;
+        final int[] targetWidths;
+
+        TopBarPlan(int gapPx, boolean compactPadding, int[] targetWidths) {
+            this.gapPx = gapPx;
+            this.compactPadding = compactPadding;
+            this.targetWidths = targetWidths;
+        }
+    }
+
+    /**
+     * Pure-JVM top-bar fit solver guaranteeing {@code sum(widths) + (n - 1) * gap <= budgetPx}:
+     * 1) Keeps generous spacing & natural widths when everything fits.
+     * 2) Tightens inter-pill gaps & wide pill padding next (zero text truncation).
+     * 3) Water-fills max-width caps across wide pills (down to {@code minWidePx}) before collapsing excess
+     *    wide pills to clean {@code roundPx} circles so no pill or clock ever gets squashed.
+     */
+    static TopBarPlan computeTopBarPlan(int[] normalWidths, int[] compactWidths, boolean[] isWide,
+                                        int normalGapPx, int compactGapPx, int budgetPx,
+                                        int minWidePx, int roundPx) {
+        int n = normalWidths.length;
+        int[] out = new int[n];
+        if (n == 0) return new TopBarPlan(normalGapPx, false, out);
+
+        int normalTotal = Math.max(0, n - 1) * normalGapPx;
+        for (int i = 0; i < n; i++) normalTotal += normalWidths[i];
+        if (normalTotal <= budgetPx) {
+            Arrays.fill(out, -1);
+            return new TopBarPlan(normalGapPx, false, out);
+        }
+
+        int compactTotal = Math.max(0, n - 1) * compactGapPx;
+        for (int i = 0; i < n; i++) compactTotal += compactWidths[i];
+        if (compactTotal <= budgetPx) {
+            Arrays.fill(out, -1);
+            return new TopBarPlan(compactGapPx, true, out);
+        }
+
+        // Work with compact widths and trim/collapse wide pills to fit strictly inside budgetPx.
+        int[] cur = Arrays.copyOf(compactWidths, n);
+        boolean[] activeWide = Arrays.copyOf(isWide, n);
+        int gapTotal = Math.max(0, n - 1) * compactGapPx;
+        int availForPills = Math.max(roundPx * n, budgetPx - gapTotal);
+
+        // If even minWidePx on every wide pill overflows, collapse widest non-last wide pills cleanly to roundPx.
+        while (true) {
+            int minSum = 0;
+            int widestIdx = -1;
+            int widestVal = -1;
+            for (int i = 0; i < n; i++) {
+                minSum += activeWide[i] ? Math.min(cur[i], minWidePx) : cur[i];
+                if (activeWide[i] && cur[i] > widestVal) {
+                    widestVal = cur[i];
+                    widestIdx = i;
+                }
+            }
+            if (minSum <= availForPills || widestIdx < 0) break;
+            activeWide[widestIdx] = false;
+            cur[widestIdx] = roundPx;
+        }
+
+        // Water-fill proportional cap across remaining active wide pills so short pills keep full text.
+        int fixedSum = 0;
+        for (int i = 0; i < n; i++) {
+            if (!activeWide[i]) fixedSum += cur[i];
+        }
+        int wideBudget = Math.max(0, availForPills - fixedSum);
+        boolean[] locked = new boolean[n];
+        int remBudget = wideBudget;
+        while (true) {
+            int freeCount = 0;
+            for (int i = 0; i < n; i++) {
+                if (activeWide[i] && !locked[i]) freeCount++;
+            }
+            if (freeCount == 0) break;
+            int fair = Math.max(minWidePx, remBudget / freeCount);
+            boolean lockedAny = false;
+            for (int i = 0; i < n; i++) {
+                if (activeWide[i] && !locked[i] && cur[i] <= fair) {
+                    locked[i] = true;
+                    remBudget -= cur[i];
+                    lockedAny = true;
+                }
+            }
+            if (!lockedAny) {
+                int extra = Math.max(0, remBudget - fair * freeCount);
+                for (int i = 0; i < n; i++) {
+                    if (activeWide[i] && !locked[i]) {
+                        int cap = fair + (extra > 0 ? 1 : 0);
+                        if (extra > 0) extra--;
+                        cur[i] = Math.min(cur[i], Math.max(minWidePx, cap));
+                    }
+                }
+                break;
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            if (isWide[i] && !activeWide[i]) {
+                out[i] = roundPx;
+            } else if (activeWide[i] && cur[i] < compactWidths[i]) {
+                out[i] = cur[i];
+            } else {
+                out[i] = -1;
+            }
+        }
+        return new TopBarPlan(compactGapPx, true, out);
+    }
+
+    /**
+     * Dynamically adapts top-bar pill spacing and wide-pill caps so even with many wide pills enabled,
+     * the clock/greeting/date block always keeps ample room and no pill ever overflows or squashes Settings.
+     */
+    private void fitTopButtonsToHeader() {
+        LinearLayout bar = findViewById(R.id.topButtons);
+        if (bar == null || topMenu) return;
+        List<View> visible = new ArrayList<>();
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View child = bar.getChildAt(i);
+            if (child.getVisibility() == View.VISIBLE) visible.add(child);
+        }
+        int n = visible.size();
+        if (n == 0) return;
+
+        int roundPx = Math.round(42 * density);
+        int normalGapPx = Math.round(10 * density);
+        int compactGapPx = Math.round(6 * density);
+        int normalPadS = Math.round(16 * density);
+        int normalPadE = Math.round(20 * density);
+        int normalDrawPad = Math.round(9 * density);
+        int compactPadS = Math.round(11 * density);
+        int compactPadE = Math.round(14 * density);
+        int compactDrawPad = Math.round(6 * density);
+        int iconW = Math.round(22 * density);
+        int minWidePx = Math.round(74 * density);
+        int maxPillPx = Math.round(168 * density);
+
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int headerW = Math.max(Math.round(480 * density), screenW - 2 * Math.round(56 * density));
+        int minLeftW = Math.round(256 * density);
+        int budgetPx = Math.max(roundPx * n + Math.max(0, n - 1) * compactGapPx,
+                headerW - minLeftW - Math.round(16 * density));
+
+        int[] normalW = new int[n];
+        int[] compactW = new int[n];
+        boolean[] isWide = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            View v = visible.get(i);
+            if (v instanceof TextView && wideTopPills.containsKey(v)) {
+                TextView tv = (TextView) v;
+                CharSequence label = wideTopPills.get(tv);
+                if (label == null) label = !TextUtils.isEmpty(lastWifiWideText) ? lastWifiWideText : tv.getText();
+                if (TextUtils.isEmpty(label)) {
+                    normalW[i] = roundPx;
+                    compactW[i] = roundPx;
+                    isWide[i] = false;
+                } else {
+                    int textPx = (int) Math.ceil(tv.getPaint().measureText(label, 0, label.length())) + Math.round(2 * density);
+                    normalW[i] = Math.min(maxPillPx, Math.max(roundPx, normalPadS + iconW + normalDrawPad + textPx + normalPadE));
+                    compactW[i] = Math.min(maxPillPx, Math.max(roundPx, compactPadS + iconW + compactDrawPad + textPx + compactPadE));
+                    isWide[i] = true;
+                }
+            } else {
+                normalW[i] = roundPx;
+                compactW[i] = roundPx;
+                isWide[i] = false;
+            }
+        }
+
+        TopBarPlan plan = computeTopBarPlan(normalW, compactW, isWide,
+                normalGapPx, compactGapPx, budgetPx, minWidePx, roundPx);
+
+        for (int i = 0; i < n; i++) {
+            View v = visible.get(i);
+            ViewGroup.LayoutParams rawLp = v.getLayoutParams();
+            if (rawLp instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) rawLp;
+                int wantStart = (i == 0) ? 0 : plan.gapPx;
+                if (mlp.getMarginStart() != wantStart) mlp.setMarginStart(wantStart);
+            }
+            if (v instanceof TextView && wideTopPills.containsKey(v)) {
+                TextView tv = (TextView) v;
+                int targetW = plan.targetWidths[i];
+                if (targetW == roundPx) {
+                    makeIconOnly(tv);
+                } else {
+                    CharSequence staticLabel = wideTopPills.get(tv);
+                    CharSequence wantLabel = staticLabel != null ? staticLabel : lastWifiWideText;
+                    if (!TextUtils.isEmpty(wantLabel) && !TextUtils.equals(tv.getText(), wantLabel)) {
+                        tv.setText(wantLabel);
+                    }
+                    int pS = plan.compactPadding ? compactPadS : normalPadS;
+                    int pE = plan.compactPadding ? compactPadE : normalPadE;
+                    int dP = plan.compactPadding ? compactDrawPad : normalDrawPad;
+                    tv.setPaddingRelative(pS, 0, pE, 0);
+                    tv.setCompoundDrawablePadding(dP);
+                    tv.setMaxWidth(targetW > 0 ? targetW : maxPillPx);
+                    rawLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                }
+            }
+        }
+        bar.requestLayout();
     }
 
     // ---- festive skin ------------------------------------------------------------------------------
@@ -6530,7 +6854,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // top_menu: the pill is gone, so the list hangs under the gear, growing inward from the right.
         // Read the switch, not the pill: show_inputs_pill=false hides the pill too, and there the list
         // keeps its usual place.
-        boolean underGear = topMenu;
+        boolean underGear = topMenu || btnInputs.getVisibility() != View.VISIBLE;
         View anchor = findViewById(underGear ? R.id.btnSettings : R.id.btnInputs);
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);

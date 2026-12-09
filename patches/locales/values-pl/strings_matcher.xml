@@ -380,4 +380,32 @@
     <string name="ui_font_custom_sub_empty">Prześlij własny plik .ttf / .otf przez konfigurację QR</string>
     <string name="ui_font_custom_sub_installed">Własna przesłana czcionka (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Prześlij lub usuń własną czcionkę (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Ostatnie</string>
+    <string name="pill_apps_short">Aplikacje</string>
+    <string name="pill_discover_short">Odkrywaj</string>
+    <string name="fs_top_bar_icons">Ikony górnego paska i Centrum sterowania</string>
+    <string name="fs_top_bar_icons_note">Dla każdej ikony wybierz lokalizację oraz kształt na ekranie głównym (okrągły lub szeroki). Ustawienia zawsze pozostają na ekranie głównym.</string>
+    <string name="fs_top_pill_style">Styl przycisków na ekranie głównym</string>
+    <string name="pill_style_round">Okrągły (sama ikona)</string>
+    <string name="pill_style_wide">Szeroki (ikona + tekst)</string>
+    <string name="pill_style_round_short">Okrągły</string>
+    <string name="pill_style_wide_short">Szeroki</string>
+    <string name="icon_place_home">Ekran główny</string>
+    <string name="icon_place_cc">Centrum sterowania</string>
+    <string name="icon_place_both">Oba</string>
+    <string name="icon_place_hidden">Ukryte</string>
+    <string name="fs_top_bar_icons_reset">Przywróć układ ikon</string>
+    <string name="fs_weather_location">Lokalizacja pogody i wygaszacza</string>
+    <string name="fs_weather_search_hint">Wpisz nazwę miasta…</string>
+    <string name="fs_weather_search_btn">Szukaj</string>
+    <string name="fs_weather_searching">Szukam…</string>
+    <string name="fs_weather_no_results">Nie znaleziono pasujących miast</string>
+    <string name="fs_weather_search_error">Nie można połączyć z Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Synchronizuj z dodatku Pogoda</string>
+    <string name="fs_weather_synced_tag">Pogoda</string>
+    <string name="fs_weather_synced_toast">Zsynchronizowano lokalizację: %1$s</string>
+    <string name="fs_weather_addon_empty">Najpierw ustaw miasto w dodatku Pogoda</string>
+    <string name="fs_weather_saved_toast">Ustawiono lokalizację: %1$s</string>
+    <string name="fs_weather_reset">Przywróć domyślne</string>
 </resources>

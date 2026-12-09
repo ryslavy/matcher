@@ -713,6 +713,7 @@ final class QrConfigServer {
             String wCity = val(f, "weather_city");
             if (!wCity.isEmpty() || !wLat.isEmpty() || !wLon.isEmpty()) {
                 FeaturePrefs.setWeatherLocation(appCtx, wCity, wLat, wLon);
+                AmbientWeather.clearCache(appCtx);
             }
         }
         if ("1".equals(val(f, "apply_app_overrides"))) {

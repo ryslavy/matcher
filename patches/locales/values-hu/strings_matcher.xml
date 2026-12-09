@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Saját .ttf / .otf feltöltése telefonos QR-beállítással</string>
     <string name="ui_font_custom_sub_installed">Feltöltött egyéni betűtípus (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Egyéni betűtípus feltöltése vagy törlése (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Előzmények</string>
+    <string name="pill_apps_short">Alkalmazások</string>
+    <string name="pill_discover_short">Felfedezés</string>
+    <string name="fs_top_bar_icons">Felső sáv és Vezérlőközpont ikonjai</string>
+    <string name="fs_top_bar_icons_note">Válaszd ki minden ikon helyét és hogy a kezdőképernyőn kerek vagy széles legyen. A Beállítások mindig a kezdőképernyőn marad.</string>
+    <string name="fs_top_pill_style">Kezdőképernyő gombjainak stílusa</string>
+    <string name="pill_style_round">Kerek (csak ikon)</string>
+    <string name="pill_style_wide">Széles (ikon + felirat)</string>
+    <string name="pill_style_round_short">Kerek</string>
+    <string name="pill_style_wide_short">Széles</string>
+    <string name="icon_place_home">Kezdőlap</string>
+    <string name="icon_place_cc">Vezérlőközpont</string>
+    <string name="icon_place_both">Mindkettő</string>
+    <string name="icon_place_hidden">Rejtett</string>
+    <string name="fs_top_bar_icons_reset">Ikonkiosztás visszaállítása</string>
+    <string name="fs_weather_location">Időjárás és képernyővédő helyszíne</string>
+    <string name="fs_weather_search_hint">Város neve…</string>
+    <string name="fs_weather_search_btn">Keresés</string>
+    <string name="fs_weather_searching">Keresés…</string>
+    <string name="fs_weather_no_results">Nem található megfelelő város</string>
+    <string name="fs_weather_search_error">Az Open-Meteo nem érhető el</string>
+    <string name="fs_weather_sync_addon">Szinkronizálás az Időjárás bővítményből</string>
+    <string name="fs_weather_synced_tag">Időjárás</string>
+    <string name="fs_weather_synced_toast">Helyszín szinkronizálva: %1$s</string>
+    <string name="fs_weather_addon_empty">Előbb állíts be egy várost az Időjárás bővítményben</string>
+    <string name="fs_weather_saved_toast">Helyszín beállítva: %1$s</string>
+    <string name="fs_weather_reset">Alapértelmezett visszaállítása</string>
 </resources>

@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Ladda upp egen .ttf / .otf via QR-konfiguration</string>
     <string name="ui_font_custom_sub_installed">Uppladdat eget teckensnitt (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Ladda upp eller ta bort eget teckensnitt (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Senaste</string>
+    <string name="pill_apps_short">Appar</string>
+    <string name="pill_discover_short">Upptäck</string>
+    <string name="fs_top_bar_icons">Ikoner i topprad och Kontrollcenter</string>
+    <string name="fs_top_bar_icons_note">Välj var varje genväg visas och om den ska vara rund eller bred på startskärmen. Inställningar stannar alltid på startskärmen.</string>
+    <string name="fs_top_pill_style">Knappstil på startskärm</string>
+    <string name="pill_style_round">Rund (endast ikon)</string>
+    <string name="pill_style_wide">Bred (ikon + text)</string>
+    <string name="pill_style_round_short">Rund</string>
+    <string name="pill_style_wide_short">Bred</string>
+    <string name="icon_place_home">Hem</string>
+    <string name="icon_place_cc">Kontrollcenter</string>
+    <string name="icon_place_both">Båda</string>
+    <string name="icon_place_hidden">Dold</string>
+    <string name="fs_top_bar_icons_reset">Återställ ikonlayout</string>
+    <string name="fs_weather_location">Plats för väder och skärmsläckare</string>
+    <string name="fs_weather_search_hint">Ange stad…</string>
+    <string name="fs_weather_search_btn">Sök</string>
+    <string name="fs_weather_searching">Söker…</string>
+    <string name="fs_weather_no_results">Inga matchande städer hittades</string>
+    <string name="fs_weather_search_error">Kunde inte nå Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Synka från Väder-tillägget</string>
+    <string name="fs_weather_synced_tag">Väder</string>
+    <string name="fs_weather_synced_toast">Plats synkad: %1$s</string>
+    <string name="fs_weather_addon_empty">Välj en stad i Väder-tillägget först</string>
+    <string name="fs_weather_saved_toast">Plats inställd på %1$s</string>
+    <string name="fs_weather_reset">Återställ standard</string>
 </resources>

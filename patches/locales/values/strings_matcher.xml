@@ -383,4 +383,32 @@
     <string name="ui_font_custom_sub_empty">Upload your own .ttf / .otf via Phone QR Setup</string>
     <string name="ui_font_custom_sub_installed">User-uploaded custom font (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Upload or remove custom font (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Recents</string>
+    <string name="pill_apps_short">Apps</string>
+    <string name="pill_discover_short">Discover</string>
+    <string name="fs_top_bar_icons">Top bar &amp; Control Center icons</string>
+    <string name="fs_top_bar_icons_note">Choose where each shortcut appears and whether it is round or wide on Home. Settings always stays on Home.</string>
+    <string name="fs_top_pill_style">Home pill style</string>
+    <string name="pill_style_round">Round (icon only)</string>
+    <string name="pill_style_wide">Wide (icon + label)</string>
+    <string name="pill_style_round_short">Round</string>
+    <string name="pill_style_wide_short">Wide</string>
+    <string name="icon_place_home">Home</string>
+    <string name="icon_place_cc">Control Center</string>
+    <string name="icon_place_both">Both</string>
+    <string name="icon_place_hidden">Hidden</string>
+    <string name="fs_top_bar_icons_reset">Reset icon layout</string>
+    <string name="fs_weather_location">Weather &amp; screensaver location</string>
+    <string name="fs_weather_search_hint">Enter city name…</string>
+    <string name="fs_weather_search_btn">Search</string>
+    <string name="fs_weather_searching">Searching…</string>
+    <string name="fs_weather_no_results">No matching cities found</string>
+    <string name="fs_weather_search_error">Could not reach Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Sync from Weather add-on</string>
+    <string name="fs_weather_synced_tag">Weather</string>
+    <string name="fs_weather_synced_toast">Location synced: %1$s</string>
+    <string name="fs_weather_addon_empty">Set a city in the Weather add-on first</string>
+    <string name="fs_weather_saved_toast">Location set to %1$s</string>
+    <string name="fs_weather_reset">Reset to default</string>
 </resources>

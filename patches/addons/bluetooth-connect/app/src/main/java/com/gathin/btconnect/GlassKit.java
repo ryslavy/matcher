@@ -137,6 +137,7 @@ final class GlassKit {
     private static final String SHM_INTERFACE_TOKEN = "com.gathin.tvhome.ILiveBackdropShm";
     private static final int SHM_TX_GET_HANDLE = IBinder.FIRST_CALL_TRANSACTION + 17;
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
+    static final String ACTION_ADDON_RESUMED = "com.gathin.tvhome.ACTION_ADDON_RESUMED";
     static final String ACTION_ADDON_BACKDROP_UPDATED = "com.gathin.tvhome.ACTION_ADDON_BACKDROP_UPDATED";
 
     /** Cross-process SharedMemory header layout matching Launcher's ExpressiveGlass/WallpaperPlayer verbatim. */
@@ -3246,6 +3247,12 @@ final class GlassKit {
             if (initialRevealDone && !closing && backdropView != null) {
                 backdropView.animate().cancel();
                 backdropView.setAlpha(1f);
+            }
+            if (initialRevealDone && !closing && overHome && !inheritBackdrop) {
+                try {
+                    activity.sendBroadcast(new Intent(ACTION_ADDON_RESUMED).setPackage("com.gathin.tvhome"));
+                } catch (RuntimeException ignored) {
+                }
             }
             if (closing) {
                 closing = false;

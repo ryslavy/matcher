@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.database.Cursor;
+import android.net.Uri;
 
 import androidx.annotation.Nullable;
 
@@ -117,7 +119,30 @@ final class FeaturePrefs {
     static final String KEY_DOCK_OVERFLOW_HINT_SHOWN = "dock_overflow_hint_shown";
     static final String KEY_UI_FONT = "ui_font_override";
     static final String KEY_CUSTOM_FONT_NAME = "custom_font_name";
+    static final String KEY_TOP_PILL_STYLE = "top_pill_style";
+    static final String KEY_PILL_STYLE_INPUTS = "pill_style_inputs";
+    static final String KEY_PILL_STYLE_WIFI = "pill_style_wifi";
+    static final String KEY_PILL_STYLE_RECENTS = "pill_style_recents";
+    static final String KEY_PILL_STYLE_DISCOVER = "pill_style_discover";
+    static final String KEY_PILL_STYLE_LIBRARY = "pill_style_library";
+    static final String KEY_PILL_STYLE_SETTINGS = "pill_style_settings";
+    static final String KEY_ICON_PLACE_INPUTS = "icon_place_inputs";
+    static final String KEY_ICON_PLACE_WIFI = "icon_place_wifi";
+    static final String KEY_ICON_PLACE_RECENTS = "icon_place_recents";
+    static final String KEY_ICON_PLACE_LIBRARY = "icon_place_library";
+    static final String KEY_ICON_PLACE_DISCOVER = "icon_place_discover";
+    static final String KEY_WEATHER_ADDON_CITY = "weather_addon_city_cache";
+    static final String KEY_WEATHER_ADDON_LAT = "weather_addon_lat_cache";
+    static final String KEY_WEATHER_ADDON_LON = "weather_addon_lon_cache";
     static final String KEY_REVISION = "feature_prefs_rev";
+
+    static final String PILL_STYLE_ROUND = "round";
+    static final String PILL_STYLE_WIDE = "wide";
+
+    static final String ICON_PLACE_HOME = "home";
+    static final String ICON_PLACE_CC = "cc";
+    static final String ICON_PLACE_BOTH = "both";
+    static final String ICON_PLACE_HIDDEN = "hidden";
 
     static final String DEFAULT_UPDATER_REPO = "ryslavy/matcher";
 
@@ -307,6 +332,135 @@ final class FeaturePrefs {
         else ed.putString(KEY_CUSTOM_FONT_NAME, UiFont.sanitizeFontFilename(clean));
         ed.apply();
         bumpRevision(ctx);
+    }
+
+    /** Optional Home top-bar pill style override: "" (follow theme), "round" (icon-only circles), or "wide" (icon + text). */
+    static String normalizePillStyle(@Nullable String raw) {
+        if (raw == null) return "";
+        String s = raw.trim().toLowerCase(Locale.US);
+        if (PILL_STYLE_ROUND.equals(s)) return PILL_STYLE_ROUND;
+        if (PILL_STYLE_WIDE.equals(s)) return PILL_STYLE_WIDE;
+        return "";
+    }
+
+    static String pillStyle(Context ctx, String key) {
+        return normalizePillStyle(prefs(ctx).getString(key, ""));
+    }
+
+    static boolean isPillWide(Context ctx, String key, boolean themeDefaultWide) {
+        String s = pillStyle(ctx, key);
+        if (PILL_STYLE_WIDE.equals(s)) return true;
+        if (PILL_STYLE_ROUND.equals(s)) return false;
+        return themeDefaultWide;
+    }
+
+    static void setPillStyle(Context ctx, String key, @Nullable String style) {
+        String clean = normalizePillStyle(style);
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (clean.isEmpty()) ed.remove(key);
+        else ed.putString(key, clean);
+        ed.apply();
+        bumpRevision(ctx);
+    }
+
+    static String normalizeIconPlacement(@Nullable String raw, String fallback) {
+        if (raw == null || raw.trim().isEmpty()) return fallback;
+        String s = raw.trim().toLowerCase(Locale.US);
+        switch (s) {
+            case ICON_PLACE_HOME:
+            case ICON_PLACE_CC:
+            case ICON_PLACE_BOTH:
+            case ICON_PLACE_HIDDEN:
+                return s;
+            default:
+                return fallback;
+        }
+    }
+
+    static String nextIconPlacement(@Nullable String current) {
+        String p = normalizeIconPlacement(current, ICON_PLACE_BOTH);
+        switch (p) {
+            case ICON_PLACE_HOME:
+                return ICON_PLACE_CC;
+            case ICON_PLACE_CC:
+                return ICON_PLACE_BOTH;
+            case ICON_PLACE_BOTH:
+                return ICON_PLACE_HIDDEN;
+            default:
+                return ICON_PLACE_HOME;
+        }
+    }
+
+    static boolean showOnHome(@Nullable String placement) {
+        return ICON_PLACE_HOME.equals(placement) || ICON_PLACE_BOTH.equals(placement);
+    }
+
+    static boolean showInControlCenter(@Nullable String placement) {
+        return ICON_PLACE_CC.equals(placement) || ICON_PLACE_BOTH.equals(placement);
+    }
+
+    static String iconPlacementInputs(Context ctx, boolean themeShowInputs) {
+        String fallback = themeShowInputs ? ICON_PLACE_HOME : ICON_PLACE_HIDDEN;
+        return normalizeIconPlacement(prefs(ctx).getString(KEY_ICON_PLACE_INPUTS, ""), fallback);
+    }
+
+    static String iconPlacementWifi(Context ctx, boolean themeShowWifi) {
+        String fallback = themeShowWifi ? ICON_PLACE_HOME : ICON_PLACE_HIDDEN;
+        return normalizeIconPlacement(prefs(ctx).getString(KEY_ICON_PLACE_WIFI, ""), fallback);
+    }
+
+    static String iconPlacementRecents(Context ctx) {
+        return normalizeIconPlacement(prefs(ctx).getString(KEY_ICON_PLACE_RECENTS, ""), ICON_PLACE_BOTH);
+    }
+
+    static String iconPlacementLibrary(Context ctx, boolean themeShowOnHome) {
+        String fallback = themeShowOnHome ? ICON_PLACE_BOTH : ICON_PLACE_CC;
+        return normalizeIconPlacement(prefs(ctx).getString(KEY_ICON_PLACE_LIBRARY, ""), fallback);
+    }
+
+    static String iconPlacementDiscover(Context ctx) {
+        return normalizeIconPlacement(prefs(ctx).getString(KEY_ICON_PLACE_DISCOVER, ""), ICON_PLACE_CC);
+    }
+
+    static void setIconPlacement(Context ctx, String key, @Nullable String placement) {
+        String clean = placement == null ? "" : placement.trim().toLowerCase(Locale.US);
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (clean.isEmpty()) ed.remove(key);
+        else ed.putString(key, normalizeIconPlacement(clean, ICON_PLACE_BOTH));
+        ed.apply();
+        bumpRevision(ctx);
+    }
+
+    static void resetTopBarIconsDefaults(Context ctx) {
+        prefs(ctx).edit()
+                .remove(KEY_TOP_PILL_STYLE)
+                .remove(KEY_PILL_STYLE_INPUTS)
+                .remove(KEY_PILL_STYLE_WIFI)
+                .remove(KEY_PILL_STYLE_RECENTS)
+                .remove(KEY_PILL_STYLE_DISCOVER)
+                .remove(KEY_PILL_STYLE_LIBRARY)
+                .remove(KEY_PILL_STYLE_SETTINGS)
+                .remove(KEY_ICON_PLACE_INPUTS)
+                .remove(KEY_ICON_PLACE_WIFI)
+                .remove(KEY_ICON_PLACE_RECENTS)
+                .remove(KEY_ICON_PLACE_LIBRARY)
+                .remove(KEY_ICON_PLACE_DISCOVER)
+                .apply();
+        bumpRevision(ctx);
+    }
+
+    static String topBarIconsSignature(Context ctx, boolean showInputs, boolean showWifi, boolean showLibraryHome) {
+        return pillStyle(ctx, KEY_PILL_STYLE_INPUTS) + ","
+                + pillStyle(ctx, KEY_PILL_STYLE_WIFI) + ","
+                + pillStyle(ctx, KEY_PILL_STYLE_RECENTS) + ","
+                + pillStyle(ctx, KEY_PILL_STYLE_DISCOVER) + ","
+                + pillStyle(ctx, KEY_PILL_STYLE_LIBRARY) + ","
+                + pillStyle(ctx, KEY_PILL_STYLE_SETTINGS) + "|"
+                + iconPlacementInputs(ctx, showInputs) + "|"
+                + iconPlacementWifi(ctx, showWifi) + "|"
+                + iconPlacementRecents(ctx) + "|"
+                + iconPlacementLibrary(ctx, showLibraryHome) + "|"
+                + iconPlacementDiscover(ctx);
     }
 
     static String dockAmbientGlowMode(Context ctx, boolean themeDefault) {
@@ -1058,6 +1212,8 @@ final class FeaturePrefs {
         Config.invalidateCache();
     }
 
+    static final String WEATHER_ADDON_LOCATION_URI = "content://io.github.sumyabazar1.weather.location/place";
+
     static String weatherCityOverride(Context ctx) {
         return prefs(ctx).getString(KEY_WEATHER_CITY, "").trim();
     }
@@ -1070,21 +1226,52 @@ final class FeaturePrefs {
         return prefs(ctx).getString(KEY_WEATHER_LON, "").trim();
     }
 
+    static String weatherAddonCity(Context ctx) {
+        return prefs(ctx).getString(KEY_WEATHER_ADDON_CITY, "").trim();
+    }
+
+    static String weatherAddonLat(Context ctx) {
+        return prefs(ctx).getString(KEY_WEATHER_ADDON_LAT, "").trim();
+    }
+
+    static String weatherAddonLon(Context ctx) {
+        return prefs(ctx).getString(KEY_WEATHER_ADDON_LON, "").trim();
+    }
+
+    static boolean isUsingWeatherAddonLocation(Context ctx) {
+        return weatherCityOverride(ctx).isEmpty()
+                && weatherLatOverride(ctx).isEmpty()
+                && weatherLonOverride(ctx).isEmpty()
+                && !weatherAddonCity(ctx).isEmpty()
+                && !weatherAddonLat(ctx).isEmpty()
+                && !weatherAddonLon(ctx).isEmpty();
+    }
+
     static String weatherCity(Context ctx) {
         String custom = weatherCityOverride(ctx);
         if (!custom.isEmpty()) return custom;
+        String synced = weatherAddonCity(ctx);
+        if (!synced.isEmpty()) return synced;
         try { return ctx.getString(R.string.weather_city).trim(); } catch (RuntimeException ignored) { return ""; }
     }
 
     static String weatherLatitude(Context ctx) {
         String custom = weatherLatOverride(ctx);
         if (!custom.isEmpty()) return custom;
+        if (weatherCityOverride(ctx).isEmpty()) {
+            String synced = weatherAddonLat(ctx);
+            if (!synced.isEmpty()) return synced;
+        }
         try { return ctx.getString(R.string.latitude).trim(); } catch (RuntimeException ignored) { return ""; }
     }
 
     static String weatherLongitude(Context ctx) {
         String custom = weatherLonOverride(ctx);
         if (!custom.isEmpty()) return custom;
+        if (weatherCityOverride(ctx).isEmpty()) {
+            String synced = weatherAddonLon(ctx);
+            if (!synced.isEmpty()) return synced;
+        }
         try { return ctx.getString(R.string.longitude).trim(); } catch (RuntimeException ignored) { return ""; }
     }
 
@@ -1095,6 +1282,63 @@ final class FeaturePrefs {
                 .putString(KEY_WEATHER_LON, lon == null ? "" : lon.trim())
                 .apply();
         bumpRevision(ctx);
+    }
+
+    static void clearWeatherLocationOverride(Context ctx, boolean clearAddonCache) {
+        SharedPreferences.Editor ed = prefs(ctx).edit()
+                .remove(KEY_WEATHER_CITY)
+                .remove(KEY_WEATHER_LAT)
+                .remove(KEY_WEATHER_LON);
+        if (clearAddonCache) {
+            ed.remove(KEY_WEATHER_ADDON_CITY)
+                    .remove(KEY_WEATHER_ADDON_LAT)
+                    .remove(KEY_WEATHER_ADDON_LON);
+        }
+        ed.apply();
+        bumpRevision(ctx);
+    }
+
+    /**
+     * Queries the optional Weather add-on's read-only ContentProvider for its currently configured city
+     * and coordinates, caching them locally so screensaver/solar features stay in sync automatically.
+     * Safe to invoke off the UI thread; returns the synced city name or {@code null} when unavailable.
+     */
+    @Nullable
+    static String syncFromWeatherAddon(Context ctx) {
+        if (ctx == null) return null;
+        try (Cursor c = ctx.getContentResolver().query(
+                Uri.parse(WEATHER_ADDON_LOCATION_URI), null, null, null, null)) {
+            if (c == null || !c.moveToFirst()) return null;
+            int idxName = c.getColumnIndex("name");
+            int idxLat = c.getColumnIndex("lat");
+            int idxLon = c.getColumnIndex("lon");
+            if (idxName < 0 || idxLat < 0 || idxLon < 0) return null;
+            String name = c.getString(idxName);
+            double lat = c.getDouble(idxLat);
+            double lon = c.getDouble(idxLon);
+            if (name == null) return null;
+            name = name.trim();
+            if (name.isEmpty() || Double.isNaN(lat) || Double.isInfinite(lat)
+                    || Double.isNaN(lon) || Double.isInfinite(lon)
+                    || lat < -90.0 || lat > 90.0 || lon < -180.0 || lon > 180.0) {
+                return null;
+            }
+            String latStr = String.format(Locale.ROOT, "%.4f", lat);
+            String lonStr = String.format(Locale.ROOT, "%.4f", lon);
+            if (!name.equals(weatherAddonCity(ctx))
+                    || !latStr.equals(weatherAddonLat(ctx))
+                    || !lonStr.equals(weatherAddonLon(ctx))) {
+                prefs(ctx).edit()
+                        .putString(KEY_WEATHER_ADDON_CITY, name)
+                        .putString(KEY_WEATHER_ADDON_LAT, latStr)
+                        .putString(KEY_WEATHER_ADDON_LON, lonStr)
+                        .apply();
+                bumpRevision(ctx);
+            }
+            return name;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     static boolean isValidCoordinate(@Nullable String raw, double min, double max) {

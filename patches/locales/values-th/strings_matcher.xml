@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">อัปโหลดไฟล์ .ttf / .otf ของคุณผ่านการตั้งค่า QR</string>
     <string name="ui_font_custom_sub_installed">แบบอักษรกำหนดเองที่อัปโหลดแล้ว (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">อัปโหลดหรือลบแบบอักษรกำหนดเอง (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">ล่าสุด</string>
+    <string name="pill_apps_short">แอป</string>
+    <string name="pill_discover_short">สำรวจ</string>
+    <string name="fs_top_bar_icons">ไอคอนแถบด้านบนและศูนย์ควบคุม</string>
+    <string name="fs_top_bar_icons_note">เลือกตำแหน่งที่แสดงแต่ละทางลัด และรูปแบบกลมหรือกว้างบนหน้าหลัก การตั้งค่าจะอยู่บนหน้าหลักเสมอ</string>
+    <string name="fs_top_pill_style">รูปแบบปุ่มหน้าหลัก</string>
+    <string name="pill_style_round">กลม (ไอคอนอย่างเดียว)</string>
+    <string name="pill_style_wide">กว้าง (ไอคอน + ข้อความ)</string>
+    <string name="pill_style_round_short">กลม</string>
+    <string name="pill_style_wide_short">กว้าง</string>
+    <string name="icon_place_home">หน้าหลัก</string>
+    <string name="icon_place_cc">ศูนย์ควบคุม</string>
+    <string name="icon_place_both">ทั้งสองที่</string>
+    <string name="icon_place_hidden">ซ่อน</string>
+    <string name="fs_top_bar_icons_reset">รีเซ็ตการจัดวางไอคอน</string>
+    <string name="fs_weather_location">ตำแหน่งสภาพอากาศและพักหน้าจอ</string>
+    <string name="fs_weather_search_hint">พิมพ์ชื่อเมือง…</string>
+    <string name="fs_weather_search_btn">ค้นหา</string>
+    <string name="fs_weather_searching">กำลังค้นหา…</string>
+    <string name="fs_weather_no_results">ไม่พบเมืองที่ตรงกัน</string>
+    <string name="fs_weather_search_error">ไม่สามารถเชื่อมต่อ Open-Meteo ได้</string>
+    <string name="fs_weather_sync_addon">ซิงก์จากส่วนเสริมสภาพอากาศ</string>
+    <string name="fs_weather_synced_tag">อากาศ</string>
+    <string name="fs_weather_synced_toast">ซิงก์ตำแหน่งแล้ว: %1$s</string>
+    <string name="fs_weather_addon_empty">โปรดตั้งค่าเมืองในส่วนเสริมสภาพอากาศก่อน</string>
+    <string name="fs_weather_saved_toast">ตั้งตำแหน่งเป็น %1$s แล้ว</string>
+    <string name="fs_weather_reset">รีเซ็ตเป็นค่าเริ่มต้น</string>
 </resources>

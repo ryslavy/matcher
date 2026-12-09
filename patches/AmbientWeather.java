@@ -19,7 +19,10 @@ import java.io.InputStreamReader;
 import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,6 +45,7 @@ final class AmbientWeather {
     private static final String PREFS = "ambient_weather";
     private static final long FAIL_COOLDOWN_MS = 5L * 60_000L;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    private static final ExecutorService SEARCH_IO = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean inFlight = new AtomicBoolean(false);
     private static volatile long lastFailedMs;
     private static volatile Handler mainHandler;
@@ -49,6 +53,34 @@ final class AmbientWeather {
     private static final Pattern P_FEELS = Pattern.compile("\"apparent_temperature\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern P_CODE = Pattern.compile("\"weather_code\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern P_IS_DAY = Pattern.compile("\"is_day\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
+    private static final Pattern P_LAT = Pattern.compile("\"latitude\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
+    private static final Pattern P_LON = Pattern.compile("\"longitude\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
+
+    static final class Place {
+        final String name;
+        final String detail;
+        final double latitude;
+        final double longitude;
+
+        Place(String name, String detail, double latitude, double longitude) {
+            this.name = name;
+            this.detail = detail == null ? "" : detail;
+            this.latitude = latitude;
+            this.longitude = longitude;
+        }
+
+        String displayLabel() {
+            return detail.isEmpty() ? name : (name + " \u00B7 " + detail);
+        }
+
+        String latString() {
+            return String.format(Locale.ROOT, "%.4f", latitude);
+        }
+
+        String lonString() {
+            return String.format(Locale.ROOT, "%.4f", longitude);
+        }
+    }
 
     static final class Snapshot {
         final double tempC;
@@ -67,6 +99,191 @@ final class AmbientWeather {
     }
 
     private AmbientWeather() {}
+
+    /** Runs a lightweight background task on the shared ambient I/O executor. */
+    static void runAsync(Runnable task) {
+        if (task != null) IO.execute(task);
+    }
+
+    /** Clears cached weather snapshot and retry cooldown (e.g. after switching location). */
+    static void clearCache(Context ctx) {
+        lastFailedMs = 0L;
+        if (ctx != null) {
+            ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+        }
+    }
+
+    /**
+     * Searches cities via Open-Meteo's free keyless Geocoding API and delivers results on the main thread.
+     * Delivers {@code null} on network/HTTP failure, or an empty list when no matching places were found.
+     */
+    static void searchPlaces(String query, Consumer<List<Place>> callback) {
+        if (callback == null) return;
+        String trimmed = query == null ? "" : query.trim();
+        if (trimmed.isEmpty()) {
+            postMain(() -> callback.accept(new ArrayList<>()));
+            return;
+        }
+        SEARCH_IO.execute(() -> {
+            List<Place> found = downloadPlaces(trimmed);
+            postMain(() -> callback.accept(found));
+        });
+    }
+
+    private static void postMain(Runnable r) {
+        Handler main = mainHandler;
+        if (main == null) {
+            main = new Handler(Looper.getMainLooper());
+            mainHandler = main;
+        }
+        main.post(r);
+    }
+
+    @Nullable
+    private static List<Place> downloadPlaces(String query) {
+        HttpURLConnection conn = null;
+        try {
+            String lang = Locale.getDefault().getLanguage();
+            if (lang == null || lang.isEmpty()) lang = "en";
+            String endpoint = "https://geocoding-api.open-meteo.com/v1/search?count=6&format=json&name="
+                    + URLEncoder.encode(query, "UTF-8")
+                    + "&language=" + URLEncoder.encode(lang, "UTF-8");
+            conn = (HttpURLConnection) new URL(endpoint).openConnection();
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(6000);
+            conn.setRequestProperty("User-Agent", "CleanYourTV-Ambient/1.0");
+            if (conn.getResponseCode() != 200) return null;
+            StringBuilder sb = new StringBuilder(1024);
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+            }
+            return parseGeocodingJson(sb.toString());
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** Pure-JVM parser for Open-Meteo geocoding JSON ({@code {"results":[...]}}). */
+    static List<Place> parseGeocodingJson(@Nullable String body) {
+        List<Place> out = new ArrayList<>();
+        if (body == null || body.isEmpty()) return out;
+        int resultsIdx = body.indexOf("\"results\"");
+        if (resultsIdx < 0) return out;
+        int arrStart = body.indexOf('[', resultsIdx);
+        if (arrStart < 0) return out;
+        int len = body.length();
+        boolean inStr = false;
+        boolean esc = false;
+        int depth = 0;
+        int objStart = -1;
+        for (int i = arrStart + 1; i < len; i++) {
+            char c = body.charAt(i);
+            if (inStr) {
+                if (esc) {
+                    esc = false;
+                } else if (c == '\\') {
+                    esc = true;
+                } else if (c == '"') {
+                    inStr = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inStr = true;
+            } else if (c == '{') {
+                if (depth == 0) objStart = i;
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0 && objStart >= 0) {
+                    String obj = body.substring(objStart, i + 1);
+                    Place p = parsePlaceObject(obj);
+                    if (p != null) out.add(p);
+                    objStart = -1;
+                }
+            } else if (c == ']' && depth == 0) {
+                break;
+            }
+        }
+        return out;
+    }
+
+    @Nullable
+    private static Place parsePlaceObject(String obj) {
+        String name = extractJsonString(obj, "name");
+        Double lat = extractNumber(obj, P_LAT);
+        Double lon = extractNumber(obj, P_LON);
+        if (name == null || name.trim().isEmpty() || lat == null || lon == null) return null;
+        if (lat < -90.0 || lat > 90.0 || lon < -180.0 || lon > 180.0) return null;
+        String cleanName = name.trim();
+        String admin1 = extractJsonString(obj, "admin1");
+        String country = extractJsonString(obj, "country");
+        StringBuilder detail = new StringBuilder();
+        if (admin1 != null) {
+            admin1 = admin1.trim();
+            if (!admin1.isEmpty() && !admin1.equalsIgnoreCase(cleanName)) {
+                detail.append(admin1);
+            }
+        }
+        if (country != null) {
+            country = country.trim();
+            if (!country.isEmpty()) {
+                if (detail.length() > 0) detail.append(", ");
+                detail.append(country);
+            }
+        }
+        return new Place(cleanName, detail.toString(), lat, lon);
+    }
+
+    @Nullable
+    private static String extractJsonString(String obj, String key) {
+        String needle = "\"" + key + "\"";
+        int len = obj.length();
+        int searchFrom = 0;
+        while (searchFrom < len) {
+            int pos = obj.indexOf(needle, searchFrom);
+            if (pos < 0) return null;
+            int i = pos + needle.length();
+            while (i < len && Character.isWhitespace(obj.charAt(i))) i++;
+            if (i < len && obj.charAt(i) == ':') {
+                i++;
+                while (i < len && Character.isWhitespace(obj.charAt(i))) i++;
+                if (i < len && obj.charAt(i) == '"') {
+                    StringBuilder sb = new StringBuilder();
+                    i++;
+                    while (i < len) {
+                        char c = obj.charAt(i++);
+                        if (c == '\\' && i < len) {
+                            char e = obj.charAt(i++);
+                            if (e == '"' || e == '\\' || e == '/') sb.append(e);
+                            else if (e == 'n') sb.append('\n');
+                            else if (e == 'r') sb.append('\r');
+                            else if (e == 't') sb.append('\t');
+                            else if (e == 'u' && i + 4 <= len) {
+                                try {
+                                    sb.append((char) Integer.parseInt(obj.substring(i, i + 4), 16));
+                                    i += 4;
+                                } catch (NumberFormatException ignored) {
+                                }
+                            } else {
+                                sb.append(e);
+                            }
+                        } else if (c == '"') {
+                            return sb.toString();
+                        } else {
+                            sb.append(c);
+                        }
+                    }
+                    return null;
+                }
+            }
+            searchFrom = pos + needle.length();
+        }
+        return null;
+    }
 
     /** Delivers cached weather immediately when usable, and refreshes asynchronously if older than 30 min. */
     static void fetch(Context ctx, String lat, String lon, Consumer<Snapshot> callback) {

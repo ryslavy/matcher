@@ -31,5 +31,10 @@
             </intent-filter>
             <meta-data android:name="com.gathin.tvhome.card" android:resource="@xml/module_card" />
         </activity>
+
+        <provider
+            android:name=".WeatherLocationProvider"
+            android:authorities="io.github.sumyabazar1.weather.location"
+            android:exported="true" />
     </application>
 </manifest>

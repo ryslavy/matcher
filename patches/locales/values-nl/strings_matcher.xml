@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Upload je eigen .ttf / .otf via QR-instelling</string>
     <string name="ui_font_custom_sub_installed">Zelf geüpload lettertype (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Eigen lettertype uploaden of verwijderen (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Recent</string>
+    <string name="pill_apps_short">Apps</string>
+    <string name="pill_discover_short">Ontdekken</string>
+    <string name="fs_top_bar_icons">Bovenbalk- en Bedieningspaneel-pictogrammen</string>
+    <string name="fs_top_bar_icons_note">Kies voor elk pictogram de plek en of het op het startscherm rond of breed is. Instellingen blijft altijd op het startscherm.</string>
+    <string name="fs_top_pill_style">Stijl van startknoppen</string>
+    <string name="pill_style_round">Rond (alleen pictogram)</string>
+    <string name="pill_style_wide">Breed (pictogram + tekst)</string>
+    <string name="pill_style_round_short">Rond</string>
+    <string name="pill_style_wide_short">Breed</string>
+    <string name="icon_place_home">Start</string>
+    <string name="icon_place_cc">Bedieningspaneel</string>
+    <string name="icon_place_both">Beide</string>
+    <string name="icon_place_hidden">Verborgen</string>
+    <string name="fs_top_bar_icons_reset">Pictogrammen herstellen</string>
+    <string name="fs_weather_location">Weer- en schermbeveiligingslocatie</string>
+    <string name="fs_weather_search_hint">Voer plaatsnaam in…</string>
+    <string name="fs_weather_search_btn">Zoeken</string>
+    <string name="fs_weather_searching">Zoeken…</string>
+    <string name="fs_weather_no_results">Geen overeenkomende plaatsen gevonden</string>
+    <string name="fs_weather_search_error">Kan Open-Meteo niet bereiken</string>
+    <string name="fs_weather_sync_addon">Synchroniseren uit Weer-add-on</string>
+    <string name="fs_weather_synced_tag">Weer</string>
+    <string name="fs_weather_synced_toast">Locatie gesynchroniseerd: %1$s</string>
+    <string name="fs_weather_addon_empty">Stel eerst een stad in de Weer-add-on in</string>
+    <string name="fs_weather_saved_toast">Locatie ingesteld op %1$s</string>
+    <string name="fs_weather_reset">Standaard herstellen</string>
 </resources>

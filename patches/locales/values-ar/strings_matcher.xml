@@ -382,4 +382,32 @@
     <string name="ui_font_custom_sub_empty">ارفع خط .ttf / .otf خاص بك عبر إعداد QR من الهاتف</string>
     <string name="ui_font_custom_sub_installed">خط مخصص مرفوع (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">رفع أو إزالة الخط المخصص (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">الأخيرة</string>
+    <string name="pill_apps_short">التطبيقات</string>
+    <string name="pill_discover_short">استكشاف</string>
+    <string name="fs_top_bar_icons">أيقونات الشريط العلوي ومركز التحكم</string>
+    <string name="fs_top_bar_icons_note">اختر مكان ظهور كل اختصار وما إذا كان دائريًا أم عريضًا على الشاشة الرئيسية. تبقى الإعدادات دائمًا في الشاشة الرئيسية.</string>
+    <string name="fs_top_pill_style">نمط أزرار الشاشة الرئيسية</string>
+    <string name="pill_style_round">دائري (أيقونة فقط)</string>
+    <string name="pill_style_wide">عريض (أيقونة + نص)</string>
+    <string name="pill_style_round_short">دائري</string>
+    <string name="pill_style_wide_short">عريض</string>
+    <string name="icon_place_home">الرئيسية</string>
+    <string name="icon_place_cc">مركز التحكم</string>
+    <string name="icon_place_both">كلاهما</string>
+    <string name="icon_place_hidden">مخفي</string>
+    <string name="fs_top_bar_icons_reset">إعادة تعيين تخطيط الأيقونات</string>
+    <string name="fs_weather_location">موقع الطقس وشاشة التوقف</string>
+    <string name="fs_weather_search_hint">أدخل اسم المدينة…</string>
+    <string name="fs_weather_search_btn">بحث</string>
+    <string name="fs_weather_searching">جارٍ البحث…</string>
+    <string name="fs_weather_no_results">لم يتم العثور على مدن مطابقة</string>
+    <string name="fs_weather_search_error">تعذر الاتصال بخدمة Open-Meteo</string>
+    <string name="fs_weather_sync_addon">مزامنة من إضافة الطقس</string>
+    <string name="fs_weather_synced_tag">الطقس</string>
+    <string name="fs_weather_synced_toast">تمت مزامنة الموقع: %1$s</string>
+    <string name="fs_weather_addon_empty">اختر مدينة في إضافة الطقس أولًا</string>
+    <string name="fs_weather_saved_toast">تم تعيين الموقع إلى %1$s</string>
+    <string name="fs_weather_reset">إعادة للافتراضي</string>
 </resources>

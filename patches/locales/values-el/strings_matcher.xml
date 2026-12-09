@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Ανεβάστε το δικό σας .ttf / .otf μέσω QR από το κινητό</string>
     <string name="ui_font_custom_sub_installed">Προσαρμοσμένη γραμματοσειρά χρήστη (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Μεταφόρτωση ή αφαίρεση γραμματοσειράς (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Πρόσφατα</string>
+    <string name="pill_apps_short">Εφαρμογές</string>
+    <string name="pill_discover_short">Ανακάλυψη</string>
+    <string name="fs_top_bar_icons">Εικονίδια επάνω γραμμής &amp; Κέντρου ελέγχου</string>
+    <string name="fs_top_bar_icons_note">Επιλέξτε πού εμφανίζεται κάθε συντόμευση και αν είναι στρογγυλή ή πλατιά στην αρχική. Οι Ρυθμίσεις παραμένουν πάντα στην αρχική.</string>
+    <string name="fs_top_pill_style">Στυλ κουμπιών αρχικής</string>
+    <string name="pill_style_round">Στρογγυλό (μόνο εικονίδιο)</string>
+    <string name="pill_style_wide">Πλατύ (εικονίδιο + κείμενο)</string>
+    <string name="pill_style_round_short">Στρογγυλό</string>
+    <string name="pill_style_wide_short">Πλατύ</string>
+    <string name="icon_place_home">Αρχική</string>
+    <string name="icon_place_cc">Κέντρο ελέγχου</string>
+    <string name="icon_place_both">Και τα δύο</string>
+    <string name="icon_place_hidden">Κρυφό</string>
+    <string name="fs_top_bar_icons_reset">Επαναφορά διάταξης εικονιδίων</string>
+    <string name="fs_weather_location">Τοποθεσία καιρού &amp; προφύλαξης οθόνης</string>
+    <string name="fs_weather_search_hint">Εισάγετε πόλη…</string>
+    <string name="fs_weather_search_btn">Αναζήτηση</string>
+    <string name="fs_weather_searching">Αναζήτηση…</string>
+    <string name="fs_weather_no_results">Δεν βρέθηκαν πόλεις</string>
+    <string name="fs_weather_search_error">Αδυναμία σύνδεσης με το Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Συγχρονισμός από το πρόσθετο Καιρός</string>
+    <string name="fs_weather_synced_tag">Καιρός</string>
+    <string name="fs_weather_synced_toast">Η τοποθεσία συγχρονίστηκε: %1$s</string>
+    <string name="fs_weather_addon_empty">Ορίστε πρώτα μια πόλη στο πρόσθετο Καιρός</string>
+    <string name="fs_weather_saved_toast">Η τοποθεσία ορίστηκε σε %1$s</string>
+    <string name="fs_weather_reset">Επαναφορά προεπιλογής</string>
 </resources>

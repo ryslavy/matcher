@@ -40,6 +40,7 @@ public final class TvHomeApp extends Application {
         ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(this));
         ImmichSyncManager.scheduleIfEnabled(this);
         SelfUpdater.scheduleWeeklyIfEnabled(this);
+        AmbientWeather.runAsync(() -> FeaturePrefs.syncFromWeatherAddon(this));
         registerActivityLifecycleCallbacks(new FontHook());
     }
 

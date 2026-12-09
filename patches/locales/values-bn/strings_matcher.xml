@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">ফোন QR সেটআপের মাধ্যমে নিজের .ttf / .otf আপলোড করুন</string>
     <string name="ui_font_custom_sub_installed">আপলোড করা কাস্টম ফন্ট (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">কাস্টম ফন্ট আপলোড বা মুছুন (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">সাম্প্রতিক</string>
+    <string name="pill_apps_short">অ্যাপস</string>
+    <string name="pill_discover_short">আবিষ্কার</string>
+    <string name="fs_top_bar_icons">উপরের বার ও কন্ট্রোল সেন্টারের আইকন</string>
+    <string name="fs_top_bar_icons_note">প্রতিটি শর্টকাট কোথায় দেখাবে এবং হোমে গোলাকার না প্রশস্ত হবে তা বেছে নিন। সেটিংস সর্বদা হোমে থাকবে।</string>
+    <string name="fs_top_pill_style">হোম বাটনের ধরন</string>
+    <string name="pill_style_round">গোলাকার (শুধু আইকন)</string>
+    <string name="pill_style_wide">প্রশস্ত (আইকন + লেখা)</string>
+    <string name="pill_style_round_short">গোলাকার</string>
+    <string name="pill_style_wide_short">প্রশস্ত</string>
+    <string name="icon_place_home">হোম</string>
+    <string name="icon_place_cc">কন্ট্রোল সেন্টার</string>
+    <string name="icon_place_both">উভয়</string>
+    <string name="icon_place_hidden">লুকানো</string>
+    <string name="fs_top_bar_icons_reset">আইকন লেআউট রিসেট করুন</string>
+    <string name="fs_weather_location">আবহাওয়া ও স্ক্রিনসেভারের অবস্থান</string>
+    <string name="fs_weather_search_hint">শহরের নাম লিখুন…</string>
+    <string name="fs_weather_search_btn">খুঁজুন</string>
+    <string name="fs_weather_searching">খোঁজা হচ্ছে…</string>
+    <string name="fs_weather_no_results">কোনো মিল পাওয়া যায়নি</string>
+    <string name="fs_weather_search_error">Open-Meteo-তে সংযোগ করা যায়নি</string>
+    <string name="fs_weather_sync_addon">আবহাওয়া অ্যাড-অন থেকে সিঙ্ক করুন</string>
+    <string name="fs_weather_synced_tag">আবহাওয়া</string>
+    <string name="fs_weather_synced_toast">অবস্থান সিঙ্ক হয়েছে: %1$s</string>
+    <string name="fs_weather_addon_empty">প্রথমে আবহাওয়া অ্যাড-অনে একটি শহর নির্বাচন করুন</string>
+    <string name="fs_weather_saved_toast">অবস্থান নির্ধারিত হয়েছে: %1$s</string>
+    <string name="fs_weather_reset">ডিফল্ট রিসেট করুন</string>
 </resources>

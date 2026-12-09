@@ -380,4 +380,32 @@
     <string name="ui_font_custom_sub_empty">Nahraj vlastné .ttf / .otf cez QR nastavenie z telefónu</string>
     <string name="ui_font_custom_sub_installed">Vlastné nahrané písmo (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Nahrať alebo odstrániť vlastné písmo (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Nedávne</string>
+    <string name="pill_apps_short">Aplikácie</string>
+    <string name="pill_discover_short">Objavovať</string>
+    <string name="fs_top_bar_icons">Ikony hornej lišty a Ovládacieho centra</string>
+    <string name="fs_top_bar_icons_note">Pre každú ikonu zvoľ umiestnenie a či bude na Domov okrúhla alebo široká. Nastavenia vždy zostávajú na Domov.</string>
+    <string name="fs_top_pill_style">Štýl piluliek na Domov</string>
+    <string name="pill_style_round">Okrúhla (len ikona)</string>
+    <string name="pill_style_wide">Široká (ikona + text)</string>
+    <string name="pill_style_round_short">Okrúhla</string>
+    <string name="pill_style_wide_short">Široká</string>
+    <string name="icon_place_home">Domov</string>
+    <string name="icon_place_cc">Ovládacie centrum</string>
+    <string name="icon_place_both">Oboje</string>
+    <string name="icon_place_hidden">Skryté</string>
+    <string name="fs_top_bar_icons_reset">Obnoviť predvolené rozloženie ikon</string>
+    <string name="fs_weather_location">Poloha počasia a šetriča</string>
+    <string name="fs_weather_search_hint">Zadaj názov mesta…</string>
+    <string name="fs_weather_search_btn">Hľadať</string>
+    <string name="fs_weather_searching">Hľadám…</string>
+    <string name="fs_weather_no_results">Žiadne zodpovedajúce mesto sa nenašlo</string>
+    <string name="fs_weather_search_error">Nepodarilo sa pripojiť k Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Synchronizovať z doplnku Počasie</string>
+    <string name="fs_weather_synced_tag">Počasie</string>
+    <string name="fs_weather_synced_toast">Poloha synchronizovaná: %1$s</string>
+    <string name="fs_weather_addon_empty">Najprv nastav mesto v doplnku Počasie</string>
+    <string name="fs_weather_saved_toast">Poloha nastavená na %1$s</string>
+    <string name="fs_weather_reset">Obnoviť predvolené</string>
 </resources>

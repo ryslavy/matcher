@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Eigene .ttf / .otf per QR-Einrichtung hochladen</string>
     <string name="ui_font_custom_sub_installed">Benutzerdefinierte Schriftart (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Eigene Schriftart hochladen oder entfernen (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Verlauf</string>
+    <string name="pill_apps_short">Apps</string>
+    <string name="pill_discover_short">Entdecken</string>
+    <string name="fs_top_bar_icons">Symbole für obere Leiste &amp; Kontrollzentrum</string>
+    <string name="fs_top_bar_icons_note">Wähle für jedes Symbol den Ort und ob es auf dem Startbildschirm rund oder breit ist. Einstellungen bleibt immer auf dem Startbildschirm.</string>
+    <string name="fs_top_pill_style">Form der Start-Tasten</string>
+    <string name="pill_style_round">Rund (nur Symbol)</string>
+    <string name="pill_style_wide">Breit (Symbol + Text)</string>
+    <string name="pill_style_round_short">Rund</string>
+    <string name="pill_style_wide_short">Breit</string>
+    <string name="icon_place_home">Start</string>
+    <string name="icon_place_cc">Kontrollzentrum</string>
+    <string name="icon_place_both">Beide</string>
+    <string name="icon_place_hidden">Ausgeblendet</string>
+    <string name="fs_top_bar_icons_reset">Symbol-Layout zurücksetzen</string>
+    <string name="fs_weather_location">Wetter- &amp; Bildschirmschoner-Ort</string>
+    <string name="fs_weather_search_hint">Stadt eingeben…</string>
+    <string name="fs_weather_search_btn">Suchen</string>
+    <string name="fs_weather_searching">Suche…</string>
+    <string name="fs_weather_no_results">Keine passende Stadt gefunden</string>
+    <string name="fs_weather_search_error">Open-Meteo nicht erreichbar</string>
+    <string name="fs_weather_sync_addon">Aus Wetter-Add-on übernehmen</string>
+    <string name="fs_weather_synced_tag">Wetter</string>
+    <string name="fs_weather_synced_toast">Ort synchronisiert: %1$s</string>
+    <string name="fs_weather_addon_empty">Wähle zuerst eine Stadt im Wetter-Add-on</string>
+    <string name="fs_weather_saved_toast">Ort festgelegt auf %1$s</string>
+    <string name="fs_weather_reset">Auf Standard zurücksetzen</string>
 </resources>

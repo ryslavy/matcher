@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Unggah .ttf / .otf Anda sendiri lewat Pengaturan QR</string>
     <string name="ui_font_custom_sub_installed">Font kustom yang diunggah (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Unggah atau hapus font kustom (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Terbaru</string>
+    <string name="pill_apps_short">Aplikasi</string>
+    <string name="pill_discover_short">Jelajahi</string>
+    <string name="fs_top_bar_icons">Ikon bilah atas &amp; Pusat Kontrol</string>
+    <string name="fs_top_bar_icons_note">Pilih tempat setiap pintasan muncul serta bentuk bulat atau lebar di Beranda. Setelan selalu tetap di Beranda.</string>
+    <string name="fs_top_pill_style">Gaya tombol Beranda</string>
+    <string name="pill_style_round">Bulat (ikon saja)</string>
+    <string name="pill_style_wide">Lebar (ikon + teks)</string>
+    <string name="pill_style_round_short">Bulat</string>
+    <string name="pill_style_wide_short">Lebar</string>
+    <string name="icon_place_home">Beranda</string>
+    <string name="icon_place_cc">Pusat Kontrol</string>
+    <string name="icon_place_both">Keduanya</string>
+    <string name="icon_place_hidden">Tersembunyi</string>
+    <string name="fs_top_bar_icons_reset">Reset tata letak ikon</string>
+    <string name="fs_weather_location">Lokasi cuaca &amp; screensaver</string>
+    <string name="fs_weather_search_hint">Masukkan nama kota…</string>
+    <string name="fs_weather_search_btn">Cari</string>
+    <string name="fs_weather_searching">Mencari…</string>
+    <string name="fs_weather_no_results">Kota tidak ditemukan</string>
+    <string name="fs_weather_search_error">Tidak dapat menghubungi Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Sinkronkan dari add-on Cuaca</string>
+    <string name="fs_weather_synced_tag">Cuaca</string>
+    <string name="fs_weather_synced_toast">Lokasi disinkronkan: %1$s</string>
+    <string name="fs_weather_addon_empty">Atur kota di add-on Cuaca terlebih dahulu</string>
+    <string name="fs_weather_saved_toast">Lokasi diatur ke %1$s</string>
+    <string name="fs_weather_reset">Reset ke default</string>
 </resources>

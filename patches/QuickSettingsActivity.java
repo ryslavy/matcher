@@ -297,7 +297,7 @@ public final class QuickSettingsActivity extends Activity {
         body.setClipToPadding(false);
         body.setPadding(dp(6), dp(4), dp(6), dp(4));
 
-        buildHeader(body, cfg.clockFormat, cfg.appLibrary);
+        buildHeader(body, cfg);
         buildMediaStrip(body);
         buildTileGrid(body);
         buildHomeAssistantSection(body);
@@ -371,7 +371,14 @@ public final class QuickSettingsActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
-    private void buildHeader(LinearLayout parent, String clockFormat, boolean showLibrary) {
+    private void buildHeader(LinearLayout parent, Config cfg) {
+        String clockFormat = cfg.clockFormat;
+        boolean showLibrary = cfg.appLibrary && FeaturePrefs.showInControlCenter(
+                FeaturePrefs.iconPlacementLibrary(this, cfg.libraryButton && cfg.appLibrary));
+        boolean showDiscover = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementDiscover(this));
+        boolean showRecents = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementRecents(this));
+        boolean showInputs = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementInputs(this, cfg.showInputsPill));
+        boolean showWifi = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementWifi(this, cfg.showNetworkPill));
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -431,6 +438,21 @@ public final class QuickSettingsActivity extends Activity {
             vLp.rightMargin = dp(8);
             rightGroup.addView(vpn, vLp);
         }
+        List<View> headerShortcuts = new ArrayList<>();
+        if (showInputs) {
+            ImageView btnInputsCc = makeMiniMediaBtn(R.drawable.ic_input);
+            btnInputsCc.setContentDescription(getString(R.string.inputs));
+            btnInputsCc.setOnClickListener(v -> launchAndClose(new Intent(this, MainActivity.class)
+                    .setAction(MainActivity.ACTION_VIEW_INPUTS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)));
+            headerShortcuts.add(btnInputsCc);
+        }
+        if (showWifi) {
+            ImageView btnWifiCc = makeMiniMediaBtn(R.drawable.ic_wifi);
+            btnWifiCc.setContentDescription(getString(R.string.wifi));
+            btnWifiCc.setOnClickListener(v -> launchAndClose(SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS)));
+            headerShortcuts.add(btnWifiCc);
+        }
         if (showLibrary) {
             ImageView btnLibrary = makeMiniMediaBtn(R.drawable.ic_apps_pill);
             btnLibrary.setContentDescription(getString(R.string.app_library));
@@ -439,28 +461,33 @@ public final class QuickSettingsActivity extends Activity {
                 MainActivity.setOverlayOpen(true);
                 OverlayActivity.launch(this, OverlayActivity.MODE_LIBRARY, true);
             });
-            LinearLayout.LayoutParams libLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-            libLp.rightMargin = dp(8);
-            rightGroup.addView(btnLibrary, libLp);
+            headerShortcuts.add(btnLibrary);
         }
-        ImageView btnDiscover = makeMiniMediaBtn(R.drawable.ic_discover);
-        btnDiscover.setContentDescription(getString(R.string.discover_title));
-        btnDiscover.setOnClickListener(v -> {
-            handingOff = true;
-            MainActivity.setOverlayOpen(true);
-            OverlayActivity.launch(this, OverlayActivity.MODE_DISCOVER, true);
-        });
-        LinearLayout.LayoutParams discLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        discLp.rightMargin = dp(8);
-        rightGroup.addView(btnDiscover, discLp);
-        ImageView btnRecents = makeMiniMediaBtn(R.drawable.ic_recents);
-        btnRecents.setContentDescription(getString(R.string.recents_title));
-        btnRecents.setOnClickListener(v -> {
-            handingOff = true;
-            MainActivity.setOverlayOpen(true);
-            OverlayActivity.launch(this, OverlayActivity.MODE_RECENTS, true);
-        });
-        rightGroup.addView(btnRecents, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        if (showDiscover) {
+            ImageView btnDiscover = makeMiniMediaBtn(R.drawable.ic_discover);
+            btnDiscover.setContentDescription(getString(R.string.discover_title));
+            btnDiscover.setOnClickListener(v -> {
+                handingOff = true;
+                MainActivity.setOverlayOpen(true);
+                OverlayActivity.launch(this, OverlayActivity.MODE_DISCOVER, true);
+            });
+            headerShortcuts.add(btnDiscover);
+        }
+        if (showRecents) {
+            ImageView btnRecents = makeMiniMediaBtn(R.drawable.ic_recents);
+            btnRecents.setContentDescription(getString(R.string.recents_title));
+            btnRecents.setOnClickListener(v -> {
+                handingOff = true;
+                MainActivity.setOverlayOpen(true);
+                OverlayActivity.launch(this, OverlayActivity.MODE_RECENTS, true);
+            });
+            headerShortcuts.add(btnRecents);
+        }
+        for (int i = 0; i < headerShortcuts.size(); i++) {
+            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(36), dp(36));
+            if (i < headerShortcuts.size() - 1) sLp.rightMargin = dp(8);
+            rightGroup.addView(headerShortcuts.get(i), sLp);
+        }
         header.setClipChildren(false);
         header.setClipToPadding(false);
         header.addView(rightGroup, new LinearLayout.LayoutParams(-2, -2));

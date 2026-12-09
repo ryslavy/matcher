@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Telefon QR Kurulumu ile kendi .ttf / .otf dosyanı yükle</string>
     <string name="ui_font_custom_sub_installed">Kullanıcı tarafından yüklenen özel yazı tipi (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Özel yazı tipini yükle veya kaldır (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Son kullanılan</string>
+    <string name="pill_apps_short">Uygulamalar</string>
+    <string name="pill_discover_short">Keşfet</string>
+    <string name="fs_top_bar_icons">Üst çubuk ve Denetim Merkezi simgeleri</string>
+    <string name="fs_top_bar_icons_note">Her kısayolun nerede görüneceğini ve ana ekranda yuvarlak mı yoksa geniş mi olacağını seçin. Ayarlar her zaman ana ekranda kalır.</string>
+    <string name="fs_top_pill_style">Ana ekran düğme stili</string>
+    <string name="pill_style_round">Yuvarlak (yalnızca simge)</string>
+    <string name="pill_style_wide">Geniş (simge + metin)</string>
+    <string name="pill_style_round_short">Yuvarlak</string>
+    <string name="pill_style_wide_short">Geniş</string>
+    <string name="icon_place_home">Ana ekran</string>
+    <string name="icon_place_cc">Denetim Merkezi</string>
+    <string name="icon_place_both">İkisi de</string>
+    <string name="icon_place_hidden">Gizli</string>
+    <string name="fs_top_bar_icons_reset">Simge düzenini sıfırla</string>
+    <string name="fs_weather_location">Hava durumu ve ekran koruyucu konumu</string>
+    <string name="fs_weather_search_hint">Şehir adı girin…</string>
+    <string name="fs_weather_search_btn">Ara</string>
+    <string name="fs_weather_searching">Aranıyor…</string>
+    <string name="fs_weather_no_results">Eşleşen şehir bulunamadı</string>
+    <string name="fs_weather_search_error">Open-Meteo sunucusuna ulaşılamadı</string>
+    <string name="fs_weather_sync_addon">Hava Durumu eklentisinden eşitle</string>
+    <string name="fs_weather_synced_tag">Hava Durumu</string>
+    <string name="fs_weather_synced_toast">Konum eşitlendi: %1$s</string>
+    <string name="fs_weather_addon_empty">Önce Hava Durumu eklentisinde bir şehir seçin</string>
+    <string name="fs_weather_saved_toast">Konum %1$s olarak ayarlandı</string>
+    <string name="fs_weather_reset">Varsayılana sıfırla</string>
 </resources>

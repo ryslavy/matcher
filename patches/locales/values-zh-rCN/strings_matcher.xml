@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">通过手机扫码设置上传 .ttf / .otf 字体</string>
     <string name="ui_font_custom_sub_installed">已上传的自定义字体 (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">上传或移除自定义字体 (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">最近</string>
+    <string name="pill_apps_short">应用</string>
+    <string name="pill_discover_short">发现</string>
+    <string name="fs_top_bar_icons">顶栏与控制中心图标</string>
+    <string name="fs_top_bar_icons_note">为每个快捷方式单独选择显示位置以及在主屏上的圆形或宽型样式。设置按钮始终保留在主屏。</string>
+    <string name="fs_top_pill_style">主屏按钮样式</string>
+    <string name="pill_style_round">圆形（仅图标）</string>
+    <string name="pill_style_wide">宽型（图标 + 文字）</string>
+    <string name="pill_style_round_short">圆形</string>
+    <string name="pill_style_wide_short">宽型</string>
+    <string name="icon_place_home">主屏</string>
+    <string name="icon_place_cc">控制中心</string>
+    <string name="icon_place_both">两者</string>
+    <string name="icon_place_hidden">隐藏</string>
+    <string name="fs_top_bar_icons_reset">重置图标布局</string>
+    <string name="fs_weather_location">天气与屏保位置</string>
+    <string name="fs_weather_search_hint">输入城市名称…</string>
+    <string name="fs_weather_search_btn">搜索</string>
+    <string name="fs_weather_searching">正在搜索…</string>
+    <string name="fs_weather_no_results">未找到匹配的城市</string>
+    <string name="fs_weather_search_error">无法连接到 Open-Meteo</string>
+    <string name="fs_weather_sync_addon">从天气插件同步</string>
+    <string name="fs_weather_synced_tag">天气</string>
+    <string name="fs_weather_synced_toast">已同步位置：%1$s</string>
+    <string name="fs_weather_addon_empty">请先在天气插件中设置城市</string>
+    <string name="fs_weather_saved_toast">位置已设为 %1$s</string>
+    <string name="fs_weather_reset">恢复默认</string>
 </resources>

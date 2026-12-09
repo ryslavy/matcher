@@ -536,6 +536,10 @@ public final class WeatherActivity extends Activity {
                             .putLong("lat", Double.doubleToRawLongBits(p.latitude))
                             .putLong("lon", Double.doubleToRawLongBits(p.longitude))
                             .apply();
+                    try {
+                        getContentResolver().notifyChange(WeatherLocationProvider.CONTENT_URI, null);
+                    } catch (RuntimeException ignored) {
+                    }
                     lastReport = null;
                     shown = false;
                     content.setVisibility(View.INVISIBLE);

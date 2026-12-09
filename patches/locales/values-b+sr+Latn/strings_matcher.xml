@@ -379,4 +379,32 @@
     <string name="ui_font_custom_sub_empty">Otpremite svoj .ttf / .otf putem QR podešavanja</string>
     <string name="ui_font_custom_sub_installed">Otpremljeni prilagođeni font (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Otpremi ili ukloni prilagođeni font (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Nedavne</string>
+    <string name="pill_apps_short">Aplikacije</string>
+    <string name="pill_discover_short">Otkrij</string>
+    <string name="fs_top_bar_icons">Ikone gornje trake i Kontrolnog centra</string>
+    <string name="fs_top_bar_icons_note">Izaberi za svaku ikonu gde se prikazuje i da li je na početnom ekranu okrugla ili široka. Podešavanja uvek ostaju na početnom ekranu.</string>
+    <string name="fs_top_pill_style">Stil dugmadi na početnom ekranu</string>
+    <string name="pill_style_round">Okruglo (samo ikona)</string>
+    <string name="pill_style_wide">Široko (ikona + tekst)</string>
+    <string name="pill_style_round_short">Okruglo</string>
+    <string name="pill_style_wide_short">Široko</string>
+    <string name="icon_place_home">Početni ekran</string>
+    <string name="icon_place_cc">Kontrolni centar</string>
+    <string name="icon_place_both">Oba</string>
+    <string name="icon_place_hidden">Sakriveno</string>
+    <string name="fs_top_bar_icons_reset">Resetuj raspored ikona</string>
+    <string name="fs_weather_location">Lokacija vremena i čuvara ekrana</string>
+    <string name="fs_weather_search_hint">Unesi naziv grada…</string>
+    <string name="fs_weather_search_btn">Pretraži</string>
+    <string name="fs_weather_searching">Pretraga…</string>
+    <string name="fs_weather_no_results">Nema pronađenih gradova</string>
+    <string name="fs_weather_search_error">Nije moguće povezati se na Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Sinhronizuj iz dodatka Vreme</string>
+    <string name="fs_weather_synced_tag">Vreme</string>
+    <string name="fs_weather_synced_toast">Lokacija sinhronizovana: %1$s</string>
+    <string name="fs_weather_addon_empty">Prvo podesi grad u dodatku Vreme</string>
+    <string name="fs_weather_saved_toast">Lokacija podešena na %1$s</string>
+    <string name="fs_weather_reset">Vrati podrazumevano</string>
 </resources>

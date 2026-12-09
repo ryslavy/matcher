@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Telefon QR sozlamasi orqali o‘z .ttf / .otf shriftingizni yuklang</string>
     <string name="ui_font_custom_sub_installed">Yuklangan maxsus shrift (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Maxsus shriftni yuklash yoki o‘chirish (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">So‘nggilar</string>
+    <string name="pill_apps_short">Ilovalar</string>
+    <string name="pill_discover_short">Kashf etish</string>
+    <string name="fs_top_bar_icons">Yuqori panel va Boshqaruv markazi belgilari</string>
+    <string name="fs_top_bar_icons_note">Har bir yorliq qayerda chiqishini va bosh ekranda dumaloq yoki keng bo‘lishini tanlang. Sozlamalar har doim bosh ekranda qoladi.</string>
+    <string name="fs_top_pill_style">Bosh ekran tugmalari uslubi</string>
+    <string name="pill_style_round">Dumaloq (faqat belgi)</string>
+    <string name="pill_style_wide">Keng (belgi + matn)</string>
+    <string name="pill_style_round_short">Dumaloq</string>
+    <string name="pill_style_wide_short">Keng</string>
+    <string name="icon_place_home">Bosh ekran</string>
+    <string name="icon_place_cc">Boshqaruv markazi</string>
+    <string name="icon_place_both">Ikkalasi</string>
+    <string name="icon_place_hidden">Yashirin</string>
+    <string name="fs_top_bar_icons_reset">Belgilarni asl holiga qaytarish</string>
+    <string name="fs_weather_location">Ob-havo va ekran lavhasi joylashuvi</string>
+    <string name="fs_weather_search_hint">Shahar nomini kiriting…</string>
+    <string name="fs_weather_search_btn">Qidirish</string>
+    <string name="fs_weather_searching">Qidirilmoqda…</string>
+    <string name="fs_weather_no_results">Mos shahar topilmadi</string>
+    <string name="fs_weather_search_error">Open-Meteo bilan ulanib bo‘lmadi</string>
+    <string name="fs_weather_sync_addon">Ob-havo qo‘shimchasidan sinxronlash</string>
+    <string name="fs_weather_synced_tag">Ob-havo</string>
+    <string name="fs_weather_synced_toast">Joylashuv sinxronlandi: %1$s</string>
+    <string name="fs_weather_addon_empty">Avval Ob-havo qo‘shimchasida shahar tanlang</string>
+    <string name="fs_weather_saved_toast">Joylashuv %1$s qilib belgilandi</string>
+    <string name="fs_weather_reset">Standartga qaytarish</string>
 </resources>

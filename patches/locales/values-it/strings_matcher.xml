@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Carica un file .ttf / .otf tramite configurazione QR</string>
     <string name="ui_font_custom_sub_installed">Carattere personalizzato caricato (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Carica o rimuovi carattere personalizzato (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Recenti</string>
+    <string name="pill_apps_short">App</string>
+    <string name="pill_discover_short">Scopri</string>
+    <string name="fs_top_bar_icons">Icone barra superiore e Centro di controllo</string>
+    <string name="fs_top_bar_icons_note">Scegli dove mostrare ogni scorciatoia e se deve essere rotonda o larga nella Home. Impostazioni resta sempre nella Home.</string>
+    <string name="fs_top_pill_style">Stile pulsanti nella Home</string>
+    <string name="pill_style_round">Rotondo (solo icona)</string>
+    <string name="pill_style_wide">Largo (icona + testo)</string>
+    <string name="pill_style_round_short">Rotondo</string>
+    <string name="pill_style_wide_short">Largo</string>
+    <string name="icon_place_home">Home</string>
+    <string name="icon_place_cc">Centro di controllo</string>
+    <string name="icon_place_both">Entrambi</string>
+    <string name="icon_place_hidden">Nascosto</string>
+    <string name="fs_top_bar_icons_reset">Ripristina icone</string>
+    <string name="fs_weather_location">Posizione meteo e salvaschermo</string>
+    <string name="fs_weather_search_hint">Inserisci città…</string>
+    <string name="fs_weather_search_btn">Cerca</string>
+    <string name="fs_weather_searching">Ricerca…</string>
+    <string name="fs_weather_no_results">Nessuna città trovata</string>
+    <string name="fs_weather_search_error">Impossibile raggiungere Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Sincronizza dal modulo Meteo</string>
+    <string name="fs_weather_synced_tag">Meteo</string>
+    <string name="fs_weather_synced_toast">Posizione sincronizzata: %1$s</string>
+    <string name="fs_weather_addon_empty">Imposta prima una città nel modulo Meteo</string>
+    <string name="fs_weather_saved_toast">Posizione impostata su %1$s</string>
+    <string name="fs_weather_reset">Ripristina predefinito</string>
 </resources>

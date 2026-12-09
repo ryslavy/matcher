@@ -334,6 +334,7 @@
                             android:layout_marginTop="-16dp"
                             android:layout_marginEnd="-14dp"
                             android:layout_marginBottom="-20dp"
+                            android:singleLine="true"
                             android:format12Hour="h:mm"
                             android:format24Hour="HH:mm"
                             android:textColor="#FFFFFFFF"
@@ -383,6 +384,8 @@
                 <TextView
                     android:id="@+id/btnSettings"
                     style="@style/TopButton"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:text="@string/settings"
                     android:drawableStart="@drawable/ic_settings"
                     android:nextFocusDown="@+id/grid" />
@@ -393,6 +396,14 @@
                     android:visibility="gone"
                     android:contentDescription="@string/app_library"
                     android:drawableStart="@drawable/ic_apps"
+                    android:nextFocusDown="@+id/grid" />
+
+                <TextView
+                    android:id="@+id/btnDiscover"
+                    style="@style/TopButtonIcon"
+                    android:visibility="gone"
+                    android:contentDescription="@string/discover_title"
+                    android:drawableStart="@drawable/ic_discover"
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
@@ -439,6 +450,8 @@
                 <TextView
                     android:id="@+id/btnInputs"
                     style="@style/TopButton"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:text="@string/inputs"
                     android:drawableStart="@drawable/ic_input"
                     android:nextFocusDown="@+id/grid" />

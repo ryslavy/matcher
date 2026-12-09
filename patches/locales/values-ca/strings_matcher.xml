@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Puja el teu arxiu .ttf / .otf via configuració QR</string>
     <string name="ui_font_custom_sub_installed">Tipografia personalitzada pujada (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Puja o elimina la tipografia personalitzada (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Recents</string>
+    <string name="pill_apps_short">Apps</string>
+    <string name="pill_discover_short">Descobreix</string>
+    <string name="fs_top_bar_icons">Icones de la barra superior i del Centre de control</string>
+    <string name="fs_top_bar_icons_note">Tria on apareix cada drecera i si és rodona o ampla a l’inici. Configuració sempre resta a l’inici.</string>
+    <string name="fs_top_pill_style">Estil dels botons d’inici</string>
+    <string name="pill_style_round">Rodó (només icona)</string>
+    <string name="pill_style_wide">Ample (icona + text)</string>
+    <string name="pill_style_round_short">Rodó</string>
+    <string name="pill_style_wide_short">Ample</string>
+    <string name="icon_place_home">Inici</string>
+    <string name="icon_place_cc">Centre de control</string>
+    <string name="icon_place_both">Tots dos</string>
+    <string name="icon_place_hidden">Amagat</string>
+    <string name="fs_top_bar_icons_reset">Restableix les icones</string>
+    <string name="fs_weather_location">Ubicació del temps i estalvi de pantalla</string>
+    <string name="fs_weather_search_hint">Escriu una ciutat…</string>
+    <string name="fs_weather_search_btn">Cerca</string>
+    <string name="fs_weather_searching">S’està cercant…</string>
+    <string name="fs_weather_no_results">No s’ha trobat cap ciutat</string>
+    <string name="fs_weather_search_error">No s’ha pogut connectar amb Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Sincronitza des del complement Temps</string>
+    <string name="fs_weather_synced_tag">Temps</string>
+    <string name="fs_weather_synced_toast">Ubicació sincronitzada: %1$s</string>
+    <string name="fs_weather_addon_empty">Defineix primer una ciutat al complement Temps</string>
+    <string name="fs_weather_saved_toast">Ubicació definida a %1$s</string>
+    <string name="fs_weather_reset">Restableix per defecte</string>
 </resources>

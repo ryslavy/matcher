@@ -378,4 +378,32 @@
     <string name="ui_font_custom_sub_empty">Tải lên tệp .ttf / .otf của bạn qua Thiết lập QR</string>
     <string name="ui_font_custom_sub_installed">Phông tùy chỉnh đã tải lên (.ttf / .otf)</string>
     <string name="ui_font_upload_qr">Tải lên hoặc xóa phông tùy chỉnh (QR)</string>
+    <!-- v1.3.2: top bar pill style, icon placement & weather location -->
+    <string name="pill_recents_short">Gần đây</string>
+    <string name="pill_apps_short">Ứng dụng</string>
+    <string name="pill_discover_short">Khám phá</string>
+    <string name="fs_top_bar_icons">Biểu tượng thanh trên &amp; Trung tâm điều khiển</string>
+    <string name="fs_top_bar_icons_note">Chọn vị trí hiển thị từng lối tắt và dạng tròn hay rộng ở Màn hình chính. Cài đặt luôn ở Màn hình chính.</string>
+    <string name="fs_top_pill_style">Kiểu nút Màn hình chính</string>
+    <string name="pill_style_round">Tròn (chỉ biểu tượng)</string>
+    <string name="pill_style_wide">Rộng (biểu tượng + chữ)</string>
+    <string name="pill_style_round_short">Tròn</string>
+    <string name="pill_style_wide_short">Rộng</string>
+    <string name="icon_place_home">Màn hình chính</string>
+    <string name="icon_place_cc">Trung tâm điều khiển</string>
+    <string name="icon_place_both">Cả hai</string>
+    <string name="icon_place_hidden">Ẩn</string>
+    <string name="fs_top_bar_icons_reset">Đặt lại bố cục biểu tượng</string>
+    <string name="fs_weather_location">Vị trí thời tiết &amp; trình bảo vệ màn hình</string>
+    <string name="fs_weather_search_hint">Nhập tên thành phố…</string>
+    <string name="fs_weather_search_btn">Tìm</string>
+    <string name="fs_weather_searching">Đang tìm…</string>
+    <string name="fs_weather_no_results">Không tìm thấy thành phố phù hợp</string>
+    <string name="fs_weather_search_error">Không thể kết nối Open-Meteo</string>
+    <string name="fs_weather_sync_addon">Đồng bộ từ tiện ích Thời tiết</string>
+    <string name="fs_weather_synced_tag">Thời tiết</string>
+    <string name="fs_weather_synced_toast">Đã đồng bộ vị trí: %1$s</string>
+    <string name="fs_weather_addon_empty">Hãy chọn thành phố trong tiện ích Thời tiết trước</string>
+    <string name="fs_weather_saved_toast">Đã đặt vị trí thành %1$s</string>
+    <string name="fs_weather_reset">Đặt lại mặc định</string>
 </resources>

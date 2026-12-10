@@ -469,13 +469,25 @@ final class RemoteKeys {
         } else if (name == null || name.isEmpty() || "0".equals(name)) {
             name = "Key";
         }
-        if (scanCode > 0) return name + " (scan " + scanCode + ")";
+        if (scanCode > 0 && !sharedScan(keyCode, scanCode)) return name + " (scan " + scanCode + ")";
         return name + " (#" + keyCode + ")";
+    }
+
+    /** Linux KEY_UNKNOWN: the kernel had no code for the button, so the scancode names no button of its own. */
+    static final int SCAN_KEY_UNKNOWN = 240;
+
+    /**
+     * True when a learned key is told apart by its keycode, not its scancode: TCL's input layer gives each app button
+     * of its Bluetooth remote its own keycode (190, 4057, 4020...) while all of them arrive as KEY_UNKNOWN (240), so
+     * a "scan:240" binding would catch every one of those buttons.
+     */
+    static boolean sharedScan(int keyCode, int scanCode) {
+        return scanCode == SCAN_KEY_UNKNOWN && keyCode != KeyEvent.KEYCODE_UNKNOWN;
     }
 
     /** Builds the canonical key token used in app_keys ("scan:<n>" preferred for vendor disambiguation). */
     static String canonicalKeyToken(int keyCode, int scanCode) {
-        if (scanCode > 0) return "scan:" + scanCode;
+        if (scanCode > 0 && !sharedScan(keyCode, scanCode)) return "scan:" + scanCode;
         String name = KeyEvent.keyCodeToString(keyCode);
         if (name != null && name.startsWith("KEYCODE_")) return name;
         return String.valueOf(keyCode);

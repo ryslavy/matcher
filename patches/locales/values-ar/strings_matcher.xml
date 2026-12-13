@@ -413,4 +413,6 @@
     <string name="fs_media_mini_player">مشغّل الوسائط المصغّر</string>
     <string name="media_mode_always">قيد التشغيل ومتوقف مؤقتًا</string>
     <string name="media_mode_playing">أثناء التشغيل فقط</string>
+    <string name="discover_open_in">فتح في…</string>
+    <string name="discover_open_direct">مباشر</string>
 </resources>

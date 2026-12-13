@@ -410,4 +410,6 @@
     <string name="fs_media_mini_player">Mini-plejer za medije</string>
     <string name="media_mode_always">Tokom reprodukcije i pauze</string>
     <string name="media_mode_playing">Samo tokom reprodukcije</string>
+    <string name="discover_open_in">Otvori u…</string>
+    <string name="discover_open_direct">Direktno</string>
 </resources>

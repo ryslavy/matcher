@@ -411,4 +411,6 @@
     <string name="fs_media_mini_player">Miniodtwarzacz multimediów</string>
     <string name="media_mode_always">Odtwarzane i wstrzymane</string>
     <string name="media_mode_playing">Tylko podczas odtwarzania</string>
+    <string name="discover_open_in">Otwórz w…</string>
+    <string name="discover_open_direct">Bezpośrednio</string>
 </resources>

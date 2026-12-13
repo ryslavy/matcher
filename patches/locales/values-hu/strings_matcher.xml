@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Média minilejátszó</string>
     <string name="media_mode_always">Lejátszás és szünet</string>
     <string name="media_mode_playing">Csak lejátszáskor</string>
+    <string name="discover_open_in">Megnyitás ezzel…</string>
+    <string name="discover_open_direct">Közvetlen</string>
 </resources>

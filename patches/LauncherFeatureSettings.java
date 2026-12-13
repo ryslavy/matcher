@@ -3184,11 +3184,16 @@ final class LauncherFeatureSettings {
         tv.setTextColor(Color.WHITE);
         tv.setTextSize(14.5f);
         tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
+        tv.setGravity(Gravity.CENTER);
+        tv.setIncludeFontPadding(false);
+        tv.setSingleLine(true);
+        tv.setMinHeight(dp(40));
+        tv.setMinWidth(dp(72));
         tv.setFocusable(true);
         tv.setFocusableInTouchMode(true);
         tv.setClickable(true);
-        tv.setPadding(dp(20), dp(10), dp(20), dp(10));
         tv.setBackground(ExpressiveGlass.makeAdaptiveTileBg(density, 16f, accentColor));
+        tv.setPadding(dp(20), dp(10), dp(20), dp(10));
         Motion.attachPillFocus(tv, 1.06f, 1.5f, density, reducedMotion || !animations);
         FocusRingController.configure(tv, 1.06f, 1.5f, 16f, accentColor);
         return tv;
@@ -3307,7 +3312,7 @@ final class LauncherFeatureSettings {
 
         LinearLayout btnBar = new LinearLayout(activity);
         btnBar.setOrientation(LinearLayout.HORIZONTAL);
-        btnBar.setGravity(Gravity.END);
+        btnBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         btnBar.setClipChildren(false);
         btnBar.setClipToPadding(false);
         LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
@@ -3631,7 +3636,7 @@ final class LauncherFeatureSettings {
 
         LinearLayout btnBar = new LinearLayout(activity);
         btnBar.setOrientation(LinearLayout.HORIZONTAL);
-        btnBar.setGravity(Gravity.END);
+        btnBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
         bbLp.topMargin = dp(12);
         box.addView(btnBar, bbLp);

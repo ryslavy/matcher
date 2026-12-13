@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">มินิเพลเยอร์สื่อ</string>
     <string name="media_mode_always">กำลังเล่นและหยุดชั่วคราว</string>
     <string name="media_mode_playing">เฉพาะตอนกำลังเล่น</string>
+    <string name="discover_open_in">เปิดใน…</string>
+    <string name="discover_open_direct">โดยตรง</string>
 </resources>

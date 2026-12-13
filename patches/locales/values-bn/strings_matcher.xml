@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">মিডিয়া মিনি-প্লেয়ার</string>
     <string name="media_mode_always">চলমান ও বিরতি</string>
     <string name="media_mode_playing">শুধুমাত্র চলার সময়</string>
+    <string name="discover_open_in">এতে খুলুন…</string>
+    <string name="discover_open_direct">সরাসরি</string>
 </resources>

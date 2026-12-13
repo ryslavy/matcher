@@ -65,6 +65,18 @@ final class TrendingPicksRepository {
             {"paramount", "Paramount+", "com.cbs.ott"}
     };
 
+    static final class ServiceOption {
+        final String label;
+        final String pkg;
+        @Nullable final String deepLink;
+
+        ServiceOption(String label, String pkg, @Nullable String deepLink) {
+            this.label = label != null ? label : "";
+            this.pkg = pkg != null ? pkg : "";
+            this.deepLink = (deepLink != null && !deepLink.isEmpty()) ? deepLink : null;
+        }
+    }
+
     static final class Pick {
         int tmdbId;
         String kind = "movie"; // "movie" or "tv"
@@ -76,6 +88,7 @@ final class TrendingPicksRepository {
         String backdropUrl = "";
         String posterUrl = "";
         boolean fromWatchlist;
+        final List<ServiceOption> services = new ArrayList<>();
     }
 
     private TrendingPicksRepository() { }
@@ -101,9 +114,24 @@ final class TrendingPicksRepository {
         return null;
     }
 
+    /** Pure-JVM multi-provider matcher returning all unique installed services matching a title's TMDB providers. */
+    static List<ServiceOption> matchAllInstalledServices(@Nullable List<String> providerNames,
+                                                         @Nullable Set<String> installedPackages) {
+        List<ServiceOption> out = new ArrayList<>();
+        if (providerNames == null || installedPackages == null || installedPackages.isEmpty()) return out;
+        Set<String> seenPkgs = new HashSet<>();
+        for (String name : providerNames) {
+            String[] match = matchInstalledService(name, installedPackages);
+            if (match != null && seenPkgs.add(match[1])) {
+                out.add(new ServiceOption(match[0], match[1], null));
+            }
+        }
+        return out;
+    }
+
     /** Loads cached or fresh picks off the main thread. */
     static List<Pick> load(Context ctx, boolean forceRefresh) {
-        File cacheFile = new File(ctx.getCacheDir(), "trending_picks_v1.json");
+        File cacheFile = new File(ctx.getCacheDir(), "trending_picks_v2.json");
         String cacheKey = buildCacheKey(ctx);
         if (!forceRefresh && cacheFile.exists()
                 && System.currentTimeMillis() - cacheFile.lastModified() < CACHE_TTL_MS) {
@@ -125,30 +153,64 @@ final class TrendingPicksRepository {
 
     /** Non-blocking read of already cached picks (used by screensaver). */
     static List<Pick> readCachedOnly(Context ctx) {
-        File cacheFile = new File(ctx.getCacheDir(), "trending_picks_v1.json");
+        File cacheFile = new File(ctx.getCacheDir(), "trending_picks_v2.json");
         List<Pick> list = readCache(cacheFile, buildCacheKey(ctx));
         return list != null ? list : Collections.emptyList();
     }
 
+    /**
+     * Returns all installed app launch options for a pick (e.g. Nuvio direct deep-link + every TMDB-detected
+     * installed streaming service where the title is available in the user's region, or Plex).
+     */
+    static List<ServiceOption> launchOptions(Context ctx, Pick pick) {
+        List<ServiceOption> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        PackageManager pm = ctx.getPackageManager();
+        for (ServiceOption opt : pick.services) {
+            if (!opt.pkg.isEmpty() && isInstalled(pm, opt.pkg) && seen.add(opt.pkg)) {
+                out.add(opt);
+            }
+        }
+        if (out.isEmpty() && pick.targetPkg != null && !pick.targetPkg.isEmpty()
+                && isInstalled(pm, pick.targetPkg) && seen.add(pick.targetPkg)) {
+            String label = !pick.serviceLabel.isEmpty() ? pick.serviceLabel : pick.targetPkg;
+            out.add(new ServiceOption(label, pick.targetPkg, pick.deepLink));
+        }
+        if (pick.tmdbId > 0) {
+            for (String nuvio : NUVIO_PKGS) {
+                if (isInstalled(pm, nuvio) && seen.add(nuvio)) {
+                    out.add(new ServiceOption("Nuvio", nuvio, buildNuvioDeepLink(pick.kind, pick.tmdbId)));
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
     @Nullable
     static Intent buildLaunchIntent(Context ctx, Pick pick) {
+        return buildLaunchIntent(ctx, new ServiceOption(pick.serviceLabel, pick.targetPkg, pick.deepLink));
+    }
+
+    @Nullable
+    static Intent buildLaunchIntent(Context ctx, ServiceOption option) {
         PackageManager pm = ctx.getPackageManager();
-        if (pick.deepLink != null && !pick.deepLink.isEmpty()) {
-            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(pick.deepLink));
-            if (pick.targetPkg != null && !pick.targetPkg.isEmpty()) {
-                view.setPackage(pick.targetPkg);
+        if (option.deepLink != null && !option.deepLink.isEmpty()) {
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(option.deepLink));
+            if (option.pkg != null && !option.pkg.isEmpty()) {
+                view.setPackage(option.pkg);
             }
             view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (pm.resolveActivity(view, 0) != null) return view;
             // Retry without explicit package in case deep link resolves via intent filter
-            Intent generic = new Intent(Intent.ACTION_VIEW, Uri.parse(pick.deepLink))
+            Intent generic = new Intent(Intent.ACTION_VIEW, Uri.parse(option.deepLink))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (pm.resolveActivity(generic, 0) != null) return generic;
         }
-        if (pick.targetPkg != null && !pick.targetPkg.isEmpty()) {
-            Intent lb = pm.getLeanbackLaunchIntentForPackage(pick.targetPkg);
+        if (option.pkg != null && !option.pkg.isEmpty()) {
+            Intent lb = pm.getLeanbackLaunchIntentForPackage(option.pkg);
             if (lb != null) return lb.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            Intent std = pm.getLaunchIntentForPackage(pick.targetPkg);
+            Intent std = pm.getLaunchIntentForPackage(option.pkg);
             if (std != null) return std.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
         return null;
@@ -213,9 +275,9 @@ final class TrendingPicksRepository {
                 String posterPath = item.optString("poster_path", "");
                 if (title.isEmpty() || (backdropPath.isEmpty() && posterPath.isEmpty())) continue;
 
-                // Match against installed streaming services in user's region (or allow all when Nuvio mode active)
-                String[] matchedSvc = resolveRegionService(tmdbKey, kind, id, region, installed);
-                if (matchedSvc == null && !useNuvio) continue;
+                // Match against ALL installed streaming services in user's region (or allow all when Nuvio mode active)
+                List<ServiceOption> matchedSvcs = resolveRegionServices(tmdbKey, kind, id, region, installed);
+                if (matchedSvcs.isEmpty() && !useNuvio) continue;
 
                 Pick p = new Pick();
                 p.tmdbId = id;
@@ -229,13 +291,29 @@ final class TrendingPicksRepository {
                 String rating = vote > 0.5 ? String.format(Locale.US, "★ %.1f", vote) : "";
                 boolean onWatchlist = trakt.watchlistKeys.contains(key);
                 p.fromWatchlist = onWatchlist;
+                String nuvioLink = buildNuvioDeepLink(kind, id);
                 if (useNuvio) {
                     p.targetPkg = nuvioPkg;
-                    p.serviceLabel = matchedSvc != null ? ("Nuvio · " + matchedSvc[0]) : "Nuvio";
-                    p.deepLink = buildNuvioDeepLink(kind, id);
+                    p.deepLink = nuvioLink;
+                    p.services.add(new ServiceOption("Nuvio", nuvioPkg, nuvioLink));
+                    p.services.addAll(matchedSvcs);
+                    if (matchedSvcs.isEmpty()) {
+                        p.serviceLabel = "Nuvio";
+                    } else if (matchedSvcs.size() == 1) {
+                        p.serviceLabel = "Nuvio · " + matchedSvcs.get(0).label;
+                    } else {
+                        p.serviceLabel = "Nuvio · " + matchedSvcs.get(0).label + " +" + (matchedSvcs.size() - 1);
+                    }
                 } else {
-                    p.serviceLabel = matchedSvc[0];
-                    p.targetPkg = matchedSvc[1];
+                    ServiceOption first = matchedSvcs.get(0);
+                    p.targetPkg = first.pkg;
+                    p.serviceLabel = matchedSvcs.size() == 1
+                            ? first.label
+                            : (first.label + " +" + (matchedSvcs.size() - 1));
+                    p.services.addAll(matchedSvcs);
+                    if (nuvioPkg != null) {
+                        p.services.add(new ServiceOption("Nuvio", nuvioPkg, nuvioLink));
+                    }
                 }
                 StringBuilder sub = new StringBuilder();
                 if (onWatchlist) sub.append("Watchlist");
@@ -271,27 +349,26 @@ final class TrendingPicksRepository {
         }
     }
 
-    @Nullable
-    private static String[] resolveRegionService(String key, String kind, int id, String region,
-                                                 Set<String> installed) {
+    private static List<ServiceOption> resolveRegionServices(String key, String kind, int id, String region,
+                                                             Set<String> installed) {
+        List<String> providerNames = new ArrayList<>();
         try {
             JSONObject root = new JSONObject(tmdbGet(key, "/" + kind + "/" + id + "/watch/providers"));
             JSONObject results = root.optJSONObject("results");
             JSONObject regional = results == null ? null : results.optJSONObject(region);
-            if (regional == null) return null;
+            if (regional == null) return Collections.emptyList();
             String[] buckets = {"flatrate", "free", "ads"};
             for (String b : buckets) {
                 JSONArray providers = regional.optJSONArray(b);
                 if (providers == null) continue;
                 for (int i = 0; i < providers.length(); i++) {
                     String name = providers.getJSONObject(i).optString("provider_name", "");
-                    String[] match = matchInstalledService(name, installed);
-                    if (match != null) return match;
+                    if (!name.isEmpty()) providerNames.add(name);
                 }
             }
         } catch (Exception ignored) {
         }
-        return null;
+        return matchAllInstalledServices(providerNames, installed);
     }
 
     private static boolean hasGenre(JSONObject obj, int genreId) {
@@ -418,6 +495,19 @@ final class TrendingPicksRepository {
                 p.backdropUrl = o.optString("backdrop", "");
                 p.posterUrl = o.optString("poster", "");
                 p.fromWatchlist = o.optBoolean("wl", false);
+                JSONArray svcs = o.optJSONArray("services");
+                if (svcs != null) {
+                    for (int j = 0; j < svcs.length(); j++) {
+                        JSONObject so = svcs.optJSONObject(j);
+                        if (so == null) continue;
+                        String sPkg = so.optString("pkg", "");
+                        if (sPkg.isEmpty()) continue;
+                        p.services.add(new ServiceOption(
+                                so.optString("label", sPkg),
+                                sPkg,
+                                so.optString("link", "")));
+                    }
+                }
                 out.add(p);
             }
             return out;
@@ -441,6 +531,17 @@ final class TrendingPicksRepository {
                 o.put("backdrop", p.backdropUrl);
                 o.put("poster", p.posterUrl);
                 o.put("wl", p.fromWatchlist);
+                if (!p.services.isEmpty()) {
+                    JSONArray svcs = new JSONArray();
+                    for (ServiceOption s : p.services) {
+                        JSONObject so = new JSONObject();
+                        so.put("label", s.label);
+                        so.put("pkg", s.pkg);
+                        if (s.deepLink != null) so.put("link", s.deepLink);
+                        svcs.put(so);
+                    }
+                    o.put("services", svcs);
+                }
                 arr.put(o);
             }
             JSONObject root = new JSONObject().put("key", key).put("picks", arr);

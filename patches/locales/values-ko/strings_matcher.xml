@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">미디어 미니 플레이어</string>
     <string name="media_mode_always">재생 및 일시정지</string>
     <string name="media_mode_playing">재생 중일 때만</string>
+    <string name="discover_open_in">다음 앱에서 열기…</string>
+    <string name="discover_open_direct">바로 열기</string>
 </resources>

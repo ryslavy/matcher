@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Pemutar mini media</string>
     <string name="media_mode_always">Diputar &amp; dijeda</string>
     <string name="media_mode_playing">Hanya saat diputar</string>
+    <string name="discover_open_in">Buka di…</string>
+    <string name="discover_open_direct">Langsung</string>
 </resources>

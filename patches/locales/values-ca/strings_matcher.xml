@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Minireproductor multimèdia</string>
     <string name="media_mode_always">En reproducció i en pausa</string>
     <string name="media_mode_playing">Només en reproduir</string>
+    <string name="discover_open_in">Obre a…</string>
+    <string name="discover_open_direct">Directe</string>
 </resources>

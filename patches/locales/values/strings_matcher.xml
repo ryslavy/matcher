@@ -414,4 +414,6 @@
     <string name="fs_media_mini_player">Media mini-player</string>
     <string name="media_mode_always">Playing &amp; paused</string>
     <string name="media_mode_playing">Only while playing</string>
+    <string name="discover_open_in">Open in…</string>
+    <string name="discover_open_direct">Direct</string>
 </resources>

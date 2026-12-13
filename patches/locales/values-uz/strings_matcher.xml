@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Media mini-pleyer</string>
     <string name="media_mode_always">Ijro va pauza vaqtida</string>
     <string name="media_mode_playing">Faqat ijro vaqtida</string>
+    <string name="discover_open_in">Ilovada ochish…</string>
+    <string name="discover_open_direct">Toʻgʻridan-toʻgʻri</string>
 </resources>

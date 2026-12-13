@@ -411,4 +411,6 @@
     <string name="fs_media_mini_player">Mini predvajalnik medijev</string>
     <string name="media_mode_always">Med predvajanjem in premorom</string>
     <string name="media_mode_playing">Samo med predvajanjem</string>
+    <string name="discover_open_in">Odpri v…</string>
+    <string name="discover_open_direct">Neposredno</string>
 </resources>

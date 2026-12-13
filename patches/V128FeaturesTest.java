@@ -397,4 +397,32 @@ public class V128FeaturesTest {
         assertFalse(MediaSessionTracker.isRelevantSession("com.spotify.tv.android", "com.gathin.tvhome", PLAYING, PLAY_ACTION, true, FeaturePrefs.MEDIA_MODE_HIDDEN));
         assertFalse(MediaSessionTracker.isRelevantSession("com.spotify.tv.android", "com.gathin.tvhome", PAUSED, PLAY_ACTION, true, FeaturePrefs.MEDIA_MODE_HIDDEN));
     }
+
+    @Test
+    public void trendingPicksMatchesAllInstalledServicesDeduplicatedInOrder() {
+        java.util.Set<String> installed = new java.util.HashSet<>(java.util.Arrays.asList(
+                "com.netflix.ninja",
+                "com.wbd.stream",
+                "com.amazon.amazonvideo.livingroom",
+                "net.cme.voyo.cz.tvapp"
+        ));
+        List<String> providers = java.util.Arrays.asList(
+                "Max",
+                "HBO Max Amazon Channel",
+                "Disney Plus",
+                "Netflix",
+                "Amazon Prime Video",
+                "Prime Video with Ads",
+                "Voyo"
+        );
+        List<TrendingPicksRepository.ServiceOption> matched =
+                TrendingPicksRepository.matchAllInstalledServices(providers, installed);
+        assertEquals(4, matched.size());
+        assertEquals("com.wbd.stream", matched.get(0).pkg);
+        assertEquals("Max", matched.get(0).label);
+        assertEquals("com.netflix.ninja", matched.get(1).pkg);
+        assertEquals("com.amazon.amazonvideo.livingroom", matched.get(2).pkg);
+        assertEquals("net.cme.voyo.cz.tvapp", matched.get(3).pkg);
+        assertEquals("Oneplay", matched.get(3).label);
+    }
 }

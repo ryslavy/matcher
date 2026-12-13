@@ -555,7 +555,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        MainActivity prev = currentInstance;
         currentInstance = this;
+        if (prev != null && prev != this && !prev.isFinishing() && !prev.isDestroyed()) {
+            prev.finish();
+        }
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
@@ -1581,6 +1585,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onResume() {
         super.onResume();
+        currentInstance = this;
         resumed = true;
         inFront = true;
         // A festival that started or ended while Home was in the background: rebuild seamlessly with or without it.
@@ -2012,8 +2017,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }
             });
         } else {
-            Intent i = new Intent(app, MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            Intent i = buildHomeTaskIntent(app)
                     .putExtra(EXTRA_GRACEFUL_RELOAD, true)
                     .putExtra(EXTRA_RELOAD_TILES, reloadTiles);
             try {
@@ -2026,14 +2030,39 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Cleanly brings Home back into focus right after an OTA or ADB APK replacement completes. */
     static void launchPostUpdateReload(Context ctx) {
         Context app = ctx.getApplicationContext();
-        Intent i = new Intent(app, MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        Intent i = buildHomeTaskIntent(app)
                 .putExtra(EXTRA_POST_UPDATE_RELOAD, true)
                 .putExtra(EXTRA_RELOAD_TILES, true);
         try {
             app.startActivity(i);
         } catch (Exception ignored) {
         }
+    }
+
+    /**
+     * Routes internal Home launches into the existing {@code type=home} task whenever Matcher is the active
+     * default launcher (preventing Android 14 from spawning a second ghost {@code MainActivity} in a
+     * {@code type=standard} task whose {@link WallpaperPlayer} desyncs static refraction backdrops), while
+     * preserving non-HOME app-task launches in {@code stock_home_redirect} mode (#1274).
+     */
+    private static Intent buildHomeTaskIntent(Context app) {
+        boolean isDefaultHome = false;
+        try {
+            ResolveInfo home = app.getPackageManager().resolveActivity(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                    PackageManager.MATCH_DEFAULT_ONLY);
+            isDefaultHome = home != null && home.activityInfo != null
+                    && app.getPackageName().equals(home.activityInfo.packageName);
+        } catch (RuntimeException ignored) {
+        }
+        Intent i = isDefaultHome
+                ? new Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_HOME)
+                        .setComponent(new ComponentName(app, MainActivity.class))
+                : new Intent(app, MainActivity.class);
+        return i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
     private void startPendingSettingsReorder() {

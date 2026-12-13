@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Μίνι πρόγραμμα πολυμέσων</string>
     <string name="media_mode_always">Αναπαραγωγή &amp; παύση</string>
     <string name="media_mode_playing">Μόνο κατά την αναπαραγωγή</string>
+    <string name="discover_open_in">Άνοιγμα σε…</string>
+    <string name="discover_open_direct">Άμεσα</string>
 </resources>

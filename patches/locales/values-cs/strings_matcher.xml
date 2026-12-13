@@ -411,4 +411,6 @@
     <string name="fs_media_mini_player">Mini-přehrávač médií</string>
     <string name="media_mode_always">Hrající i pozastavené</string>
     <string name="media_mode_playing">Jen při přehrávání</string>
+    <string name="discover_open_in">Otevřít v…</string>
+    <string name="discover_open_direct">Přímo</string>
 </resources>

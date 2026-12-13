@@ -411,4 +411,6 @@
     <string name="fs_media_mini_player">מיני-נגן מדיה</string>
     <string name="media_mode_always">מתנגן ומושהה</string>
     <string name="media_mode_playing">רק בזמן ניגון</string>
+    <string name="discover_open_in">פתח ב…</string>
+    <string name="discover_open_direct">ישיר</string>
 </resources>

@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Medya mini oynatıcı</string>
     <string name="media_mode_always">Oynatılırken ve duraklatıldığında</string>
     <string name="media_mode_playing">Yalnızca oynatılırken</string>
+    <string name="discover_open_in">Şununla aç…</string>
+    <string name="discover_open_direct">Doğrudan</string>
 </resources>

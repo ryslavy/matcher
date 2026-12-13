@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Mini-lecteur multimédia</string>
     <string name="media_mode_always">Lecture et pause</string>
     <string name="media_mode_playing">Uniquement en lecture</string>
+    <string name="discover_open_in">Ouvrir dans…</string>
+    <string name="discover_open_direct">Direct</string>
 </resources>

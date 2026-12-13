@@ -16,8 +16,14 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
   - Aligned left-to-right shortcut order across Home, Control Center, and Settings to **`Inputs → Wi-Fi → Discover → Recents → App library`** *(followed by Settings on Home; RTL-mirrored in `activity_main-iw.xml`)*.
   - Added live Wi-Fi / Ethernet icon and online green / no-internet orange / offline red status tinting to the Control Center Wi-Fi button, matching Home.
   - Added a 3-mode **Media mini-player** setting inside **Top bar & Control Center icons** (*Playing & paused / Only while playing / Hidden*, localized in all 36 languages) so users can automatically hide lingering paused background sessions (such as Spotify) or disable the mini-player completely with zero app-specific hacks.
-- **Wallpaper = "None" Backdrop Blur Fix — Issue #5 by `@webipsum` (`MainActivity`):**
+- **Wallpaper = "None" Backdrop Blur & Post-Update Refraction Sync Fix — Issue #5 by `@webipsum` (`MainActivity`, `WallpaperPlayer`):**
   - Fixed Home's backdrop blur disappearing when Wallpaper is set to **None** (both immediately when selecting *None* in Settings and when returning from fullscreen add-on previews such as World Clock) by collapsing the empty veil and applying the GPU `RenderEffect` cleanly onto `root` without racing `PixelCopy`.
+  - Prevented post-update/reload launches on Android 14 from creating a duplicate `MainActivity` in a `type=standard` task alongside the `type=home` task (which could desync static `ExpressiveGlass.homeWallpaperRefraction` between visible wallpaper and Dock/top pills after wallpaper rotation), with instance deduplication and `WallpaperPlayer.start()` refraction self-healing.
+
+- **Discover Polish & Long-Press "Open in…" App Chooser (`DiscoverDialog`, `TrendingPicksRepository`, `LauncherFeatureSettings`):**
+  - Expanded `TrendingPicksRepository` to keep **all** TMDB-detected installed streaming services per title (plus Nuvio direct `nuvio://tmdb/...` deep-link when installed) instead of only the first match.
+  - Added a frosted Liquid Glass **Hold OK / Menu → Open in…** context menu on every Discover poster showing real app icons for each matched installed app (and a *Direct* tag for direct deep-links).
+  - Fixed focused episode & poster cards clipping under Discover's scroll edges (generous strip padding, fading edges, and automatic padded focus scrolling) and centered pill text vertically/horizontally inside Discover filter tabs (`All / Movies / TV`) and Settings dialog buttons (`Reset defaults / OK`).
 
 ### Feature → Files Map (`v1.3.3`)
 | Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |

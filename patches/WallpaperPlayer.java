@@ -585,6 +585,15 @@ final class WallpaperPlayer {
             }
             return;
         }
+        if (!aerialWallpaper && wallpaperEnabled && !closed
+                && sharpCurrent != null && blurredCurrent != null
+                && !sharpCurrent.isRecycled() && !blurredCurrent.isRecycled()) {
+            ExpressiveGlass.RefractionBackdrop activeBg = ExpressiveGlass.homeWallpaperRefraction();
+            if (activeBg == null || activeBg.sharp != sharpCurrent || activeBg.blur != blurredCurrent) {
+                ExpressiveGlass.setHomeWallpaperBackdrop(sharpCurrent, blurredCurrent, width, height);
+                if (onWallpaperChanged != null) onWallpaperChanged.run();
+            }
+        }
         update();
     }
 

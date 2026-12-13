@@ -3,22 +3,28 @@ package com.gathin.tvhome;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -52,6 +58,7 @@ final class DiscoverDialog {
     @Nullable private FocusRingController focusRing;
     @Nullable private FrameLayout embeddedHost;
     @Nullable private Dialog qrDialog;
+    @Nullable private PopupWindow actionPopup;
     private LinearLayout watchNextStrip;
     private View watchNextHeader;
     private View watchNextPermRow;
@@ -78,7 +85,7 @@ final class DiscoverDialog {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClipChildren(false);
         panel.setClipToPadding(false);
-        panel.setPadding(dp(24), dp(18), dp(24), dp(18));
+        panel.setPadding(dp(20), dp(18), dp(20), dp(14));
         ExpressiveGlass.applyPanelSurface(panel, density, 26f, false, false);
         panel.setOnClickListener(v -> { /* consume */ });
 
@@ -98,6 +105,7 @@ final class DiscoverDialog {
         LinearLayout header = new LinearLayout(activity);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(8), 0, dp(8), 0);
         header.setClipChildren(false);
         header.setClipToPadding(false);
 
@@ -126,6 +134,8 @@ final class DiscoverDialog {
 
         ScrollView bodyScroll = new ScrollView(activity);
         bodyScroll.setVerticalScrollBarEnabled(false);
+        bodyScroll.setVerticalFadingEdgeEnabled(true);
+        bodyScroll.setFadingEdgeLength(dp(16));
         bodyScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         FocusRingController.clipScrollContainers(bodyScroll);
 
@@ -133,7 +143,7 @@ final class DiscoverDialog {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setClipChildren(false);
         body.setClipToPadding(false);
-        body.setPadding(dp(4), dp(12), dp(4), dp(8));
+        body.setPadding(0, dp(4), 0, dp(22));
 
         // Section 1: Continue Watching
         TextView wnLabel = makeSectionLabel(activity.getString(R.string.discover_continue_watching));
@@ -145,6 +155,8 @@ final class DiscoverDialog {
 
         HorizontalScrollView wnScroll = new HorizontalScrollView(activity);
         wnScroll.setHorizontalScrollBarEnabled(false);
+        wnScroll.setHorizontalFadingEdgeEnabled(true);
+        wnScroll.setFadingEdgeLength(dp(18));
         wnScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         wnScroll.setClipChildren(false);
         wnScroll.setClipToPadding(false);
@@ -152,7 +164,7 @@ final class DiscoverDialog {
         watchNextStrip.setOrientation(LinearLayout.HORIZONTAL);
         watchNextStrip.setClipChildren(false);
         watchNextStrip.setClipToPadding(false);
-        watchNextStrip.setPadding(dp(4), dp(6), dp(4), dp(12));
+        watchNextStrip.setPadding(dp(12), dp(12), dp(16), dp(14));
         wnScroll.addView(watchNextStrip);
         body.addView(wnScroll, new LinearLayout.LayoutParams(-1, -2));
 
@@ -160,13 +172,15 @@ final class DiscoverDialog {
         LinearLayout picksHead = new LinearLayout(activity);
         picksHead.setOrientation(LinearLayout.HORIZONTAL);
         picksHead.setGravity(Gravity.CENTER_VERTICAL);
+        picksHead.setPadding(dp(8), 0, dp(12), 0);
         picksHead.setClipChildren(false);
         picksHead.setClipToPadding(false);
         LinearLayout.LayoutParams phLp = new LinearLayout.LayoutParams(-1, -2);
         phLp.topMargin = dp(4);
-        phLp.bottomMargin = dp(6);
+        phLp.bottomMargin = dp(2);
 
         TextView picksLabel = makeSectionLabel(activity.getString(R.string.discover_trending));
+        picksLabel.setPadding(dp(4), dp(2), dp(4), dp(2));
         picksHead.addView(picksLabel, new LinearLayout.LayoutParams(0, -2, 1f));
 
         String[] tabNames = {
@@ -177,13 +191,14 @@ final class DiscoverDialog {
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             TextView tab = makePill(tabNames[i]);
+            tab.setMinWidth(dp(64));
             tab.setOnClickListener(v -> {
                 activeFilter = idx;
                 updateTabStyles();
                 renderPicks();
             });
             filterTabs[i] = tab;
-            LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(-2, dp(32));
+            LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(-2, dp(34));
             if (i > 0) tLp.leftMargin = dp(6);
             picksHead.addView(tab, tLp);
         }
@@ -193,12 +208,14 @@ final class DiscoverDialog {
         picksEmptyView = new TextView(activity);
         picksEmptyView.setTextColor(0xB8DCE8F8);
         picksEmptyView.setTextSize(14f);
-        picksEmptyView.setPadding(dp(4), dp(12), dp(4), dp(12));
+        picksEmptyView.setPadding(dp(12), dp(12), dp(12), dp(12));
         picksEmptyView.setVisibility(View.GONE);
         body.addView(picksEmptyView);
 
         HorizontalScrollView picksScroll = new HorizontalScrollView(activity);
         picksScroll.setHorizontalScrollBarEnabled(false);
+        picksScroll.setHorizontalFadingEdgeEnabled(true);
+        picksScroll.setFadingEdgeLength(dp(18));
         picksScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         picksScroll.setClipChildren(false);
         picksScroll.setClipToPadding(false);
@@ -206,7 +223,7 @@ final class DiscoverDialog {
         picksStrip.setOrientation(LinearLayout.HORIZONTAL);
         picksStrip.setClipChildren(false);
         picksStrip.setClipToPadding(false);
-        picksStrip.setPadding(dp(4), dp(6), dp(4), dp(12));
+        picksStrip.setPadding(dp(12), dp(12), dp(16), dp(18));
         picksScroll.addView(picksStrip);
         body.addView(picksScroll, new LinearLayout.LayoutParams(-1, -2));
 
@@ -259,6 +276,8 @@ final class DiscoverDialog {
         row.addView(btn, bLp);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.leftMargin = dp(12);
+        lp.rightMargin = dp(12);
         lp.topMargin = dp(4);
         lp.bottomMargin = dp(8);
         row.setLayoutParams(lp);
@@ -322,6 +341,7 @@ final class DiscoverDialog {
             try { if (qrDialog.isShowing()) qrDialog.dismiss(); } catch (RuntimeException ignored) { }
             qrDialog = null;
         }
+        dismissActionPopup();
         ExpressiveGlass.clearPanelContentBlurImmediate(panel, focusRing != null ? focusRing.glassView() : null);
         panelStage.animate().cancel();
         if (panelStage.getParent() instanceof ViewGroup) {
@@ -362,7 +382,7 @@ final class DiscoverDialog {
         for (WatchNextRepository.Item item : items) {
             View card = buildWatchNextCard(item);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(208), dp(148));
-            lp.rightMargin = dp(12);
+            lp.rightMargin = dp(14);
             watchNextStrip.addView(card, lp);
         }
     }
@@ -436,6 +456,7 @@ final class DiscoverDialog {
         card.addView(meta, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         Motion.attachPillFocus(card, 1.04f, 1f, density, reducedMotion);
         FocusRingController.configure(card, 1.04f, 1f, 16f, 0);
+        attachFocusScrollCushion(card);
 
         card.setOnClickListener(v -> {
             Intent launch = WatchNextRepository.buildLaunchIntent(activity, item);
@@ -478,7 +499,7 @@ final class DiscoverDialog {
         for (TrendingPicksRepository.Pick p : filtered) {
             View card = buildPickCard(p);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(166), dp(224));
-            lp.rightMargin = dp(12);
+            lp.rightMargin = dp(14);
             picksStrip.addView(card, lp);
         }
     }
@@ -558,18 +579,243 @@ final class DiscoverDialog {
 
         Motion.attachPillFocus(card, 1.045f, 1f, density, reducedMotion);
         FocusRingController.configure(card, 1.045f, 1f, 16f, 0);
-        card.setOnClickListener(v -> {
-            Intent launch = TrendingPicksRepository.buildLaunchIntent(activity, pick);
-            if (launch != null) {
-                try {
-                    activity.startActivity(launch);
-                    close();
-                } catch (Exception e) {
-                    Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
-                }
+        attachFocusScrollCushion(card);
+        card.setOnClickListener(v -> launchPickOption(new TrendingPicksRepository.ServiceOption(
+                pick.serviceLabel, pick.targetPkg, pick.deepLink)));
+        card.setOnLongClickListener(v -> {
+            showPickAppChooser(pick, v);
+            return true;
+        });
+        card.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_MENU) {
+                showPickAppChooser(pick, v);
+                return true;
             }
+            return false;
         });
         return card;
+    }
+
+    private void attachFocusScrollCushion(View card) {
+        final View.OnFocusChangeListener prev = card.getOnFocusChangeListener();
+        card.setOnFocusChangeListener((v, focused) -> {
+            if (prev != null) prev.onFocusChange(v, focused);
+            if (focused) {
+                v.post(() -> {
+                    if (!closed && v.isFocused() && v.getWidth() > 0 && v.getHeight() > 0) {
+                        Rect r = new Rect(-dp(16), -dp(18), v.getWidth() + dp(16), v.getHeight() + dp(22));
+                        v.requestRectangleOnScreen(r, false);
+                    }
+                });
+            }
+        });
+    }
+
+    private void launchPickOption(TrendingPicksRepository.ServiceOption option) {
+        Intent launch = TrendingPicksRepository.buildLaunchIntent(activity, option);
+        if (launch != null) {
+            try {
+                activity.startActivity(launch);
+                close();
+            } catch (Exception e) {
+                Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void dismissActionPopup() {
+        PopupWindow popup = actionPopup;
+        actionPopup = null;
+        if (popup != null) {
+            try { if (popup.isShowing()) popup.dismiss(); } catch (RuntimeException ignored) { }
+        }
+        setPanelContentBlur(false);
+    }
+
+    private void showPickAppChooser(TrendingPicksRepository.Pick pick, View anchor) {
+        if (closed) return;
+        dismissActionPopup();
+        List<TrendingPicksRepository.ServiceOption> options = TrendingPicksRepository.launchOptions(activity, pick);
+        if (options.isEmpty()) {
+            Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        View menuPanel = activity.getLayoutInflater().inflate(R.layout.popup_inputs, panel, false);
+        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, true, false);
+        LinearLayout rows = menuPanel.findViewById(R.id.rows);
+
+        // Header showing the selected title + "Open in…"
+        LinearLayout head = new LinearLayout(activity);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(dp(14), dp(8), dp(14), dp(8));
+
+        TextView headTitle = new TextView(activity);
+        headTitle.setText(pick.title);
+        headTitle.setTextColor(Color.WHITE);
+        headTitle.setTextSize(15f);
+        headTitle.setTypeface(UiFont.family(headTitle.getContext(), "sans-serif-medium", R.string.font_medium));
+        headTitle.setSingleLine(true);
+        headTitle.setEllipsize(TextUtils.TruncateAt.END);
+        headTitle.setIncludeFontPadding(false);
+        head.addView(headTitle);
+
+        TextView headSub = new TextView(activity);
+        headSub.setText(R.string.discover_open_in);
+        headSub.setTextColor(0xA6DCE6F5);
+        headSub.setTextSize(12f);
+        headSub.setTypeface(UiFont.family(headSub.getContext(), "sans-serif", R.string.font_regular));
+        headSub.setSingleLine(true);
+        headSub.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams hsLp = new LinearLayout.LayoutParams(-1, -2);
+        hsLp.topMargin = dp(3);
+        head.addView(headSub, hsLp);
+        rows.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        int menuPad = FocusRingController.wrapInsetPx(density);
+        FrameLayout ringHost = FocusRingController.wrapPopup(menuPanel, density, !reducedMotion, reducedMotion);
+        final boolean[] dismissingMenu = new boolean[1];
+        final PopupWindow[] menuRef = new PopupWindow[1];
+        FrameLayout menuHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                        PopupWindow m = menuRef[0];
+                        if (!dismissingMenu[0] && m != null && m.isShowing()) {
+                            dismissingMenu[0] = true;
+                            setPanelContentBlur(false);
+                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion, m::dismiss);
+                        }
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        menuHost.setClipChildren(false);
+        menuHost.setClipToPadding(false);
+        menuHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(menuHost);
+        UiClickSound.attachFocusSound(menuHost);
+
+        PopupWindow menu = new PopupWindow(menuHost, dp(260) + 2 * menuPad, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        menuRef[0] = menu;
+        actionPopup = menu;
+        menu.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        menu.setOutsideTouchable(true);
+        menu.setAnimationStyle(0);
+        menu.setElevation(0f);
+        menu.setOnDismissListener(() -> {
+            dismissingMenu[0] = false;
+            Motion.cancelPanelAnim(menuHost);
+            ringHost.animate().cancel();
+            if (actionPopup == menu) {
+                actionPopup = null;
+                setPanelContentBlur(false);
+            }
+            if (!closed && isShowing() && anchor.isAttachedToWindow()) {
+                panel.post(() -> {
+                    if (!closed && isShowing() && actionPopup == null && anchor.isAttachedToWindow()) {
+                        anchor.requestFocus();
+                    }
+                });
+            }
+        });
+
+        PackageManager pm = activity.getPackageManager();
+        View firstRow = null;
+        int rowStartIdx = rows.getChildCount();
+        for (TrendingPicksRepository.ServiceOption opt : options) {
+            View row = activity.getLayoutInflater().inflate(R.layout.item_input, rows, false);
+            row.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, false));
+            row.setFocusable(true);
+            row.setFocusableInTouchMode(true);
+
+            ImageView iconView = row.findViewById(R.id.icon);
+            Drawable appIcon = null;
+            try {
+                appIcon = pm.getApplicationIcon(opt.pkg);
+            } catch (Exception ignored) {
+            }
+            if (appIcon != null) {
+                iconView.setImageDrawable(appIcon);
+                iconView.setImageTintList(null);
+                ExpressiveGlass.markPreserveImage(iconView);
+                iconView.setVisibility(View.VISIBLE);
+            } else {
+                iconView.setVisibility(View.GONE);
+            }
+
+            TextView titleTv = row.findViewById(R.id.title);
+            titleTv.setText(opt.label);
+            titleTv.setSingleLine(true);
+            titleTv.setEllipsize(TextUtils.TruncateAt.END);
+
+            row.findViewById(R.id.dot).setVisibility(View.GONE);
+            TextView statusTv = row.findViewById(R.id.status);
+            if (opt.deepLink != null) {
+                statusTv.setText(R.string.discover_open_direct);
+                statusTv.setVisibility(View.VISIBLE);
+            } else {
+                statusTv.setVisibility(View.GONE);
+            }
+
+            row.setOnClickListener(v -> {
+                dismissActionPopup();
+                launchPickOption(opt);
+            });
+            Motion.attachRowFocus(row, density, reducedMotion);
+            ExpressiveGlass.applyAdaptiveContentTheme(row);
+            rows.addView(row);
+            if (firstRow == null) firstRow = row;
+        }
+        ExpressiveGlass.applyAdaptiveContentTheme(head);
+
+        // Lock vertical D-pad bounds cleanly inside the app rows
+        int totalChildren = rows.getChildCount();
+        for (int i = rowStartIdx; i < totalChildren; i++) {
+            final int idx = i;
+            rows.getChildAt(i).setOnKeyListener((v, key, event) -> event.getAction() == KeyEvent.ACTION_DOWN
+                    && (key == KeyEvent.KEYCODE_DPAD_LEFT
+                    || key == KeyEvent.KEYCODE_DPAD_RIGHT
+                    || (key == KeyEvent.KEYCODE_DPAD_UP && idx == rowStartIdx)
+                    || (key == KeyEvent.KEYCODE_DPAD_DOWN && idx == totalChildren - 1)));
+        }
+
+        int menuWidth = dp(264);
+        for (int i = rowStartIdx; i < totalChildren; i++) {
+            TextView tv = rows.getChildAt(i).findViewById(R.id.title);
+            menuWidth = Math.max(menuWidth, (int) Math.ceil(tv.getPaint().measureText(tv.getText().toString())) + dp(124));
+        }
+        menuWidth = Math.min(menuWidth, Math.max(dp(220), panel.getWidth() - dp(32)));
+        menu.setWidth(menuWidth + 2 * menuPad);
+        menuPanel.measure(View.MeasureSpec.makeMeasureSpec(menuWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+
+        int[] loc = new int[2];
+        anchor.getLocationOnScreen(loc);
+        int[] pLoc = new int[2];
+        panel.getLocationOnScreen(pLoc);
+        Rect bounds = new Rect(pLoc[0], pLoc[1], pLoc[0] + panel.getWidth(), pLoc[1] + panel.getHeight());
+        int x = Math.max(bounds.left + dp(14), Math.min(loc[0] + anchor.getWidth() - dp(12), bounds.right - menuWidth - dp(14)));
+        int y = Math.max(bounds.top + dp(14), Math.min(loc[1] + dp(12), bounds.bottom - menuPanel.getMeasuredHeight() - dp(14)));
+
+        menuHost.setAlpha(0f);
+        if (!reducedMotion) {
+            menuHost.setPivotX(menuPad + menuWidth * 0.5f);
+            menuHost.setPivotY(menuPad);
+            menuHost.setScaleX(0.94f);
+            menuHost.setScaleY(0.90f);
+            menuHost.setTranslationY(-40f * density);
+        }
+        menu.showAtLocation(activity.getWindow().getDecorView(), Gravity.TOP | Gravity.START, x - menuPad, y - menuPad);
+        if (firstRow != null) firstRow.requestFocus();
+        menuHost.post(() -> menuHost.postOnAnimation(() -> {
+            if (actionPopup != menu || !menu.isShowing()) return;
+            setPanelContentBlur(true);
+            Motion.revealDropdown(menuHost, density, false, menuPad, reducedMotion);
+        }));
     }
 
     private void loadUriAsync(Uri uri, ImageView target) {
@@ -610,7 +856,8 @@ final class DiscoverDialog {
             if (tab == null) continue;
             boolean sel = i == activeFilter;
             tab.setSelected(sel);
-            tab.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 16f, 0x60A5FA));
+            tab.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 17f, 0x60A5FA));
+            tab.setPadding(dp(16), 0, dp(16), 0);
             tab.setTextColor(sel ? ExpressiveGlass.adaptivePrimaryTextColor() : ExpressiveGlass.adaptiveSecondaryTextColor());
         }
     }
@@ -621,7 +868,7 @@ final class DiscoverDialog {
         tv.setTextColor(0xD8E8F0FC);
         tv.setTextSize(14f);
         tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
-        tv.setPadding(dp(4), dp(2), dp(4), dp(4));
+        tv.setPadding(dp(12), dp(2), dp(12), dp(2));
         return tv;
     }
 
@@ -632,12 +879,15 @@ final class DiscoverDialog {
         tv.setTextSize(13f);
         tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
         tv.setGravity(Gravity.CENTER);
+        tv.setIncludeFontPadding(false);
+        tv.setSingleLine(true);
+        tv.setMinHeight(dp(34));
         tv.setFocusable(true);
         tv.setClickable(true);
-        tv.setPadding(dp(14), dp(4), dp(14), dp(4));
-        tv.setBackground(ExpressiveGlass.makeAdaptiveTileBg(density, 16f, 0));
+        tv.setBackground(ExpressiveGlass.makeAdaptiveTileBg(density, 17f, 0));
+        tv.setPadding(dp(16), 0, dp(16), 0);
         Motion.attachPillFocus(tv, 1.04f, 1f, density, reducedMotion);
-        FocusRingController.configure(tv, 1.04f, 1f, 16f, 0);
+        FocusRingController.configure(tv, 1.04f, 1f, 17f, 0);
         return tv;
     }
 

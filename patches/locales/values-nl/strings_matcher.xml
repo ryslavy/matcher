@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Media-minispeler</string>
     <string name="media_mode_always">Afspelen en gepauzeerd</string>
     <string name="media_mode_playing">Alleen tijdens afspelen</string>
+    <string name="discover_open_in">Openen in…</string>
+    <string name="discover_open_direct">Direct</string>
 </resources>

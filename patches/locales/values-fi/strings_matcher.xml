@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Median minisoitin</string>
     <string name="media_mode_always">Toistossa ja tauolla</string>
     <string name="media_mode_playing">Vain toiston aikana</string>
+    <string name="discover_open_in">Avaa sovelluksessa…</string>
+    <string name="discover_open_direct">Suoraan</string>
 </resources>

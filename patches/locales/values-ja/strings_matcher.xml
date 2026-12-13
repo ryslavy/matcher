@@ -408,4 +408,6 @@
     <string name="fs_media_mini_player">メディアミニプレーヤー</string>
     <string name="media_mode_always">再生中・一時停止中</string>
     <string name="media_mode_playing">再生中のみ</string>
+    <string name="discover_open_in">アプリで開く…</string>
+    <string name="discover_open_direct">直接</string>
 </resources>

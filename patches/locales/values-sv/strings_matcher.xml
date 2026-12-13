@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Mediaminispelare</string>
     <string name="media_mode_always">Spelar och pausad</string>
     <string name="media_mode_playing">Endast vid uppspelning</string>
+    <string name="discover_open_in">Öppna i…</string>
+    <string name="discover_open_direct">Direkt</string>
 </resources>

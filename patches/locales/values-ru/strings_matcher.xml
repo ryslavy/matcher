@@ -411,4 +411,6 @@
     <string name="fs_media_mini_player">Мини-плеер</string>
     <string name="media_mode_always">Воспроизведение и пауза</string>
     <string name="media_mode_playing">Только при воспроизведении</string>
+    <string name="discover_open_in">Открыть в…</string>
+    <string name="discover_open_direct">Напрямую</string>
 </resources>

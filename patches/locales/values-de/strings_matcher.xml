@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">Medien-Miniplayer</string>
     <string name="media_mode_always">Wiedergabe &amp; Pause</string>
     <string name="media_mode_playing">Nur bei Wiedergabe</string>
+    <string name="discover_open_in">Öffnen in…</string>
+    <string name="discover_open_direct">Direkt</string>
 </resources>

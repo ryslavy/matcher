@@ -409,4 +409,6 @@
     <string name="fs_media_mini_player">媒體迷你播放器</string>
     <string name="media_mode_always">播放與暫停時</string>
     <string name="media_mode_playing">僅在播放時</string>
+    <string name="discover_open_in">開啟方式…</string>
+    <string name="discover_open_direct">直達</string>
 </resources>

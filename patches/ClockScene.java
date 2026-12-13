@@ -176,8 +176,9 @@ final class ClockScene {
     private String weatherCity = "";
     private boolean started;
 
-    // Apple TV Aerial 1080p slow-motion video playback state
+    // Apple TV Aerial & Local/USB slow-motion video playback state
     private boolean aerialEnabled;
+    private boolean localVideoMode;
     private boolean aerialVideoActive;
     private boolean usingImmichPhotos;
     @Nullable
@@ -548,7 +549,7 @@ final class ClockScene {
         boolean clockLiquid = liquidClockView != null && FeaturePrefs.isLiquidClockEnabled(appCtx);
         if (!cardVisible && !clockLiquid) return;
         boolean opticsOn = ExpressiveGlass.isHomeLiquidOpticsEnabled();
-        if (!opticsOn && !ExpressiveGlass.isGlassFrostedFillEnabled()) return;
+        if (!clockLiquid && !opticsOn && !ExpressiveGlass.isGlassFrostedFillEnabled()) return;
         long now = SystemClock.uptimeMillis();
         long intervalMs = videoFirstFrameSampled ? screensaverSampleIntervalMs(opticsOn) : 0L;
         if (intervalMs > 0L && now - lastVideoSampleMs < intervalMs) return;
@@ -795,7 +796,13 @@ final class ClockScene {
         }
         if (appCtx != null) {
             aerialForce1080pFallback = false;
-            aerialEnabled = !usingImmichPhotos && AerialCatalog.isEnabled(appCtx);
+            String wpChoice = appCtx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                    .getString(Config.WALLPAPER_CHOICE_KEY, null);
+            localVideoMode = !usingImmichPhotos
+                    && FeaturePrefs.shouldScreensaverUseLocalVideo(
+                            FeaturePrefs.localVideoTarget(appCtx),
+                            LocalVideoCatalog.isChoiceLocalVideo(wpChoice));
+            aerialEnabled = !usingImmichPhotos && (localVideoMode || AerialCatalog.isEnabled(appCtx));
             if (aerialEnabled && videoView != null && videoView.isAvailable()) {
                 if (videoSurface == null && videoView.getSurfaceTexture() != null) {
                     videoSurface = new Surface(videoView.getSurfaceTexture());
@@ -970,18 +977,55 @@ final class ClockScene {
     private void startNextAerial() {
         if (!started || appCtx == null || !aerialEnabled || videoSurface == null) return;
         stopAerialPlayer();
-        boolean night = isNightNow();
-        AerialCatalog.Clip clip = AerialCatalog.pick(appCtx, night, currentAerialUrl, random, aerialForce1080pFallback);
-        currentAerialClip = clip;
-        currentAerialUrl = clip.url;
+
+        final boolean useLocal = localVideoMode;
+        final boolean loopSingle;
+        final String captionText;
+        final String sourceUri;
+        if (useLocal) {
+            int[] countOut = new int[1];
+            LocalVideoCatalog.VideoEntry entry = LocalVideoCatalog.pickNext(appCtx, currentAerialUrl, random, countOut);
+            if (entry != null) {
+                currentAerialClip = null;
+                currentAerialUrl = entry.uri;
+                sourceUri = entry.uri;
+                loopSingle = countOut[0] <= 1;
+                captionText = entry.title;
+            } else if (AerialCatalog.isEnabled(appCtx)) {
+                // Graceful fallback to Apple Aerial if USB drive was unplugged
+                localVideoMode = false;
+                boolean night = isNightNow();
+                AerialCatalog.Clip clip = AerialCatalog.pick(appCtx, night, currentAerialUrl, random, aerialForce1080pFallback);
+                currentAerialClip = clip;
+                currentAerialUrl = clip.url;
+                sourceUri = clip.url;
+                loopSingle = false;
+                captionText = formatAerialCaption(clip);
+            } else {
+                hideAerialVideo();
+                return;
+            }
+        } else {
+            boolean night = isNightNow();
+            AerialCatalog.Clip clip = AerialCatalog.pick(appCtx, night, currentAerialUrl, random, aerialForce1080pFallback);
+            currentAerialClip = clip;
+            currentAerialUrl = clip.url;
+            sourceUri = clip.url;
+            loopSingle = false;
+            captionText = formatAerialCaption(clip);
+        }
 
         MediaPlayer mp = new MediaPlayer();
         aerialPlayer = mp;
         try {
             mp.setSurface(videoSurface);
             mp.setVolume(0f, 0f);
-            mp.setLooping(false);
-            mp.setDataSource(clip.url);
+            mp.setLooping(loopSingle);
+            if (localVideoMode) {
+                LocalVideoCatalog.setDataSource(mp, appCtx, sourceUri);
+            } else {
+                mp.setDataSource(sourceUri);
+            }
             mp.setOnVideoSizeChangedListener((player, vw, vh) -> {
                 if (player == aerialPlayer) applyVideoCenterCrop(vw, vh);
             });
@@ -999,14 +1043,13 @@ final class ClockScene {
                     lastVideoSampleMs = 0L;
                     if (videoView != null) videoView.animate().alpha(1f).setDuration(1100).start();
                     if (videoScrim != null) videoScrim.animate().alpha(1f).setDuration(1100).start();
-                    // Soften album-art wash once live 1080p Aerial video appears so scenery stays vivid.
+                    // Soften album-art wash once live video appears so scenery stays vivid.
                     if (hasMedia && artWashView.getAlpha() > 0.15f) {
                         artWashView.animate().alpha(0.14f).setDuration(900).start();
                     }
                     if (aerialLocationBox != null && aerialLocationText != null) {
-                        String place = formatAerialCaption(clip);
-                        if (!TextUtils.isEmpty(place)) {
-                            aerialLocationText.setText(place);
+                        if (!TextUtils.isEmpty(captionText)) {
+                            aerialLocationText.setText(captionText);
                             aerialLocationBox.setVisibility(View.VISIBLE);
                             aerialLocationBox.setAlpha(0f);
                             aerialLocationBox.post(() -> {
@@ -1024,11 +1067,11 @@ final class ClockScene {
                 return false;
             });
             mp.setOnCompletionListener(player -> {
-                if (started && player == aerialPlayer) skipAerial();
+                if (!loopSingle && started && player == aerialPlayer) skipAerial();
             });
             mp.setOnErrorListener((player, what, extra) -> {
                 if (player == aerialPlayer) {
-                    if (clip.is4k) aerialForce1080pFallback = true;
+                    if (currentAerialClip != null && currentAerialClip.is4k) aerialForce1080pFallback = true;
                     stopAerialPlayer();
                     if (started && aerialRetryCount < 3) {
                         aerialRetryCount++;
@@ -1554,7 +1597,10 @@ final class ClockScene {
      */
     private void applyHomeWallpaperFallback() {
         ExpressiveGlass.RefractionBackdrop homeWp = ExpressiveGlass.homeWallpaperRefraction();
-        if (homeWp == null || homeWp.sharp.isRecycled() || homeWp.blur.isRecycled()) return;
+        if (homeWp == null || homeWp.sharp.isRecycled() || homeWp.blur.isRecycled()) {
+            loadLocalPhotoWallpaperFallback();
+            return;
+        }
         Resources res = wallpaperRes != null ? wallpaperRes : rootView.getResources();
         DisplayMetrics dm = res.getDisplayMetrics();
         int w = dm.widthPixels, h = dm.heightPixels;
@@ -1610,6 +1656,87 @@ final class ClockScene {
                     }
                 });
             });
+        }
+    }
+
+    /** Cold-start Screensaver fallback when Local / USB photos are active and Home has not populated a backdrop yet. */
+    private void loadLocalPhotoWallpaperFallback() {
+        if (appCtx == null || !clockWallpaperEnabled || wallpaperShown) return;
+        String wpChoice = appCtx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                .getString(Config.WALLPAPER_CHOICE_KEY, null);
+        if (!LocalPhotoCatalog.isChoiceLocalPhoto(wpChoice)) return;
+        final Resources res = wallpaperRes != null ? wallpaperRes : rootView.getResources();
+        final DisplayMetrics dm = res.getDisplayMetrics();
+        final int w = dm.widthPixels, h = dm.heightPixels;
+        final int shade = wallpaperShade;
+        final int generation = ++wallpaperGeneration;
+        new Thread(() -> {
+            List<LocalPhotoCatalog.PhotoEntry> list = LocalPhotoCatalog.resolvePlaylist(appCtx);
+            if (list.isEmpty()) return;
+            String lastUri = appCtx.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE)
+                    .getString("local_photo_uri", "");
+            LocalPhotoCatalog.PhotoEntry entry = LocalPhotoCatalog.findByUri(list, lastUri);
+            if (entry == null) {
+                entry = LocalPhotoCatalog.pickNextFromList(list, lastUri, FeaturePrefs.localPhotoOrder(appCtx), random);
+            }
+            if (entry == null) return;
+            Bitmap bmp = decodeUri(entry.uri, w, h);
+            if (bmp == null) return;
+            ExpressiveGlass.RefractionBackdrop wpBg = buildWallpaperRefraction(bmp, shade, w, h, false);
+            handler.post(() -> {
+                if (generation != wallpaperGeneration || wallpaperShown) {
+                    bmp.recycle();
+                    if (wpBg != null) {
+                        if (!wpBg.sharp.isRecycled()) wpBg.sharp.recycle();
+                        if (!wpBg.blur.isRecycled()) wpBg.blur.recycle();
+                    }
+                    return;
+                }
+                wallpaperShown = true;
+                ExpressiveGlass.RefractionBackdrop oldOwned = wallpaperBackdropOwned ? wallpaperBackdrop : null;
+                wallpaperBackdrop = wpBg;
+                wallpaperBackdropOwned = (wpBg != null);
+                if (!aerialVideoActive && wpBg != null) {
+                    ExpressiveGlass.setPanelBackdrop(mediaCard, wpBg);
+                    if (liquidClockView != null) liquidClockView.setCustomBackdrop(wpBg);
+                }
+                if (oldOwned != null && oldOwned != wpBg) {
+                    ExpressiveGlass.runOnRefractThread(() -> {
+                        if (!oldOwned.sharp.isRecycled()) oldOwned.sharp.recycle();
+                        if (!oldOwned.blur.isRecycled()) oldOwned.blur.recycle();
+                    });
+                }
+                GradientDrawable vignette = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{0x42000000, 0x1A000000, 0x6E000000});
+                wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                wallpaperView.setImageDrawable(new LayerDrawable(new Drawable[]{
+                        new BitmapDrawable(res, bmp),
+                        new ColorDrawable(shade),
+                        vignette}));
+                setGlow(glowColor);
+            });
+        }, "clock-local-photo").start();
+    }
+
+    @Nullable
+    private Bitmap decodeUri(String uriOrPath, int targetW, int targetH) {
+        try {
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            try (java.io.InputStream in = LocalPhotoCatalog.openStream(appCtx, uriOrPath)) {
+                if (in == null) return null;
+                BitmapFactory.decodeStream(in, null, opts);
+            }
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) return null;
+            int sample = WallpaperSize.sampleSize(opts.outWidth, opts.outHeight, targetW, targetH);
+            opts.inJustDecodeBounds = false;
+            opts.inSampleSize = sample;
+            try (java.io.InputStream in = LocalPhotoCatalog.openStream(appCtx, uriOrPath)) {
+                if (in == null) return null;
+                return BitmapFactory.decodeStream(in, null, opts);
+            }
+        } catch (Exception | OutOfMemoryError ignored) {
+            return null;
         }
     }
 

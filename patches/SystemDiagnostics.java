@@ -69,6 +69,7 @@ final class SystemDiagnostics {
             new AddonSpec("weather", "io.github.sumyabazar1.weather", "Weather", false, false),
             new AddonSpec("world-clock", "io.github.savioronezero.worldclock", "World Clock", false, false),
             new AddonSpec("capacity-stats", "com.lionlev.tv.capacity", "Capacity Stats", false, false),
+            new AddonSpec("radio", LocalAdbClient.ADDON_RADIO_PKG, "Radio", false, false),
     };
 
     static final class Report {

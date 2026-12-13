@@ -56,7 +56,7 @@ final class Config {
         return seen != current;
     }
     private static final String THEME_REVISION_NAME = "theme_revision";
-    private static final String THEME_SIGNATURE_KEY = "theme_signature";
+    static final String THEME_SIGNATURE_KEY = "theme_signature";
     private static final Object CACHE_LOCK = new Object();
     private static Config cachedConfig;
     private static String cachedConfigKey;
@@ -221,6 +221,10 @@ final class Config {
     final boolean picsumWallpaper;
     /** True when the user picked Apple TV Aerial live slow-motion video wallpaper on Home. */
     final boolean aerialWallpaper;
+    /** True when the user picked Local / USB flash drive background videos on Home. */
+    final boolean localVideoWallpaper;
+    /** True when the user picked Local / USB / QR gallery photo wallpapers on Home. */
+    final boolean localPhotoWallpaper;
     /** Full-screen picture behind the launcher, or null for the plain colour. */
     final File wallpaper;
     /** Rotating theme images, or the single wallpaper when no collection is configured. */
@@ -307,7 +311,7 @@ final class Config {
                    String inputUriScheme, int columns, int rowsBelowDock, boolean animations, boolean advancedEffects,
                    boolean shamsiDate, String greetingName, boolean moduleCards, boolean reducedMotion, boolean bootToLiveTv, boolean openOnStartChoice, boolean dockTitle, boolean dockRow, boolean topMenu, boolean launcherSettingsButton, boolean reorderButton, boolean showNetworkPill, boolean showInputsPill, boolean iconOnlyButtons, boolean iconOnlyInputs, boolean libraryButton, boolean showLibraryPill, int wifiLabelWidth, boolean alwaysShowNames, boolean wallpaperTrueColor, boolean focusOvershoot, String vpnApp,
                    boolean showHomeSettingsShortcut, boolean showStats, String gameDay, boolean appLibrary, boolean appLibrarySelection, boolean libraryOkOpens, boolean uniformTiles, int backgroundColor, int skyIntensity,
-                   int[] settingsKeycodes, boolean settingsKeyPanel, boolean restoreKeyServices, boolean wallpaperEnabled, boolean picsumWallpaper, boolean aerialWallpaper, File wallpaper, List<File> wallpapers,
+                   int[] settingsKeycodes, boolean settingsKeyPanel, boolean restoreKeyServices, boolean wallpaperEnabled, boolean picsumWallpaper, boolean aerialWallpaper, boolean localVideoWallpaper, boolean localPhotoWallpaper, File wallpaper, List<File> wallpapers,
                    int wallpaperRotationMinutes, int wallpaperDim, int dockOpacity, String wallpaperOrder, boolean overlayApplied,
                    Festival festival, int[] inputKeycodes, List<String> appKeys, String stockHomeRedirect,
                    List<RaceWeekend.Race> raceCalendar, boolean cinematicHome, boolean ambientGlow, boolean appGlow, boolean fadeRows, int homeIdleClockMinutes,
@@ -393,6 +397,8 @@ final class Config {
         this.wallpaperEnabled = wallpaperEnabled;
         this.picsumWallpaper = picsumWallpaper;
         this.aerialWallpaper = aerialWallpaper;
+        this.localVideoWallpaper = localVideoWallpaper;
+        this.localPhotoWallpaper = localPhotoWallpaper;
         this.wallpaper = wallpaper;
         this.wallpapers = Collections.unmodifiableList(wallpapers);
         this.wallpaperRotationMinutes = wallpaperRotationMinutes;
@@ -775,11 +781,16 @@ final class Config {
         // a filename from wallpapers/, or "none". Unset means the theme decides.
         String wallpaperChoice = choices.getString(WALLPAPER_CHOICE_KEY, null);
         boolean aerialWallpaper = AerialCatalog.isChoiceAerial(wallpaperChoice);
-        boolean picsumWallpaper = !aerialWallpaper && PicsumWallpapers.isChoicePicsum(wallpaperChoice);
-        if (aerialWallpaper) {
+        boolean localVideoWallpaper = !aerialWallpaper && LocalVideoCatalog.isChoiceLocalVideo(wallpaperChoice);
+        boolean localPhotoWallpaper = !aerialWallpaper && !localVideoWallpaper && LocalPhotoCatalog.isChoiceLocalPhoto(wallpaperChoice);
+        boolean picsumWallpaper = !aerialWallpaper && !localVideoWallpaper && !localPhotoWallpaper && PicsumWallpapers.isChoicePicsum(wallpaperChoice);
+        if (aerialWallpaper || localVideoWallpaper || localPhotoWallpaper) {
             wallpapers.clear();
             wallpaper = null;
             wallpaperEnabled = true;
+            if (localPhotoWallpaper) {
+                rotationMinutes = FeaturePrefs.localPhotoIntervalMinutes(ctx);
+            }
         } else if (picsumWallpaper) {
             wallpapers.clear();
             if (picsumFile.isFile() && picsumFile.length() > 0) {
@@ -821,7 +832,7 @@ final class Config {
                 openOnStartChoice, dockTitle, dockRow, topMenu, launcherSettingsButton, reorderButton, showNetworkPill, showInputsPill,
                 iconOnlyButtons, iconOnlyInputs, libraryButton, showLibraryPill, wifiLabelWidth, alwaysShowNames, wallpaperTrueColor, focusOvershoot,
                 vpn, homeSettings, showStats, gameDay, library, librarySelection, libraryOkOpens, uniformTiles, background,
-                Math.max(0, Math.min(100, skyIntensity)), settingsKeycodes, settingsKeyPanel, restoreKeyServices, wallpaperEnabled, picsumWallpaper, aerialWallpaper, wallpaper,
+                Math.max(0, Math.min(100, skyIntensity)), settingsKeycodes, settingsKeyPanel, restoreKeyServices, wallpaperEnabled, picsumWallpaper, aerialWallpaper, localVideoWallpaper, localPhotoWallpaper, wallpaper,
                 wallpapers, rotationMinutes, wallpaperDim, dockOpacity, wallpaperOrder, applied, festival, inputKeycodes, appKeys, stockHomeRedirect,
                 json == null ? Collections.emptyList() : raceCalendar(json), cinematic, ambientGlow, appGlow, fadeRows,
                 Math.max(0, idleClockMinutes), keyFilter, dockGlass, glowStyle, wallpaperCaptions, handleViewInputs, tileMenu, dockEvenPadding,
@@ -945,6 +956,14 @@ final class Config {
                     r.optString("name", "Grand Prix").trim(), r.optString("place", "").trim(), parsed));
         }
         return races;
+    }
+
+    /** Current signature of the active external config.json + theme revision token (used by BackupManager). */
+    static String currentThemeSignature(Context ctx) {
+        File dir = dir(ctx);
+        File config = dir == null ? null : new File(dir, FILE_NAME);
+        File revision = dir == null ? null : new File(dir, THEME_REVISION_NAME);
+        return fileStamp(config) + ":" + revisionToken(revision);
     }
 
     private static void syncThemeChoices(SharedPreferences choices, File dir, File config) {

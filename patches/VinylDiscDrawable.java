@@ -104,14 +104,20 @@ final class VinylDiscDrawable extends Drawable {
     }
 
     void setSpinning(boolean playing) {
-        if (spinning == playing) return;
+        if (spinning == playing) {
+            if (shouldTick() && !framePosted) updateTicking();
+            return;
+        }
         spinning = playing;
         updateTicking();
         invalidateSelf();
     }
 
     void setLifecycleActive(boolean active) {
-        if (lifecycleActive == active) return;
+        if (lifecycleActive == active) {
+            if (shouldTick() && !framePosted) updateTicking();
+            return;
+        }
         lifecycleActive = active;
         updateTicking();
     }
@@ -144,6 +150,8 @@ final class VinylDiscDrawable extends Drawable {
                 Choreographer.getInstance().removeFrameCallback(frameCallback);
                 framePosted = false;
             }
+        } else {
+            updateTicking();
         }
         return changed;
     }

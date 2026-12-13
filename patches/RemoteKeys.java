@@ -513,15 +513,8 @@ final class RemoteKeys {
                         AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
                 break;
             case "screensaver":
-                // The screensaver chosen in the TV's settings, through the system's "start now" shortcut; the
-                // launcher's own clock where the firmware has no such shortcut.
-                Intent dream = new Intent(Intent.ACTION_MAIN)
-                        .setClassName("com.android.systemui", "com.android.systemui.Somnambulator");
-                // Some Google TV 14 devices expose the native screensaver through the SLEEP action.
-                if (!start(ctx, dream)
-                        && !start(ctx, new Intent("com.google.android.pano.action.SLEEP"))) {
-                    start(ctx, new Intent(ctx, ClockActivity.class));
-                }
+                // Respects the TV's selected system screensaver (or Matcher clock if selected / Always Matcher).
+                LocalAdbClient.launchConfiguredScreensaver(ctx);
                 break;
             case "settings":
                 start(ctx, SystemSettings.intent(ctx, Settings.ACTION_SETTINGS));

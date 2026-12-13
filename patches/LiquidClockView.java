@@ -155,6 +155,15 @@ public final class LiquidClockView extends TextClock {
         boolean changed = this.liquidEnabled != enabled || this.heroScale != heroScale;
         this.liquidEnabled = enabled;
         this.heroScale = heroScale;
+        if (!enabled) {
+            generation++;
+            glassPaint.setShader(null);
+            boundMapsHash = -1;
+            boundBackdropVersion = -1;
+            GlassMaps old = maps;
+            maps = null;
+            if (old != null) postDelayed(old::recycle, 120L);
+        }
         if (changed) {
             requestedKey = "";
             invalidate();

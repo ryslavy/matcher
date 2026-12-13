@@ -51,7 +51,10 @@ final class QrConfigServer {
     private static final int MAX_HEAD = 8192;
     private static final int MAX_BODY = 96 * 1024;
     private static final int MAX_CONFIG_JSON = 64 * 1024;
-    private static final int MAX_WALLPAPER_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_WALLPAPER_BYTES = 15 * 1024 * 1024;
+    static final long MAX_VIDEO_BYTES = 250L * 1024L * 1024L;
+    private static final long MIN_FREE_STORAGE_RESERVE = 150L * 1024L * 1024L;
+    private static final long VIDEO_UPLOAD_DEADLINE_NS = 180_000_000_000L;
     private static final int MAX_REQUESTS = 160;
     private static final int MAX_CONCURRENT = 4;
     private static final long READ_DEADLINE_NS = 25_000_000_000L;
@@ -220,14 +223,44 @@ final class QrConfigServer {
             handleTestConnection(in, out, head, deadline);
             return;
         }
-        // Route 2: Upload wallpaper image directly from phone gallery
+        // Route 2: Upload single wallpaper image directly from phone gallery
         if ((path + "/wallpaper").equals(target) && "POST".equals(method)) {
-            handleWallpaperUpload(in, out, head, deadline);
+            handleWallpaperUpload(in, out, head, Math.max(deadline, System.nanoTime() + 60_000_000_000L));
+            return;
+        }
+        // Route 2a: Upload one or more images into Matcher's photo wallpaper gallery (wallpapers/)
+        if ((path + "/wallpaper-gallery").equals(target) && "POST".equals(method)) {
+            handleGalleryPhotoUpload(in, out, head, Math.max(deadline, System.nanoTime() + 60_000_000_000L));
+            return;
+        }
+        // Route 2a-select: Activate a gallery photo or rotate the entire gallery live on TV
+        if ((path + "/wallpaper-select").equals(target) && "POST".equals(method)) {
+            handleGalleryPhotoSelect(in, out, head, deadline);
+            return;
+        }
+        // Route 2a-delete: Delete an uploaded gallery photo to reclaim TV storage
+        if ((path + "/wallpaper-delete").equals(target) && "POST".equals(method)) {
+            handleGalleryPhotoDelete(in, out, head, deadline);
             return;
         }
         // Route 2b: Fetch a fresh 1920x1080 random photo from picsum.photos
         if ((path + "/wallpaper-picsum").equals(target) && "POST".equals(method)) {
             handlePicsumWallpaper(out);
+            return;
+        }
+        // Route 2v: Stream background video (.mp4/.mov/.mkv/.webm/.m4v, max 250 MB) directly to disk
+        if ((path + "/video").equals(target) && "POST".equals(method)) {
+            handleVideoUpload(in, out, head, Math.max(deadline, System.nanoTime() + VIDEO_UPLOAD_DEADLINE_NS));
+            return;
+        }
+        // Route 2v-select: Play a specific uploaded video or all local videos live on TV
+        if ((path + "/video-select").equals(target) && "POST".equals(method)) {
+            handleVideoSelect(in, out, head, deadline);
+            return;
+        }
+        // Route 2v-delete: Delete an uploaded video to reclaim TV storage
+        if ((path + "/video-delete").equals(target) && "POST".equals(method)) {
+            handleVideoDelete(in, out, head, deadline);
             return;
         }
         // Route 2c: Upload custom UI font (.ttf / .otf — BYOF, streamed directly to disk)
@@ -346,6 +379,272 @@ final class QrConfigServer {
         String msg = "Random Picsum.photos wallpaper applied (" + (fetched.length() / 1024) + " KB)";
         respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
         listener.onSaved(msg);
+    }
+
+    private void handleGalleryPhotoUpload(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        long len = contentLengthLong(head);
+        if (len <= 0 || len > MAX_WALLPAPER_BYTES) {
+            respond(out, "413 Payload Too Large", "text/plain; charset=utf-8",
+                    "Image must be between 1 B and 15 MB.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        File dir = LocalPhotoCatalog.appWallpapersDir(appCtx);
+        if (dir == null || (!dir.exists() && !dir.mkdirs())) {
+            respond(out, "500 Internal Server Error", "text/plain; charset=utf-8",
+                    "External storage unavailable.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if (dir.getUsableSpace() < len + MIN_FREE_STORAGE_RESERVE) {
+            respond(out, "507 Insufficient Storage", "text/plain; charset=utf-8",
+                    "Not enough free storage on TV (keeping 150 MB safety reserve).".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String rawName = decodeHeaderFilename(head, "X-Media-Filename");
+        String safeName = sanitizeMediaFilename(rawName, "photo-" + (System.currentTimeMillis() / 1000L), ".jpg", true);
+        File dst = uniqueFileInDir(dir, safeName);
+        File tmp = new File(dir, "." + dst.getName() + ".tmp");
+        boolean streamed = streamBodyToFileLong(in, tmp, len, MAX_WALLPAPER_BYTES, deadline);
+        if (!streamed) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Upload interrupted or timed out.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if (!isValidImageFile(tmp)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Unsupported image format (use JPG, PNG, or WebP).".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if (!tmp.renameTo(dst)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "500 Internal Server Error", "text/plain; charset=utf-8",
+                    "Could not save photo.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String applyMode = headerValue(head, "X-Apply-Mode");
+        if ("gallery".equalsIgnoreCase(applyMode)) {
+            activateLocalPhotoSource(LocalPhotoCatalog.PREFIX_DIR + dir.getAbsolutePath());
+        } else if ("single".equalsIgnoreCase(applyMode)) {
+            activateLocalPhotoSource(LocalPhotoCatalog.PREFIX_URI + dst.getAbsolutePath());
+        }
+        String msg = "Saved photo: " + dst.getName() + " (" + formatBytes(len) + ")";
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void handleGalleryPhotoSelect(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        byte[] body = readBody(in, contentLength(head), 4096, deadline);
+        if (body == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8", "Invalid request.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String name = val(parseForm(new String(body, StandardCharsets.UTF_8)), "name");
+        File dir = LocalPhotoCatalog.appWallpapersDir(appCtx);
+        if ("__gallery__".equals(name)) {
+            if (dir == null || LocalPhotoCatalog.listAppGalleryFiles(appCtx).isEmpty()) {
+                respond(out, "404 Not Found", "text/plain; charset=utf-8", "No uploaded gallery photos found.".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            activateLocalPhotoSource(LocalPhotoCatalog.PREFIX_DIR + dir.getAbsolutePath());
+            String msg = "Rotating uploaded photo gallery on TV";
+            respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+            listener.onSaved(msg);
+            return;
+        }
+        if (!isSafeStoredName(name) || dir == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8", "Invalid filename.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        File target = new File(dir, name);
+        if (!target.isFile()) {
+            respond(out, "404 Not Found", "text/plain; charset=utf-8", "Photo not found.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        activateLocalPhotoSource(LocalPhotoCatalog.PREFIX_URI + target.getAbsolutePath());
+        String msg = "Applied photo: " + target.getName();
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void handleGalleryPhotoDelete(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        byte[] body = readBody(in, contentLength(head), 4096, deadline);
+        if (body == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8", "Invalid request.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String name = val(parseForm(new String(body, StandardCharsets.UTF_8)), "name");
+        File dir = LocalPhotoCatalog.appWallpapersDir(appCtx);
+        if (!isSafeStoredName(name) || dir == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8", "Invalid filename.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        File target = new File(dir, name);
+        if (!target.isFile()) {
+            respond(out, "404 Not Found", "text/plain; charset=utf-8", "Photo already removed.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String abs = target.getAbsolutePath();
+        if (!target.delete()) {
+            respond(out, "500 Internal Server Error", "text/plain; charset=utf-8", "Could not delete photo.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if ((LocalPhotoCatalog.PREFIX_URI + abs).equals(FeaturePrefs.localPhotoSource(appCtx))) {
+            FeaturePrefs.setLocalPhotoSource(appCtx, "");
+        }
+        Config.invalidateCache();
+        MainActivity.applyLiveWallpaperChoice();
+        String msg = "Deleted photo: " + name;
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void activateLocalPhotoSource(String sourceToken) {
+        FeaturePrefs.setLocalPhotoSource(appCtx, sourceToken);
+        SharedPreferences choices = appCtx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        choices.edit()
+                .putString(Config.WALLPAPER_CHOICE_KEY, LocalPhotoCatalog.CHOICE_LOCAL_PHOTO)
+                .putLong(Config.SETTINGS_REVISION_KEY, choices.getLong(Config.SETTINGS_REVISION_KEY, 0L) + 1L)
+                .apply();
+        Config.invalidateCache();
+        MainActivity.applyLiveWallpaperChoice();
+    }
+
+    private void handleVideoUpload(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        long len = contentLengthLong(head);
+        if (len <= 0 || len > MAX_VIDEO_BYTES) {
+            respond(out, "413 Payload Too Large", "text/plain; charset=utf-8",
+                    "Video must be between 1 KB and 250 MB.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        File dir = LocalVideoCatalog.appVideosDir(appCtx);
+        if (dir == null || (!dir.exists() && !dir.mkdirs())) {
+            respond(out, "500 Internal Server Error", "text/plain; charset=utf-8",
+                    "External storage unavailable.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if (dir.getUsableSpace() < len + MIN_FREE_STORAGE_RESERVE) {
+            respond(out, "507 Insufficient Storage", "text/plain; charset=utf-8",
+                    ("Not enough free storage on TV (free: " + formatBytes(dir.getUsableSpace())
+                            + ", keeping 150 MB safety reserve).").getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String rawName = decodeHeaderFilename(head, "X-Media-Filename");
+        String safeName = sanitizeMediaFilename(rawName, "video-" + (System.currentTimeMillis() / 1000L), ".mp4", false);
+        File dst = uniqueFileInDir(dir, safeName);
+        File tmp = new File(dir, "." + dst.getName() + ".tmp");
+        boolean streamed = streamBodyToFileLong(in, tmp, len, MAX_VIDEO_BYTES, deadline);
+        if (!streamed) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Video upload interrupted or timed out.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if (!LocalVideoCatalog.isValidVideoFile(tmp)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Unsupported video format (use MP4, MOV, MKV, WebM, or M4V).".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if (!tmp.renameTo(dst)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "500 Internal Server Error", "text/plain; charset=utf-8",
+                    "Could not save video file.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String applyMode = headerValue(head, "X-Apply-Mode");
+        if ("all".equalsIgnoreCase(applyMode)) {
+            activateLocalVideoSource("");
+        } else if (!"none".equalsIgnoreCase(applyMode)) {
+            activateLocalVideoSource(LocalVideoCatalog.PREFIX_URI + dst.getAbsolutePath());
+        }
+        String msg = "Video uploaded & playing: " + dst.getName() + " (" + formatBytes(len) + ")";
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void handleVideoSelect(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        byte[] body = readBody(in, contentLength(head), 4096, deadline);
+        if (body == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8", "Invalid request.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String name = val(parseForm(new String(body, StandardCharsets.UTF_8)), "name");
+        File dir = LocalVideoCatalog.appVideosDir(appCtx);
+        if ("__all__".equals(name)) {
+            activateLocalVideoSource("");
+            String msg = "Playing all local & USB videos on TV";
+            respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+            listener.onSaved(msg);
+            return;
+        }
+        if (!isSafeStoredName(name) || dir == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8", "Invalid filename.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        File target = new File(dir, name);
+        if (!target.isFile()) {
+            respond(out, "404 Not Found", "text/plain; charset=utf-8", "Video not found.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        activateLocalVideoSource(LocalVideoCatalog.PREFIX_URI + target.getAbsolutePath());
+        String msg = "Playing video: " + target.getName();
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void handleVideoDelete(InputStream in, OutputStream out, String head, long deadline) throws IOException {
+        byte[] body = readBody(in, contentLength(head), 4096, deadline);
+        if (body == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8", "Invalid request.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String name = val(parseForm(new String(body, StandardCharsets.UTF_8)), "name");
+        File dir = LocalVideoCatalog.appVideosDir(appCtx);
+        if (!isSafeStoredName(name) || dir == null) {
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8", "Invalid filename.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        File target = new File(dir, name);
+        if (!target.isFile()) {
+            respond(out, "404 Not Found", "text/plain; charset=utf-8", "Video already removed.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String abs = target.getAbsolutePath();
+        if (!target.delete()) {
+            respond(out, "500 Internal Server Error", "text/plain; charset=utf-8", "Could not delete video.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if ((LocalVideoCatalog.PREFIX_URI + abs).equals(FeaturePrefs.localVideoSource(appCtx))) {
+            FeaturePrefs.setLocalVideoSource(appCtx, "");
+        }
+        Config.invalidateCache();
+        MainActivity.applyLiveWallpaperChoice();
+        MainActivity.refreshHomeAerialQuality();
+        String msg = "Deleted video: " + name;
+        respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
+        listener.onSaved(msg);
+    }
+
+    private void activateLocalVideoSource(String sourceToken) {
+        if (!FeaturePrefs.localVideoAppliesToHome(FeaturePrefs.localVideoTarget(appCtx))) {
+            FeaturePrefs.setLocalVideoTarget(appCtx, FeaturePrefs.LOCAL_VIDEO_TARGET_BOTH);
+        }
+        FeaturePrefs.setLocalVideoSource(appCtx, sourceToken);
+        SharedPreferences choices = appCtx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        choices.edit()
+                .putString(Config.WALLPAPER_CHOICE_KEY, LocalVideoCatalog.CHOICE_LOCAL_VIDEO)
+                .putLong(Config.SETTINGS_REVISION_KEY, choices.getLong(Config.SETTINGS_REVISION_KEY, 0L) + 1L)
+                .apply();
+        Config.invalidateCache();
+        MainActivity.applyLiveWallpaperChoice();
+        MainActivity.refreshHomeAerialQuality();
     }
 
     private void handleFontUpload(InputStream in, OutputStream out, String head, long deadline) throws IOException {
@@ -876,7 +1175,39 @@ final class QrConfigServer {
             customFontInfo = "No custom font uploaded yet.";
         }
 
-        StringBuilder html = new StringBuilder(8192);
+        File baseDir = Config.dir(appCtx);
+        String freeStorageStr = (baseDir != null && baseDir.exists())
+                ? formatBytes(baseDir.getUsableSpace()) : "unknown";
+        List<File> galleryPhotos = LocalPhotoCatalog.listAppGalleryFiles(appCtx);
+        StringBuilder galleryHtml = new StringBuilder();
+        if (!galleryPhotos.isEmpty()) {
+            galleryHtml.append("<div class='note' style='margin:10px 0 6px'>Uploaded photo gallery (").append(galleryPhotos.size()).append("):</div>");
+            for (File f : galleryPhotos) {
+                String fn = esc(f.getName());
+                String jsName = jsEsc(f.getName());
+                galleryHtml.append("<div class='mitem'><span><b>").append(fn).append("</b> <small>(")
+                        .append(formatBytes(f.length())).append(")</small></span><span class='macts'>")
+                        .append("<button type='button' class='sm' onclick=\"selectPhoto('").append(jsName).append("')\">Use</button>")
+                        .append("<button type='button' class='sm del' onclick=\"deletePhoto('").append(jsName).append("')\">Delete</button>")
+                        .append("</span></div>");
+            }
+        }
+        List<File> uploadedVideos = LocalVideoCatalog.listAppVideoFiles(appCtx);
+        StringBuilder videosHtml = new StringBuilder();
+        if (!uploadedVideos.isEmpty()) {
+            videosHtml.append("<div class='note' style='margin:10px 0 6px'>Uploaded background videos (").append(uploadedVideos.size()).append("):</div>");
+            for (File f : uploadedVideos) {
+                String fn = esc(f.getName());
+                String jsName = jsEsc(f.getName());
+                videosHtml.append("<div class='mitem'><span><b>").append(fn).append("</b> <small>(")
+                        .append(formatBytes(f.length())).append(")</small></span><span class='macts'>")
+                        .append("<button type='button' class='sm' onclick=\"selectVideo('").append(jsName).append("')\">Play</button>")
+                        .append("<button type='button' class='sm del' onclick=\"deleteVideo('").append(jsName).append("')\">Delete</button>")
+                        .append("</span></div>");
+            }
+        }
+
+        StringBuilder html = new StringBuilder(10240);
         html.append("<!doctype html><html lang='en'><head><meta charset='utf-8'>")
                 .append("<meta name='viewport' content='width=device-width,initial-scale=1'>")
                 .append("<title>Matcher — TV Phone Setup</title>")
@@ -895,6 +1226,11 @@ final class QrConfigServer {
                 .append(".row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}")
                 .append(".note{font-size:12px;color:#8ea0b8;margin-top:6px;}")
                 .append(".chip{font-size:12px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:7px 10px;margin-bottom:6px;}")
+                .append(".mitem{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:7px 10px;margin-bottom:6px;}")
+                .append(".mitem small{color:#9eb0c8;}")
+                .append(".macts{display:flex;gap:6px;flex-shrink:0;}")
+                .append(".sm{display:inline-block;width:auto;margin:0;padding:5px 10px;font-size:12px;border-radius:8px;background:rgba(59,130,246,0.26);border:1px solid rgba(96,165,250,0.35);color:#fff;cursor:pointer;}")
+                .append(".sm.del{background:rgba(239,68,68,0.22);border-color:rgba(248,113,113,0.35);}")
                 .append("</style></head><body><div class='wrap'>")
                 .append("<h1>Matcher — Configure TV from Phone</h1>")
                 .append("<p class='sub'>Only changed fields are applied. Secrets left blank stay untouched.</p>")
@@ -996,12 +1332,28 @@ final class QrConfigServer {
                 .append("<div id='fontSt' class='note'></div>")
                 .append("</div>")
 
-                .append("<div class='card'><h2>Wallpaper &amp; config.json</h2>")
-                .append("<label>Upload custom wallpaper from phone (JPG / PNG / WebP, max 10 MB)</label>")
-                .append("<input id='wpFile' type='file' accept='image/jpeg,image/png,image/webp'>")
-                .append("<button type='button' class='btn2' onclick='uploadWp()'>Upload Wallpaper to TV</button>")
-                .append("<button type='button' class='btn2' onclick='usePicsum()'>Load Random Web Photo (Picsum.photos)</button>")
+                .append("<div class='card'><h2>Wallpapers, Video Backgrounds &amp; config.json</h2>")
+                .append("<div class='chip'>Free storage on TV: <b>").append(esc(freeStorageStr)).append("</b> (150 MB safety reserve enforced)</div>")
+                .append("<label>Upload photo wallpapers (JPG / PNG / WebP, max 15 MB each — select 1 or multiple)</label>")
+                .append("<input id='wpFile' type='file' multiple accept='image/jpeg,image/png,image/webp'>")
+                .append("<div class='row2' style='margin-top:6px'>")
+                .append("<button type='button' class='btn2' onclick='uploadPhotos()'>Upload Photo(s) &amp; Apply</button>")
+                .append("<button type='button' class='btn2' onclick='usePicsum()'>Random Web Photo (Picsum)</button>")
+                .append("</div>")
+                .append(galleryPhotos.size() >= 2
+                        ? "<button type='button' class='btn2' onclick=\"selectPhoto('__gallery__')\">Rotate All Uploaded Photos</button>"
+                        : "")
+                .append(galleryHtml)
                 .append("<div id='wpSt' class='note'></div>")
+                .append("<hr style='border:0;border-top:1px solid rgba(255,255,255,0.12);margin:14px 0'>")
+                .append("<label>Upload background video (MP4 / MOV / MKV / WebM / M4V, max 250 MB — streamed directly to TV disk)</label>")
+                .append("<input id='vidFile' type='file' accept='.mp4,.mov,.mkv,.webm,.m4v,video/mp4,video/quicktime,video/x-matroska,video/webm'>")
+                .append("<div class='row2' style='margin-top:6px'>")
+                .append("<button type='button' class='btn2' onclick='uploadVideo()'>Upload Video &amp; Play</button>")
+                .append("<button type='button' class='btn2' onclick=\"selectVideo('__all__')\">Play All Local / USB Videos</button>")
+                .append("</div>")
+                .append(videosHtml)
+                .append("<div id='vidSt' class='note'></div>")
                 .append("<hr style='border:0;border-top:1px solid rgba(255,255,255,0.12);margin:14px 0'>")
                 .append("<a class='btn btn2' href='").append(esc(path)).append("/config.json'>Download current config.json</a>")
                 .append("<label style='margin-top:10px'>Import config.json (paste JSON or pick file)</label>")
@@ -1018,8 +1370,14 @@ final class QrConfigServer {
                 .append("async function applyFontChoice(){const st=document.getElementById('fontSt');const v=document.getElementById('fontSel').value;st.style.color='#9eb0c8';st.textContent='Applying font…';const body=new URLSearchParams({font:v});const r=await fetch('").append(esc(path)).append("/font-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
                 .append("async function uploadFont(){const f=document.getElementById('fontFile').files[0];const st=document.getElementById('fontSt');if(!f){st.textContent='Choose a .ttf or .otf font file first.';return;}st.style.color='#9eb0c8';st.textContent='Uploading font…';const r=await fetch('").append(esc(path)).append("/font',{method:'POST',headers:{'X-Font-Filename':encodeURIComponent(f.name)},body:f});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();if(r.ok)document.getElementById('fontSel').value='custom';}")
                 .append("async function deleteFont(){const st=document.getElementById('fontSt');st.style.color='#9eb0c8';st.textContent='Removing custom font…';const r=await fetch('").append(esc(path)).append("/font-delete',{method:'POST'});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
-                .append("async function uploadWp(){const f=document.getElementById('wpFile').files[0];const st=document.getElementById('wpSt');if(!f){st.textContent='Choose an image first.';return;}st.textContent='Uploading…';const r=await fetch('").append(esc(path)).append("/wallpaper',{method:'POST',body:f});st.textContent=await r.text();}")
-                .append("async function usePicsum(){const st=document.getElementById('wpSt');st.textContent='Fetching 1920x1080 photo from picsum.photos…';const r=await fetch('").append(esc(path)).append("/wallpaper-picsum',{method:'POST'});st.textContent=await r.text();}")
+                .append("function xhrUpload(url,file,headers,st,label){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST',url);for(const k in headers)x.setRequestHeader(k,headers[k]);x.upload.onprogress=e=>{if(e.lengthComputable)st.textContent=label+' '+Math.round(e.loaded*100/e.total)+'%';};x.onload=()=>res({ok:x.status>=200&&x.status<300,text:x.responseText});x.onerror=()=>rej(new Error('Network error'));x.send(file);});}")
+                .append("async function uploadPhotos(){const files=document.getElementById('wpFile').files;const st=document.getElementById('wpSt');if(!files||!files.length){st.textContent='Choose one or more images first.';return;}st.style.color='#9eb0c8';let okCount=0;for(let i=0;i<files.length;i++){const f=files[i];const mode=(i===files.length-1)?(files.length>1?'gallery':'single'):'';try{const r=await xhrUpload('").append(esc(path)).append("/wallpaper-gallery',f,{'X-Media-Filename':encodeURIComponent(f.name),'X-Apply-Mode':mode},st,'Uploading photo '+(i+1)+'/'+files.length+'…');if(!r.ok){st.style.color='#f87171';st.textContent=r.text;return;}okCount++;}catch(e){st.style.color='#f87171';st.textContent='Upload failed.';return;}}st.style.color='#4ade80';st.textContent='Uploaded '+okCount+' photo(s) & applied on TV.';setTimeout(()=>location.reload(),700);}")
+                .append("async function selectPhoto(name){const st=document.getElementById('wpSt');st.style.color='#9eb0c8';st.textContent='Applying…';const r=await fetch('").append(esc(path)).append("/wallpaper-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({name}).toString()});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
+                .append("async function deletePhoto(name){const st=document.getElementById('wpSt');st.style.color='#9eb0c8';st.textContent='Deleting…';const r=await fetch('").append(esc(path)).append("/wallpaper-delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({name}).toString()});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();if(r.ok)setTimeout(()=>location.reload(),500);}")
+                .append("async function uploadVideo(){const f=document.getElementById('vidFile').files[0];const st=document.getElementById('vidSt');if(!f){st.textContent='Choose a video file first.';return;}st.style.color='#9eb0c8';try{const r=await xhrUpload('").append(esc(path)).append("/video',f,{'X-Media-Filename':encodeURIComponent(f.name),'X-Apply-Mode':'single'},st,'Uploading video…');st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=r.text;if(r.ok)setTimeout(()=>location.reload(),800);}catch(e){st.style.color='#f87171';st.textContent='Video upload failed.';}}")
+                .append("async function selectVideo(name){const st=document.getElementById('vidSt');st.style.color='#9eb0c8';st.textContent='Applying…';const r=await fetch('").append(esc(path)).append("/video-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({name}).toString()});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
+                .append("async function deleteVideo(name){const st=document.getElementById('vidSt');st.style.color='#9eb0c8';st.textContent='Deleting…';const r=await fetch('").append(esc(path)).append("/video-delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({name}).toString()});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();if(r.ok)setTimeout(()=>location.reload(),500);}")
+                .append("async function usePicsum(){const st=document.getElementById('wpSt');st.style.color='#9eb0c8';st.textContent='Fetching 1920x1080 photo from picsum.photos…';const r=await fetch('").append(esc(path)).append("/wallpaper-picsum',{method:'POST'});st.style.color=r.ok?'#4ade80':'#f87171';st.textContent=await r.text();}")
                 .append("function loadCfgFile(inp){const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>document.getElementById('cfgTxt').value=fr.result;fr.readAsText(f);}")
                 .append("async function uploadCfg(){const t=document.getElementById('cfgTxt').value.trim();const st=document.getElementById('cfgSt');if(!t){st.textContent='Paste or choose config.json first.';return;}st.textContent='Importing…';const r=await fetch('").append(esc(path)).append("/config.json',{method:'POST',headers:{'Content-Type':'application/json'},body:t});st.textContent=await r.text();}")
                 .append("</script></div></body></html>");
@@ -1084,6 +1442,96 @@ final class QrConfigServer {
                 && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
     }
 
+    static boolean isValidImageFile(@Nullable File file) {
+        if (file == null || !file.isFile() || file.length() < 12L) return false;
+        byte[] head = new byte[12];
+        try (java.io.FileInputStream fis = new java.io.FileInputStream(file)) {
+            int got = fis.read(head);
+            return got >= 12 && isValidImageMagic(head);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Pure-JVM safe media filename sanitizer (no traversal, normalized extension, bounded length). */
+    static String sanitizeMediaFilename(@Nullable String raw, String fallbackBase, String fallbackExt, boolean isImage) {
+        String s = raw == null ? "" : raw.trim();
+        int slash = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'));
+        if (slash >= 0) s = s.substring(slash + 1);
+        String ext = "";
+        int dot = s.lastIndexOf('.');
+        String stem = s;
+        if (dot > 0 && dot < s.length() - 1) {
+            String candidateExt = s.substring(dot).toLowerCase(Locale.US);
+            boolean validExt = isImage
+                    ? LocalPhotoCatalog.isSupportedImageName("a" + candidateExt)
+                    : LocalVideoCatalog.isSupportedVideoName("a" + candidateExt);
+            if (validExt) {
+                ext = candidateExt;
+                stem = s.substring(0, dot);
+            }
+        }
+        if (ext.isEmpty()) {
+            ext = fallbackExt;
+            if (dot > 0) stem = s.substring(0, dot);
+        }
+        stem = stem.replaceAll("[^A-Za-z0-9._ -]+", "_").replaceAll("\\s+", " ").trim();
+        while (stem.contains("..")) stem = stem.replace("..", ".");
+        while (stem.startsWith(".")) stem = stem.substring(1).trim();
+        while (stem.endsWith(".")) stem = stem.substring(0, stem.length() - 1).trim();
+        if (stem.length() > 56) stem = stem.substring(0, 56).trim();
+        if (stem.isEmpty()) stem = fallbackBase;
+        return stem + ext;
+    }
+
+    /** Rejects any path traversal or hidden dotfile name on delete/select routes. */
+    static boolean isSafeStoredName(@Nullable String name) {
+        if (name == null) return false;
+        String s = name.trim();
+        if (s.isEmpty() || s.startsWith(".") || s.contains("/") || s.contains("\\") || s.contains("..")) {
+            return false;
+        }
+        return s.length() <= 128;
+    }
+
+    private static String decodeHeaderFilename(String head, String headerName) {
+        String raw = headerValue(head, headerName);
+        if (raw.isEmpty()) return "";
+        try {
+            return URLDecoder.decode(raw, "UTF-8");
+        } catch (Exception ignored) {
+            return raw;
+        }
+    }
+
+    private static File uniqueFileInDir(File dir, String fileName) {
+        File f = new File(dir, fileName);
+        if (!f.exists()) return f;
+        int dot = fileName.lastIndexOf('.');
+        String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+        String ext = dot > 0 ? fileName.substring(dot) : "";
+        for (int i = 2; i <= 999; i++) {
+            File cand = new File(dir, stem + "-" + i + ext);
+            if (!cand.exists()) return cand;
+        }
+        return new File(dir, stem + "-" + System.currentTimeMillis() + ext);
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes >= 1024L * 1024L * 1024L) {
+            return String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0));
+        }
+        if (bytes >= 1024L * 1024L) {
+            return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
+        }
+        return Math.max(1L, bytes / 1024L) + " KB";
+    }
+
+    private static String jsEsc(String s) {
+        if (s == null) return "";
+        return esc(s.replace("\\", "\\\\").replace("'", "\\'"));
+    }
+
     /** Quick structural guard before invoking Android's JSONObject parser. */
     static boolean isValidJsonObjectSyntax(@Nullable String text) {
         if (text == null) return false;
@@ -1121,13 +1569,17 @@ final class QrConfigServer {
 
     /** Streams a large upload directly to disk with a fixed 16 KB buffer to avoid big heap allocations on 2 GB TVs. */
     private static boolean streamBodyToFile(InputStream in, File dst, int len, int maxBytes, long deadline) {
-        if (len <= 0 || len > maxBytes) return false;
+        return streamBodyToFileLong(in, dst, len, maxBytes, deadline);
+    }
+
+    private static boolean streamBodyToFileLong(InputStream in, File dst, long len, long maxBytes, long deadline) {
+        if (len <= 0L || len > maxBytes) return false;
         byte[] buf = new byte[16 * 1024];
         try (FileOutputStream fos = new FileOutputStream(dst)) {
-            int remaining = len;
-            while (remaining > 0) {
+            long remaining = len;
+            while (remaining > 0L) {
                 if (System.nanoTime() > deadline) return false;
-                int want = Math.min(buf.length, remaining);
+                int want = (int) Math.min(buf.length, remaining);
                 int got = in.read(buf, 0, want);
                 if (got < 0) return false;
                 fos.write(buf, 0, got);
@@ -1173,12 +1625,18 @@ final class QrConfigServer {
     }
 
     private static int contentLength(String head) {
+        long v = contentLengthLong(head);
+        if (v < 0L || v > Integer.MAX_VALUE) return -1;
+        return (int) v;
+    }
+
+    private static long contentLengthLong(String head) {
         String v = headerValue(head, "content-length");
-        if (v.isEmpty()) return 0;
+        if (v.isEmpty()) return 0L;
         try {
-            return Integer.parseInt(v);
+            return Long.parseLong(v);
         } catch (NumberFormatException ignored) {
-            return -1;
+            return -1L;
         }
     }
 

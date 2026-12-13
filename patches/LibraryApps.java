@@ -20,6 +20,10 @@ import java.util.function.IntPredicate;
 /** Home shortcut choices made from the library, separate from theme defaults and tile ordering. */
 final class LibraryApps {
     static final int MAX_ADDED = 128;
+    static final String SORT_AZ = "az";
+    static final String SORT_ZA = "za";
+    static final String SORT_DATE_DESC = "date_desc";
+    static final String SORT_DATE_ASC = "date_asc";
     private static final long RECENT_MS = 7L * 24 * 60 * 60 * 1000;
     private static final int MAX_BYTES = MAX_ADDED * 256;
 
@@ -80,9 +84,33 @@ final class LibraryApps {
     }
 
     private static boolean write(AtomicFile file, Set<String> saved, String pkg, boolean added) {
+        return writeSet(file, change(saved, pkg, added));
+    }
+
+    /** Atomically replaces both explicit Home additions and removals (used by BackupManager restore). */
+    static boolean replaceAll(Context context, Set<String> additions, Set<String> removed) {
+        Set<String> cleanAdded = new HashSet<>();
+        if (additions != null) {
+            for (String p : additions) {
+                if (validPackage(p) && cleanAdded.size() < MAX_ADDED) cleanAdded.add(p);
+            }
+        }
+        Set<String> cleanRemoved = new HashSet<>();
+        if (removed != null) {
+            for (String p : removed) {
+                if (validPackage(p) && cleanRemoved.size() < MAX_ADDED) cleanRemoved.add(p);
+            }
+        }
+        // Removals take precedence if a package ever appears in both sets.
+        cleanAdded.removeAll(cleanRemoved);
+        boolean okA = writeSet(store(context, false), cleanAdded);
+        boolean okR = writeSet(store(context, true), cleanRemoved);
+        return okA && okR;
+    }
+
+    private static boolean writeSet(AtomicFile file, Set<String> next) {
         FileOutputStream output = null;
         try {
-            Set<String> next = change(saved, pkg, added);
             byte[] bytes = encode(next).getBytes(StandardCharsets.UTF_8);
             output = file.startWrite();
             output.write(bytes);
@@ -162,6 +190,33 @@ final class LibraryApps {
         if (group != 0) return group;
         int label = collator.compare(labelA, labelB);
         return label != 0 ? label : packageA.compareTo(packageB);
+    }
+
+    /** Toggles alphabetical sort between A-Z and Z-A; any non-AZ state starts fresh at A-Z. */
+    static String nextAlphaSortMode(String current) {
+        return SORT_AZ.equals(current) ? SORT_ZA : SORT_AZ;
+    }
+
+    /** Toggles install-date sort between Newest-first and Oldest-first; any non-newest state starts at Newest. */
+    static String nextDateSortMode(String current) {
+        return SORT_DATE_DESC.equals(current) ? SORT_DATE_ASC : SORT_DATE_DESC;
+    }
+
+    /** Pure locale-aware A-Z / Z-A comparator with package-name tie-breaker. */
+    static int compareAlpha(String labelA, String packageA, String labelB, String packageB,
+                            boolean ascending, Collator collator) {
+        int cmp = collator.compare(labelA, labelB);
+        if (cmp == 0) cmp = packageA.compareTo(packageB);
+        return ascending ? cmp : -cmp;
+    }
+
+    /** Pure install-date comparator (newest first or oldest first), breaking equal timestamps A-Z. */
+    static int compareInstallDate(long installedA, String labelA, String packageA,
+                                  long installedB, String labelB, String packageB,
+                                  boolean newestFirst, Collator collator) {
+        int byTime = newestFirst ? Long.compare(installedB, installedA) : Long.compare(installedA, installedB);
+        if (byTime != 0) return byTime;
+        return compareAlpha(labelA, packageA, labelB, packageB, true, collator);
     }
 
     static Set<String> change(Set<String> saved, String pkg, boolean added) {

@@ -2,7 +2,9 @@ package com.gathin.tvhome;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -22,6 +24,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -40,6 +43,8 @@ import java.util.function.Consumer;
  */
 final class LauncherFeatureSettings {
 
+    static final int REQ_VIDEO_PERMISSION = 4912;
+    static final int REQ_PHOTO_PERMISSION = 4913;
     private static final String[] REGIONS = {"CZ", "SK", "DE", "GB", "US"};
 
     static final class TabHosts {
@@ -75,6 +80,8 @@ final class LauncherFeatureSettings {
     private final List<Runnable> refreshers = new ArrayList<>();
     private final List<View> actionRows = new ArrayList<>();
     @Nullable private Dialog activeDialog;
+    private boolean reopenLocalVideoAfterPerm;
+    private boolean reopenLocalPhotoAfterPerm;
 
     LauncherFeatureSettings(Activity activity, LinearLayout container, float density,
                             boolean animations, boolean reducedMotion, Runnable onPreferenceChanged) {
@@ -205,26 +212,25 @@ final class LauncherFeatureSettings {
                     MainActivity.applyDockAmbientGlowPreference(next);
                     refresh();
                 });
-        View liquidClockRow = addToggleRow(R.string.fs_liquid_clock,
-                () -> FeaturePrefs.isHomeLiquidOpticsEnabled(activity)
-                        && FeaturePrefs.isLiquidClockEnabled(activity),
+        addToggleRow(R.string.fs_liquid_clock,
+                () -> FeaturePrefs.isLiquidClockEnabled(activity),
                 v -> {
-                    if (!FeaturePrefs.isHomeLiquidOpticsEnabled(activity)) return;
                     FeaturePrefs.setLiquidClockEnabled(activity, v);
-                    onPreferenceChanged.run();
+                    MainActivity.applyLiquidClockPreference(v);
                 });
         Runnable syncOpticsDependents = () -> {
             boolean opticsOn = FeaturePrefs.isHomeLiquidOpticsEnabled(activity);
             liveMotionRow.setEnabled(opticsOn);
             liveMotionRow.setAlpha(opticsOn ? 1f : 0.45f);
-            liquidClockRow.setEnabled(opticsOn);
-            liquidClockRow.setAlpha(opticsOn ? 1f : 0.45f);
         };
         refreshers.add(syncOpticsDependents);
         syncOpticsDependents.run();
 
         // ---- Tab 1: Wallpaper, Aerial, Screensaver & Immich ----
         activeTarget = tabHosts.wallpaperDynamic;
+        addToggleRow(R.string.fs_aerial_screensaver,
+                () -> AerialCatalog.isEnabled(activity),
+                v -> AerialCatalog.setEnabled(activity, v));
         addActionRow(R.string.fs_aerial_quality,
                 () -> activity.getString(FeaturePrefs.isAerial4kEnabled(activity)
                         ? R.string.fs_aerial_4k : R.string.fs_aerial_1080p),
@@ -243,6 +249,12 @@ final class LauncherFeatureSettings {
             MainActivity.refreshHomeAerialQuality();
             refresh();
         });
+        addActionRow(R.string.fs_local_videos,
+                this::localVideosSummary,
+                this::openLocalVideoDialog);
+        addActionRow(R.string.fs_local_photos,
+                this::localPhotosSummary,
+                this::openLocalPhotoDialog);
         addToggleRow(R.string.fs_oled_drift,
                 () -> FeaturePrefs.isOledDriftEnabled(activity),
                 v -> FeaturePrefs.setOledDriftEnabled(activity, v));
@@ -250,8 +262,7 @@ final class LauncherFeatureSettings {
                 () -> FeaturePrefs.watchFromScreensaver(activity),
                 v -> FeaturePrefs.setWatchFromScreensaver(activity, v));
         addActionRow(R.string.fs_default_screensaver,
-                () -> activity.getString(LocalAdbClient.isMatcherDefaultScreensaver(activity)
-                        ? R.string.fs_screensaver_active : R.string.fs_screensaver_set),
+                this::defaultScreensaverSummary,
                 this::showScreensaverDefaultDialog);
         addActionRow(R.string.fs_weather_location,
                 this::weatherLocationSummary,
@@ -351,6 +362,15 @@ final class LauncherFeatureSettings {
             activeDialog = RemoteMapperDialog.show(
                     activity, density, animations, reducedMotion, this::refresh, onBlurParent);
         });
+        addActionRow(R.string.fs_recents_layout,
+                () -> activity.getString(FeaturePrefs.isRecentsGrid(activity)
+                        ? R.string.fs_recents_grid : R.string.fs_recents_carousel),
+                () -> {
+                    String next = FeaturePrefs.isRecentsGrid(activity)
+                            ? FeaturePrefs.RECENTS_LAYOUT_CAROUSEL : FeaturePrefs.RECENTS_LAYOUT_GRID;
+                    FeaturePrefs.setRecentsLayout(activity, next);
+                    refresh();
+                });
         addActionRow(R.string.fs_recents_addons,
                 () -> recentsAddonsLabel(FeaturePrefs.recentsAddonsMode(activity)),
                 () -> {
@@ -3551,11 +3571,106 @@ final class LauncherFeatureSettings {
         return row;
     }
 
-    /** Dialog letting Android TV users open system Screen Saver settings OR Google TV users apply Matcher via ADB/secure settings. */
-    private void showScreensaverDefaultDialog() {
+    private String defaultScreensaverSummary() {
+        String active = LocalAdbClient.activeScreensaverLabel(activity);
+        if (active != null && !active.isEmpty()) return active;
+        return activity.getString(LocalAdbClient.isMatcherDefaultScreensaver(activity)
+                ? R.string.fs_screensaver_active : R.string.fs_screensaver_set);
+    }
+
+    private String localVideosSummary() {
+        String wpChoice = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                .getString(Config.WALLPAPER_CHOICE_KEY, null);
+        String target = FeaturePrefs.localVideoTarget(activity);
+        if (FeaturePrefs.LOCAL_VIDEO_TARGET_OFF.equals(target)) {
+            return activity.getString(R.string.cc_off);
+        }
+        boolean saverOnly = FeaturePrefs.LOCAL_VIDEO_TARGET_SCREENSAVER.equals(target);
+        boolean active = LocalVideoCatalog.isChoiceLocalVideo(wpChoice) || saverOnly;
+        if (!active) return activity.getString(R.string.fs_local_videos_browse);
+        String src = FeaturePrefs.localVideoSource(activity);
+        String name;
+        if (src.startsWith(LocalVideoCatalog.PREFIX_URI)) {
+            name = LocalVideoCatalog.displayTitleForFileName(src.substring(LocalVideoCatalog.PREFIX_URI.length()));
+        } else if (src.startsWith(LocalVideoCatalog.PREFIX_DIR)) {
+            String dir = src.substring(LocalVideoCatalog.PREFIX_DIR.length());
+            int slash = dir.lastIndexOf('/');
+            name = slash >= 0 && slash < dir.length() - 1 ? dir.substring(slash + 1) : dir;
+        } else {
+            name = activity.getString(R.string.fs_local_videos_all_short);
+        }
+        return saverOnly
+                ? activity.getString(R.string.fs_local_videos_target_screensaver) + " \u00B7 " + name
+                : name;
+    }
+
+    private String localVideoTargetLabel(String target) {
+        switch (FeaturePrefs.normalizeLocalVideoTarget(target)) {
+            case FeaturePrefs.LOCAL_VIDEO_TARGET_HOME:
+                return activity.getString(R.string.fs_local_videos_target_home);
+            case FeaturePrefs.LOCAL_VIDEO_TARGET_SCREENSAVER:
+                return activity.getString(R.string.fs_local_videos_target_screensaver);
+            case FeaturePrefs.LOCAL_VIDEO_TARGET_OFF:
+                return activity.getString(R.string.cc_off);
+            default:
+                return activity.getString(R.string.fs_local_videos_target_both);
+        }
+    }
+
+    void onVideoPermissionResult() {
+        if (reopenLocalVideoAfterPerm) {
+            reopenLocalVideoAfterPerm = false;
+            main.post(this::openLocalVideoDialog);
+        }
+    }
+
+    private String localPhotosSummary() {
+        String wpChoice = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                .getString(Config.WALLPAPER_CHOICE_KEY, null);
+        boolean active = LocalPhotoCatalog.isChoiceLocalPhoto(wpChoice);
+        if (!active) return activity.getString(R.string.fs_local_videos_browse);
+        String src = FeaturePrefs.localPhotoSource(activity);
+        if (src.startsWith(LocalPhotoCatalog.PREFIX_URI)) {
+            return LocalPhotoCatalog.displayTitleForFileName(src.substring(LocalPhotoCatalog.PREFIX_URI.length()));
+        }
+        if (src.startsWith(LocalPhotoCatalog.PREFIX_DIR)) {
+            String dir = src.substring(LocalPhotoCatalog.PREFIX_DIR.length());
+            int slash = dir.lastIndexOf('/');
+            return slash >= 0 && slash < dir.length() - 1 ? dir.substring(slash + 1) : dir;
+        }
+        return activity.getString(R.string.fs_local_photos_all_short);
+    }
+
+    private String localPhotoIntervalLabel(int minutes) {
+        switch (FeaturePrefs.normalizeLocalPhotoInterval(minutes)) {
+            case 0: return activity.getString(R.string.cc_off);
+            case 5: return "5 min";
+            case 15: return "15 min";
+            case 30: return "30 min";
+            case 60: return "1 h";
+            case 180: return "3 h";
+            case 1440: return "24 h";
+            default: return "15 min";
+        }
+    }
+
+    void onPhotoPermissionResult() {
+        if (reopenLocalPhotoAfterPerm) {
+            reopenLocalPhotoAfterPerm = false;
+            main.post(this::openLocalPhotoDialog);
+        }
+    }
+
+    void openLocalPhotoDialog() {
         dismissActiveDialog();
         final boolean reduce = reducedMotion || !animations;
-        final boolean isMatcherNow = LocalAdbClient.isMatcherDefaultScreensaver(activity);
+        final boolean hasPerm = LocalPhotoCatalog.hasImagePermission(activity);
+        final List<LocalPhotoCatalog.PhotoEntry> allPhotos = LocalPhotoCatalog.scanAllPhotos(activity);
+        final List<LocalPhotoCatalog.FolderGroup> folders = LocalPhotoCatalog.groupFolders(allPhotos);
+        final String currentSource = FeaturePrefs.localPhotoSource(activity);
+        final String wpChoice = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                .getString(Config.WALLPAPER_CHOICE_KEY, null);
+        final boolean isLocalActive = LocalPhotoCatalog.isChoiceLocalPhoto(wpChoice);
 
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -3565,7 +3680,7 @@ final class LauncherFeatureSettings {
         ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
 
         TextView title = new TextView(activity);
-        title.setText(R.string.fs_default_screensaver);
+        title.setText(R.string.fs_local_photos);
         title.setTextColor(Color.WHITE);
         title.setTextSize(20f);
         title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
@@ -3574,77 +3689,150 @@ final class LauncherFeatureSettings {
         box.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         TextView desc = new TextView(activity);
-        desc.setText(R.string.fs_screensaver_desc);
+        desc.setText(R.string.fs_local_photos_desc);
         desc.setTextColor(0xB3FFFFFF);
-        desc.setTextSize(13f);
-        desc.setPadding(dp(6), 0, dp(6), dp(12));
+        desc.setTextSize(12.5f);
+        desc.setPadding(dp(6), 0, dp(6), dp(10));
         box.addView(desc, new LinearLayout.LayoutParams(-1, -2));
 
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFocusable(false);
+        scroll.setFocusableInTouchMode(false);
+        scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setClipChildren(false);
         rows.setClipToPadding(false);
-        box.addView(rows, new LinearLayout.LayoutParams(-1, -2));
+        rows.setPadding(dp(4), dp(2), dp(4), dp(6));
+        scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, dp(340)));
 
         final Dialog dlg = new Dialog(activity);
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
         final int dialogPad = FocusRingController.wrapInsetPx(density);
         final boolean[] dismissing = {false};
         final Runnable[] dismissRunner = new Runnable[1];
-
         final List<View> actionViews = new ArrayList<>();
-        java.util.function.BiConsumer<Integer, Runnable> addChoice = (labelRes, action) -> {
+
+        java.util.function.BiConsumer<String, Runnable> addRow = (text, action) -> {
             TextView tv = new TextView(activity);
-            tv.setText(labelRes);
+            tv.setText(text);
             tv.setTextColor(Color.WHITE);
-            tv.setTextSize(15f);
+            tv.setTextSize(14.5f);
             tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
-            tv.setPadding(dp(16), dp(12), dp(16), dp(12));
+            tv.setSingleLine(true);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tv.setPadding(dp(15), dp(11), dp(15), dp(11));
             tv.setFocusable(true);
             tv.setFocusableInTouchMode(true);
             tv.setClickable(true);
             tv.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, true));
-            tv.setOnClickListener(v -> {
-                if (dismissRunner[0] != null) dismissRunner[0].run();
-                action.run();
-            });
+            tv.setOnClickListener(v -> action.run());
             if (animations) {
                 Motion.attachPillFocus(tv, 1.02f, 1f, density, reducedMotion);
                 FocusRingController.configure(tv, 1.02f, 1f, 14f, 0);
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.topMargin = rows.getChildCount() == 0 ? 0 : dp(8);
+            lp.topMargin = rows.getChildCount() == 0 ? 0 : dp(7);
             rows.addView(tv, lp);
             actionViews.add(tv);
         };
 
-        Intent sysDream = new Intent(Settings.ACTION_DREAM_SETTINGS);
-        if (sysDream.resolveActivity(activity.getPackageManager()) != null) {
-            addChoice.accept(R.string.fs_screensaver_open_system, () -> {
-                try {
-                    activity.startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } catch (Exception e) {
-                    Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
-                }
+        Runnable activateSource = () -> {
+            activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(Config.WALLPAPER_CHOICE_KEY, LocalPhotoCatalog.CHOICE_LOCAL_PHOTO)
+                    .putLong(Config.SETTINGS_REVISION_KEY, System.currentTimeMillis())
+                    .apply();
+            Config.invalidateCache();
+            MainActivity.applyLiveWallpaperChoice();
+            refresh();
+        };
+
+        if (!hasPerm) {
+            addRow.accept(activity.getString(R.string.fs_local_photos_grant), () -> {
+                reopenLocalPhotoAfterPerm = true;
+                if (dismissRunner[0] != null) dismissRunner[0].run();
+                activity.requestPermissions(new String[]{LocalPhotoCatalog.requiredImagePermission()}, REQ_PHOTO_PERMISSION);
             });
         }
-        addChoice.accept(R.string.fs_screensaver_set_matcher, () -> applyDefaultScreensaverAsync(true));
-        if (isMatcherNow) {
-            addChoice.accept(R.string.fs_screensaver_restore_system, () -> applyDefaultScreensaverAsync(false));
+
+        final int curInterval = FeaturePrefs.localPhotoIntervalMinutes(activity);
+        addRow.accept(activity.getString(R.string.fs_local_photos_interval, localPhotoIntervalLabel(curInterval)), () -> {
+            FeaturePrefs.setLocalPhotoIntervalMinutes(activity, FeaturePrefs.nextLocalPhotoIntervalMinutes(curInterval));
+            Config.invalidateCache();
+            if (isLocalActive) MainActivity.applyLiveWallpaperChoice();
+            openLocalPhotoDialog();
+        });
+
+        final String curOrder = FeaturePrefs.localPhotoOrder(activity);
+        boolean seq = FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL.equals(curOrder);
+        addRow.accept(activity.getString(R.string.fs_local_videos_order,
+                activity.getString(seq ? R.string.fs_local_videos_sequential : R.string.fs_local_videos_shuffle)), () -> {
+            String next = seq ? FeaturePrefs.LOCAL_VIDEO_ORDER_SHUFFLE : FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL;
+            FeaturePrefs.setLocalPhotoOrder(activity, next);
+            if (isLocalActive) MainActivity.applyLiveWallpaperChoice();
+            openLocalPhotoDialog();
+        });
+
+        if (allPhotos.isEmpty()) {
+            TextView empty = new TextView(activity);
+            empty.setText(R.string.fs_local_photos_empty);
+            empty.setTextColor(0xA6FFFFFF);
+            empty.setTextSize(13f);
+            empty.setPadding(dp(8), dp(14), dp(8), dp(8));
+            rows.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            String allPrefix = (isLocalActive && currentSource.isEmpty()) ? "\u2713  " : "";
+            addRow.accept(allPrefix + activity.getString(R.string.fs_local_photos_all, allPhotos.size()), () -> {
+                FeaturePrefs.setLocalPhotoSource(activity, "");
+                activateSource.run();
+                Toast.makeText(activity, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                if (dismissRunner[0] != null) dismissRunner[0].run();
+            });
+
+            if (folders.size() > 1) {
+                for (LocalPhotoCatalog.FolderGroup fg : folders) {
+                    String token = LocalPhotoCatalog.PREFIX_DIR + fg.folderKey;
+                    String prefix = (isLocalActive && token.equals(currentSource)) ? "\u2713  " : "";
+                    addRow.accept(prefix + fg.label + " (" + fg.count + ")", () -> {
+                        FeaturePrefs.setLocalPhotoSource(activity, token);
+                        activateSource.run();
+                        Toast.makeText(activity, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                        if (dismissRunner[0] != null) dismissRunner[0].run();
+                    });
+                }
+            }
+
+            int maxFiles = Math.min(allPhotos.size(), 40);
+            for (int i = 0; i < maxFiles; i++) {
+                LocalPhotoCatalog.PhotoEntry pe = allPhotos.get(i);
+                String token = LocalPhotoCatalog.PREFIX_URI + pe.uri;
+                String prefix = (isLocalActive && token.equals(currentSource)) ? "\u2713  " : "";
+                String suffix = pe.isRemovable ? "  [USB]" : "";
+                addRow.accept(prefix + pe.title + suffix, () -> {
+                    FeaturePrefs.setLocalPhotoSource(activity, token);
+                    activateSource.run();
+                    Toast.makeText(activity, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                    if (dismissRunner[0] != null) dismissRunner[0].run();
+                });
+            }
         }
 
         LinearLayout btnBar = new LinearLayout(activity);
         btnBar.setOrientation(LinearLayout.HORIZONTAL);
         btnBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
-        bbLp.topMargin = dp(12);
+        bbLp.topMargin = dp(10);
         box.addView(btnBar, bbLp);
         TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
         btnBar.addView(closeBtn, new LinearLayout.LayoutParams(-2, -2));
 
         ExpressiveGlass.applyAdaptiveContentTheme(box);
-
         FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
         FrameLayout keyHost = new FrameLayout(activity) {
             @Override
@@ -3669,7 +3857,7 @@ final class LauncherFeatureSettings {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             ExpressiveGlass.clearDialogShadow(w);
             ExpressiveGlass.setWindowDimOnly(w, 0f);
-            w.setLayout(dp(540) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setLayout(dp(560) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setWindowAnimations(0);
         }
 
@@ -3713,11 +3901,483 @@ final class LauncherFeatureSettings {
         }));
     }
 
-    private void applyDefaultScreensaverAsync(boolean useMatcher) {
+    void openLocalVideoDialog() {
+        dismissActiveDialog();
+        final boolean reduce = reducedMotion || !animations;
+        final boolean hasPerm = LocalVideoCatalog.hasVideoPermission(activity);
+        final List<LocalVideoCatalog.VideoEntry> allVideos = LocalVideoCatalog.scanAllVideos(activity);
+        final List<LocalVideoCatalog.FolderGroup> folders = LocalVideoCatalog.groupFolders(allVideos);
+        final String currentSource = FeaturePrefs.localVideoSource(activity);
+        final String curTarget = FeaturePrefs.localVideoTarget(activity);
+        final String wpChoice = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                .getString(Config.WALLPAPER_CHOICE_KEY, null);
+        final boolean isLocalActive = !FeaturePrefs.LOCAL_VIDEO_TARGET_OFF.equals(curTarget)
+                && (LocalVideoCatalog.isChoiceLocalVideo(wpChoice)
+                        || FeaturePrefs.LOCAL_VIDEO_TARGET_SCREENSAVER.equals(curTarget));
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClipChildren(false);
+        box.setClipToPadding(false);
+        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.fs_local_videos);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20f);
+        title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
+        title.setPadding(dp(6), 0, dp(6), dp(4));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView desc = new TextView(activity);
+        desc.setText(R.string.fs_local_videos_desc);
+        desc.setTextColor(0xB3FFFFFF);
+        desc.setTextSize(12.5f);
+        desc.setPadding(dp(6), 0, dp(6), dp(10));
+        box.addView(desc, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFocusable(false);
+        scroll.setFocusableInTouchMode(false);
+        scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        rows.setClipToPadding(false);
+        rows.setPadding(dp(4), dp(2), dp(4), dp(6));
+        scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, dp(340)));
+
+        final Dialog dlg = new Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+        final List<View> actionViews = new ArrayList<>();
+
+        java.util.function.BiConsumer<String, Runnable> addRow = (text, action) -> {
+            TextView tv = new TextView(activity);
+            tv.setText(text);
+            tv.setTextColor(Color.WHITE);
+            tv.setTextSize(14.5f);
+            tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
+            tv.setSingleLine(true);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tv.setPadding(dp(15), dp(11), dp(15), dp(11));
+            tv.setFocusable(true);
+            tv.setFocusableInTouchMode(true);
+            tv.setClickable(true);
+            tv.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, true));
+            tv.setOnClickListener(v -> action.run());
+            if (animations) {
+                Motion.attachPillFocus(tv, 1.02f, 1f, density, reducedMotion);
+                FocusRingController.configure(tv, 1.02f, 1f, 14f, 0);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = rows.getChildCount() == 0 ? 0 : dp(7);
+            rows.addView(tv, lp);
+            actionViews.add(tv);
+        };
+
+        Runnable activateSource = () -> {
+            String tNow = FeaturePrefs.localVideoTarget(activity);
+            if (FeaturePrefs.LOCAL_VIDEO_TARGET_OFF.equals(tNow)) {
+                tNow = FeaturePrefs.LOCAL_VIDEO_TARGET_BOTH;
+                FeaturePrefs.setLocalVideoTarget(activity, tNow);
+            }
+            SharedPreferences wpPrefs = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+            if (FeaturePrefs.localVideoAppliesToHome(tNow)) {
+                wpPrefs.edit()
+                        .putString(Config.WALLPAPER_CHOICE_KEY, LocalVideoCatalog.CHOICE_LOCAL_VIDEO)
+                        .putLong(Config.SETTINGS_REVISION_KEY, System.currentTimeMillis())
+                        .apply();
+                Config.invalidateCache();
+                MainActivity.applyLiveWallpaperChoice();
+                MainActivity.refreshHomeAerialQuality();
+            } else if (LocalVideoCatalog.isChoiceLocalVideo(wpPrefs.getString(Config.WALLPAPER_CHOICE_KEY, null))) {
+                wpPrefs.edit()
+                        .remove(Config.WALLPAPER_CHOICE_KEY)
+                        .putLong(Config.SETTINGS_REVISION_KEY, System.currentTimeMillis())
+                        .apply();
+                Config.invalidateCache();
+                MainActivity.applyLiveWallpaperChoice();
+            }
+            refresh();
+        };
+
+        if (!hasPerm) {
+            addRow.accept(activity.getString(R.string.fs_local_videos_grant), () -> {
+                reopenLocalVideoAfterPerm = true;
+                if (dismissRunner[0] != null) dismissRunner[0].run();
+                activity.requestPermissions(new String[]{LocalVideoCatalog.requiredVideoPermission()}, REQ_VIDEO_PERMISSION);
+            });
+        }
+
+        final String curOrder = FeaturePrefs.localVideoOrder(activity);
+        boolean seq = FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL.equals(curOrder);
+        addRow.accept(activity.getString(R.string.fs_local_videos_order,
+                activity.getString(seq ? R.string.fs_local_videos_sequential : R.string.fs_local_videos_shuffle)), () -> {
+            String next = seq ? FeaturePrefs.LOCAL_VIDEO_ORDER_SHUFFLE : FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL;
+            FeaturePrefs.setLocalVideoOrder(activity, next);
+            MainActivity.refreshHomeAerialQuality();
+            openLocalVideoDialog();
+        });
+
+        addRow.accept(activity.getString(R.string.fs_local_videos_target, localVideoTargetLabel(curTarget)), () -> {
+            String nextTarget = FeaturePrefs.nextLocalVideoTarget(curTarget);
+            FeaturePrefs.setLocalVideoTarget(activity, nextTarget);
+            SharedPreferences wpPrefs = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+            boolean homeWasLocal = LocalVideoCatalog.isChoiceLocalVideo(wpPrefs.getString(Config.WALLPAPER_CHOICE_KEY, null));
+            if (!FeaturePrefs.localVideoAppliesToHome(nextTarget) && homeWasLocal) {
+                wpPrefs.edit()
+                        .remove(Config.WALLPAPER_CHOICE_KEY)
+                        .putLong(Config.SETTINGS_REVISION_KEY, System.currentTimeMillis())
+                        .apply();
+                Config.invalidateCache();
+                MainActivity.applyLiveWallpaperChoice();
+            } else if (FeaturePrefs.localVideoAppliesToHome(nextTarget)
+                    && FeaturePrefs.LOCAL_VIDEO_TARGET_OFF.equals(curTarget)
+                    && !allVideos.isEmpty()) {
+                wpPrefs.edit()
+                        .putString(Config.WALLPAPER_CHOICE_KEY, LocalVideoCatalog.CHOICE_LOCAL_VIDEO)
+                        .putLong(Config.SETTINGS_REVISION_KEY, System.currentTimeMillis())
+                        .apply();
+                Config.invalidateCache();
+                MainActivity.applyLiveWallpaperChoice();
+                MainActivity.refreshHomeAerialQuality();
+            }
+            refresh();
+            openLocalVideoDialog();
+        });
+
+        if (allVideos.isEmpty()) {
+            TextView empty = new TextView(activity);
+            empty.setText(R.string.fs_local_videos_empty);
+            empty.setTextColor(0xA6FFFFFF);
+            empty.setTextSize(13f);
+            empty.setPadding(dp(8), dp(14), dp(8), dp(8));
+            rows.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            String allPrefix = (isLocalActive && currentSource.isEmpty()) ? "\u2713  " : "";
+            addRow.accept(allPrefix + activity.getString(R.string.fs_local_videos_all, allVideos.size()), () -> {
+                FeaturePrefs.setLocalVideoSource(activity, "");
+                activateSource.run();
+                Toast.makeText(activity, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                if (dismissRunner[0] != null) dismissRunner[0].run();
+            });
+
+            if (folders.size() > 1) {
+                for (LocalVideoCatalog.FolderGroup fg : folders) {
+                    String token = LocalVideoCatalog.PREFIX_DIR + fg.folderKey;
+                    String prefix = (isLocalActive && token.equals(currentSource)) ? "\u2713  " : "";
+                    addRow.accept(prefix + fg.label + " (" + fg.count + ")", () -> {
+                        FeaturePrefs.setLocalVideoSource(activity, token);
+                        activateSource.run();
+                        Toast.makeText(activity, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                        if (dismissRunner[0] != null) dismissRunner[0].run();
+                    });
+                }
+            }
+
+            int maxFiles = Math.min(allVideos.size(), 40);
+            for (int i = 0; i < maxFiles; i++) {
+                LocalVideoCatalog.VideoEntry ve = allVideos.get(i);
+                String token = LocalVideoCatalog.PREFIX_URI + ve.uri;
+                String prefix = (isLocalActive && token.equals(currentSource)) ? "\u2713  " : "";
+                String suffix = ve.isRemovable ? "  [USB]" : "";
+                addRow.accept(prefix + ve.title + suffix, () -> {
+                    FeaturePrefs.setLocalVideoSource(activity, token);
+                    activateSource.run();
+                    Toast.makeText(activity, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                    if (dismissRunner[0] != null) dismissRunner[0].run();
+                });
+            }
+        }
+
+        LinearLayout btnBar = new LinearLayout(activity);
+        btnBar.setOrientation(LinearLayout.HORIZONTAL);
+        btnBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
+        bbLp.topMargin = dp(10);
+        box.addView(btnBar, bbLp);
+        TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
+        btnBar.addView(closeBtn, new LinearLayout.LayoutParams(-2, -2));
+
+        ExpressiveGlass.applyAdaptiveContentTheme(box);
+        FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        FrameLayout keyHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dlg.setContentView(keyHost);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            ExpressiveGlass.setWindowDimOnly(w, 0f);
+            w.setLayout(dp(560) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(0);
+        }
+
+        Runnable animateClose = () -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (onBlurParent != null) onBlurParent.accept(false);
+            if (!dlg.isShowing()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dlg.isShowing()) dlg.dismiss();
+            });
+        };
+        dismissRunner[0] = animateClose;
+        closeBtn.setOnClickListener(v -> animateClose.run());
+
+        dlg.setOnDismissListener(d1 -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (activeDialog == dlg) activeDialog = null;
+            if (onBlurParent != null) onBlurParent.accept(false);
+        });
+
+        activeDialog = dlg;
+        keyHost.setAlpha(0f);
+        if (!reduce) {
+            keyHost.setScaleX(0.94f);
+            keyHost.setScaleY(0.94f);
+            keyHost.setTranslationY(84f * density);
+        }
+        dlg.show();
+        if (!actionViews.isEmpty()) actionViews.get(0).requestFocus();
+        else closeBtn.requestFocus();
+        keyHost.post(() -> keyHost.postOnAnimation(() -> {
+            if (activeDialog != dlg || !dlg.isShowing() || dismissing[0]
+                    || activity.isFinishing() || activity.isDestroyed()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            if (onBlurParent != null) onBlurParent.accept(true);
+            Motion.revealModal(keyHost, density, reduce);
+        }));
+    }
+
+    /**
+     * Universal DreamService picker: lets Android TV &amp; Google TV 14 users pick ANY installed screensaver
+     * (Matcher, Google Ambient, Aerial Views, or a user's own custom DreamService app) and choose whether
+     * manual triggers (Back / Control Center) launch the TV's selected system screensaver or always Matcher.
+     */
+    private void showScreensaverDefaultDialog() {
+        dismissActiveDialog();
+        final boolean reduce = reducedMotion || !animations;
+        final String activeComp = LocalAdbClient.activeSystemScreensaverComponent(activity);
+        final List<LocalAdbClient.ScreensaverOption> installed = LocalAdbClient.listInstalledScreensavers(activity);
+        final boolean forceMatcher = FeaturePrefs.SAVER_LAUNCH_MATCHER.equals(FeaturePrefs.screensaverLaunchMode(activity));
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClipChildren(false);
+        box.setClipToPadding(false);
+        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.fs_default_screensaver);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20f);
+        title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
+        title.setPadding(dp(6), 0, dp(6), dp(4));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView desc = new TextView(activity);
+        desc.setText(R.string.fs_screensaver_desc);
+        desc.setTextColor(0xB3FFFFFF);
+        desc.setTextSize(13f);
+        desc.setPadding(dp(6), 0, dp(6), dp(10));
+        box.addView(desc, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFocusable(false);
+        scroll.setFocusableInTouchMode(false);
+        scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        rows.setClipToPadding(false);
+        rows.setPadding(dp(4), dp(2), dp(4), dp(6));
+        scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        int listMaxH = Math.min(dp(330), Math.max(dp(180), (installed.size() + 3) * dp(54)));
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, listMaxH));
+
+        final Dialog dlg = new Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+
+        final List<View> actionViews = new ArrayList<>();
+        java.util.function.BiConsumer<String, Runnable> addChoice = (labelText, action) -> {
+            TextView tv = new TextView(activity);
+            tv.setText(labelText);
+            tv.setTextColor(Color.WHITE);
+            tv.setTextSize(15f);
+            tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
+            tv.setSingleLine(true);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tv.setPadding(dp(16), dp(12), dp(16), dp(12));
+            tv.setFocusable(true);
+            tv.setFocusableInTouchMode(true);
+            tv.setClickable(true);
+            tv.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, true));
+            tv.setOnClickListener(v -> action.run());
+            if (animations) {
+                Motion.attachPillFocus(tv, 1.02f, 1f, density, reducedMotion);
+                FocusRingController.configure(tv, 1.02f, 1f, 14f, 0);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = rows.getChildCount() == 0 ? 0 : dp(8);
+            rows.addView(tv, lp);
+            actionViews.add(tv);
+        };
+
+        // 1. Manual trigger behavior: Follow system screensaver (default) vs Always Matcher clock
+        addChoice.accept(activity.getString(R.string.fs_screensaver_launch_mode,
+                activity.getString(forceMatcher
+                        ? R.string.fs_screensaver_mode_matcher : R.string.fs_screensaver_mode_system)), () -> {
+            FeaturePrefs.setScreensaverLaunchMode(activity,
+                    forceMatcher ? FeaturePrefs.SAVER_LAUNCH_SYSTEM : FeaturePrefs.SAVER_LAUNCH_MATCHER);
+            showScreensaverDefaultDialog();
+        });
+
+        // 2. Every installed DreamService app on the TV (Matcher, Google Ambient, custom user apps, etc.)
+        for (LocalAdbClient.ScreensaverOption opt : installed) {
+            boolean isActive = LocalAdbClient.matchesScreensaverComponent(activeComp, opt.component);
+            String prefix = isActive ? "\u2713  " : "";
+            addChoice.accept(prefix + opt.label, () -> {
+                if (dismissRunner[0] != null) dismissRunner[0].run();
+                applyDefaultScreensaverComponentAsync(opt.component, opt.label);
+            });
+        }
+
+        // 3. Fallback Android system Screen Saver settings shortcut (where supported)
+        Intent sysDream = new Intent(Settings.ACTION_DREAM_SETTINGS);
+        if (sysDream.resolveActivity(activity.getPackageManager()) != null) {
+            addChoice.accept(activity.getString(R.string.fs_screensaver_open_system), () -> {
+                if (dismissRunner[0] != null) dismissRunner[0].run();
+                try {
+                    activity.startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception e) {
+                    Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        LinearLayout btnBar = new LinearLayout(activity);
+        btnBar.setOrientation(LinearLayout.HORIZONTAL);
+        btnBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
+        bbLp.topMargin = dp(12);
+        box.addView(btnBar, bbLp);
+        TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
+        btnBar.addView(closeBtn, new LinearLayout.LayoutParams(-2, -2));
+
+        ExpressiveGlass.applyAdaptiveContentTheme(box);
+
+        FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        FrameLayout keyHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dlg.setContentView(keyHost);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            ExpressiveGlass.setWindowDimOnly(w, 0f);
+            w.setLayout(dp(560) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(0);
+        }
+
+        Runnable animateClose = () -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (onBlurParent != null) onBlurParent.accept(false);
+            if (!dlg.isShowing()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dlg.isShowing()) dlg.dismiss();
+            });
+        };
+        dismissRunner[0] = animateClose;
+        closeBtn.setOnClickListener(v -> animateClose.run());
+
+        dlg.setOnDismissListener(d1 -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (activeDialog == dlg) activeDialog = null;
+            if (onBlurParent != null) onBlurParent.accept(false);
+        });
+
+        activeDialog = dlg;
+        keyHost.setAlpha(0f);
+        if (!reduce) {
+            keyHost.setScaleX(0.94f);
+            keyHost.setScaleY(0.94f);
+            keyHost.setTranslationY(84f * density);
+        }
+        dlg.show();
+        if (!actionViews.isEmpty()) actionViews.get(0).requestFocus();
+        else closeBtn.requestFocus();
+        keyHost.post(() -> keyHost.postOnAnimation(() -> {
+            if (activeDialog != dlg || !dlg.isShowing() || dismissing[0]
+                    || activity.isFinishing() || activity.isDestroyed()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            if (onBlurParent != null) onBlurParent.accept(true);
+            Motion.revealModal(keyHost, density, reduce);
+        }));
+    }
+
+    private void applyDefaultScreensaverComponentAsync(String component, String label) {
         new Thread(() -> {
             String err = null;
             try {
-                LocalAdbClient.setDefaultScreensaver(activity, useMatcher, () -> main.post(() ->
+                LocalAdbClient.setSystemScreensaverComponent(activity, component, () -> main.post(() ->
                         Toast.makeText(activity, R.string.adb_accept_prompt, Toast.LENGTH_LONG).show()));
             } catch (Exception e) {
                 err = e.getMessage();
@@ -3725,8 +4385,8 @@ final class LauncherFeatureSettings {
             final String fErr = err;
             main.post(() -> {
                 if (fErr == null) {
-                    Toast.makeText(activity, useMatcher
-                            ? R.string.fs_screensaver_set_ok : R.string.fs_screensaver_restore_ok,
+                    Toast.makeText(activity,
+                            activity.getString(R.string.fs_screensaver_selected_ok, label),
                             Toast.LENGTH_LONG).show();
                     refresh();
                 } else {

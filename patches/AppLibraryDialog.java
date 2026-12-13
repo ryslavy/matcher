@@ -61,6 +61,7 @@ final class AppLibraryDialog {
     private static final int DIALOG_HEIGHT_DP = 475;
     static final String ORDER_PREFS = "library_order";
     static final String ORDER_KEY = "packages";
+    static final String SORT_MODE_KEY = "sort_mode";
     private static final int REORDER_ACCENT = 0xFF38BDF8;
     /**
      * The catalogue and labels load here, off the UI thread: each label opens the app's resources,
@@ -154,7 +155,10 @@ final class AppLibraryDialog {
     private final boolean animations;
     private final boolean rtl;
     private TextView instructions;
+    private TextView btnSortAZ;
+    private TextView btnSortDate;
     private TextView btnReorder;
+    private String activeSortMode = "";
     private int totalApps;
     final PopupWindow popup;
     private final float density;
@@ -191,7 +195,14 @@ final class AppLibraryDialog {
     private final int cardHeight;
 
     private final View.OnLayoutChangeListener syncHighlightOnLayout = (v, l, t, r, b, ol, ot, or, ob) -> {
-        if (highlightShown) snapHighlight();
+        if (!highlightShown) return;
+        if (v.isInLayout() || (highlight != null && highlight.isInLayout())) {
+            v.post(() -> {
+                if (!closed && highlightShown) snapHighlight();
+            });
+        } else {
+            snapHighlight();
+        }
     };
 
     private void stopHighlight() {
@@ -253,10 +264,11 @@ final class AppLibraryDialog {
         int gw = Math.round(targetW + 2f * pad);
         int gh = Math.round(targetH + 2f * pad);
         ViewGroup.LayoutParams lp = highlight.getLayoutParams();
-        if (lp.width != gw || lp.height != gh) {
+        if (lp.width != gw || lp.height != gh || highlight.getWidth() != gw || highlight.getHeight() != gh) {
             lp.width = gw;
             lp.height = gh;
             highlight.setLayoutParams(lp);
+            highlight.requestLayout();
         }
         highlight.setRadius(isPill ? Math.min(targetW, targetH) * 0.5f : dp(CARD_RADIUS_DP) * scale);
         if (isPill) {
@@ -298,10 +310,11 @@ final class AppLibraryDialog {
         int gw = Math.round(targetW + 2f * pad);
         int gh = Math.round(targetH + 2f * pad);
         ViewGroup.LayoutParams lp = highlight.getLayoutParams();
-        if (lp.width != gw || lp.height != gh) {
+        if (lp.width != gw || lp.height != gh || highlight.getWidth() != gw || highlight.getHeight() != gh) {
             lp.width = gw;
             lp.height = gh;
             highlight.setLayoutParams(lp);
+            highlight.requestLayout();
         }
         highlight.setRadius(highlightedIsPill ? Math.min(targetW, targetH) * 0.5f : dp(CARD_RADIUS_DP) * scale);
         float x = highlightWorkRect.exactCenterX() - gw / 2f;
@@ -679,14 +692,40 @@ final class AppLibraryDialog {
         return out;
     }
 
+    private String loadSortMode() {
+        String raw = activity.getSharedPreferences(ORDER_PREFS, Context.MODE_PRIVATE)
+                .getString(SORT_MODE_KEY, "");
+        return raw != null ? raw : "";
+    }
+
     private void saveCustomOrder() {
+        saveCustomOrder("");
+        updateSortPillLabels();
+    }
+
+    private void saveCustomOrder(String sortMode) {
+        activeSortMode = sortMode != null ? sortMode : "";
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < apps.size(); i++) {
             if (i > 0) sb.append('\n');
             sb.append(apps.get(i).activityInfo.packageName);
         }
         activity.getSharedPreferences(ORDER_PREFS, Context.MODE_PRIVATE)
-                .edit().putString(ORDER_KEY, sb.toString()).apply();
+                .edit()
+                .putString(ORDER_KEY, sb.toString())
+                .putString(SORT_MODE_KEY, activeSortMode)
+                .apply();
+    }
+
+    private void updateSortPillLabels() {
+        if (btnSortAZ != null) {
+            btnSortAZ.setText(LibraryApps.SORT_AZ.equals(activeSortMode)
+                    ? R.string.library_btn_sort_za : R.string.library_btn_sort_az);
+        }
+        if (btnSortDate != null) {
+            btnSortDate.setText(LibraryApps.SORT_DATE_DESC.equals(activeSortMode)
+                    ? R.string.library_btn_sort_oldest : R.string.library_btn_sort_newest);
+        }
     }
 
     private void applySavedOrder(List<String> saved) {
@@ -742,6 +781,56 @@ final class AppLibraryDialog {
     private void toggleReorder() {
         if (reordering) endReorder(true);
         else beginReorder(-1);
+    }
+
+    /** Toggles App Library alphabetical order between A–Z and Z–A (locale-aware) and persists the order. */
+    private void sortAlphabetically() {
+        if (selectionMode || apps.size() < 2) return;
+        if (reordering) endReorder(false);
+        String nextMode = LibraryApps.nextAlphaSortMode(activeSortMode);
+        boolean ascending = LibraryApps.SORT_AZ.equals(nextMode);
+        Collator collator = getCollator();
+        apps.sort((a, b) -> LibraryApps.compareAlpha(
+                label(a), a.activityInfo.packageName,
+                label(b), b.activityInfo.packageName,
+                ascending, collator));
+        applySortResult(nextMode, btnSortAZ,
+                ascending ? R.string.library_sorted_az : R.string.library_sorted_za);
+    }
+
+    /** Toggles App Library install-date order between Newest first and Oldest first and persists the order. */
+    private void sortByInstallDate() {
+        if (selectionMode || apps.size() < 2) return;
+        if (reordering) endReorder(false);
+        String nextMode = LibraryApps.nextDateSortMode(activeSortMode);
+        boolean newestFirst = LibraryApps.SORT_DATE_DESC.equals(nextMode);
+        Collator collator = getCollator();
+        apps.sort((a, b) -> {
+            String pa = a.activityInfo.packageName, pb = b.activityInfo.packageName;
+            return LibraryApps.compareInstallDate(
+                    installTimes.getOrDefault(pa, 0L), label(a), pa,
+                    installTimes.getOrDefault(pb, 0L), label(b), pb,
+                    newestFirst, collator);
+        });
+        applySortResult(nextMode, btnSortDate,
+                newestFirst ? R.string.library_sorted_newest : R.string.library_sorted_oldest);
+    }
+
+    private void applySortResult(String nextMode, @Nullable TextView anchorPill, int toastRes) {
+        saveCustomOrder(nextMode);
+        updateSortPillLabels();
+        selectedPosition = 0;
+        selectedPackage = apps.get(0).activityInfo.packageName;
+        if (catalogAdapter != null) catalogAdapter.notifyDataSetChanged();
+        if (catalog != null) catalog.scrollToPosition(0);
+        if (anchorPill != null) {
+            anchorPill.post(() -> {
+                if (!closed && anchorPill.isAttachedToWindow() && anchorPill.hasFocus()) {
+                    highlightPill(anchorPill);
+                }
+            });
+        }
+        Toast.makeText(activity, toastRes, Toast.LENGTH_SHORT).show();
     }
 
     private void beginReorder(int pickUpIndex) {
@@ -1075,13 +1164,62 @@ final class AppLibraryDialog {
                 R.plurals.library_app_count, totalApps, totalApps), 13, 0xA6FFFFFF);
         count.setSingleLine(true);
         boolean canReorder = !selectionMode && apps.size() >= 2;
+        activeSortMode = selectionMode ? "" : loadSortMode();
+        btnSortAZ = canReorder ? makeHeaderPill("") : null;
+        btnSortDate = canReorder ? makeHeaderPill("") : null;
         btnReorder = canReorder ? makeHeaderPill(activity.getString(R.string.folder_btn_reorder)) : null;
+        updateSortPillLabels();
+        if (btnSortAZ != null) {
+            btnSortAZ.setOnClickListener(v -> sortAlphabetically());
+            btnSortAZ.setOnKeyListener((v, key, event) -> {
+                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                boolean backHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
+                boolean fwdHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
+                if (key == KeyEvent.KEYCODE_DPAD_UP || backHoriz) return true;
+                if (fwdHoriz && btnSortDate != null) {
+                    btnSortDate.requestFocus();
+                    return true;
+                }
+                if (key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    focusCatalogItem(Math.min(selectedPosition, apps.size() - 1));
+                    return true;
+                }
+                return false;
+            });
+        }
+        if (btnSortDate != null) {
+            btnSortDate.setOnClickListener(v -> sortByInstallDate());
+            btnSortDate.setOnKeyListener((v, key, event) -> {
+                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                boolean backHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
+                boolean fwdHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
+                if (key == KeyEvent.KEYCODE_DPAD_UP) return true;
+                if (backHoriz && btnSortAZ != null) {
+                    btnSortAZ.requestFocus();
+                    return true;
+                }
+                if (fwdHoriz && btnReorder != null) {
+                    btnReorder.requestFocus();
+                    return true;
+                }
+                if (key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    focusCatalogItem(Math.min(selectedPosition, apps.size() - 1));
+                    return true;
+                }
+                return false;
+            });
+        }
         if (btnReorder != null) {
             btnReorder.setOnClickListener(v -> toggleReorder());
             btnReorder.setOnKeyListener((v, key, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_LEFT
-                        || key == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+                boolean backHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
+                boolean fwdHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
+                if (key == KeyEvent.KEYCODE_DPAD_UP || fwdHoriz) return true;
+                if (backHoriz && btnSortDate != null) {
+                    btnSortDate.requestFocus();
+                    return true;
+                }
                 if (key == KeyEvent.KEYCODE_DPAD_DOWN) {
                     focusCatalogItem(Math.min(selectedPosition, apps.size() - 1));
                     return true;
@@ -1090,21 +1228,44 @@ final class AppLibraryDialog {
             });
         }
         LinearLayout.LayoutParams countLp = new LinearLayout.LayoutParams(-2, -2);
-        if (btnReorder != null) countLp.rightMargin = dp(12);
+        if (btnSortAZ != null || btnSortDate != null || btnReorder != null) countLp.rightMargin = dp(12);
         header.addView(count, countLp);
+        if (btnSortAZ != null) {
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, dp(34));
+            if (btnSortDate != null || btnReorder != null) slp.rightMargin = dp(8);
+            header.addView(btnSortAZ, slp);
+        }
+        if (btnSortDate != null) {
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, dp(34));
+            if (btnReorder != null) dlp.rightMargin = dp(8);
+            header.addView(btnSortDate, dlp);
+        }
         if (btnReorder != null) {
             header.addView(btnReorder, new LinearLayout.LayoutParams(-2, dp(34)));
         }
         // The launcher has no global supportsRtl: explicitly mirror this horizontal row.
         if (rtl) {
+            int insertIdx = 0;
             if (btnReorder != null) {
                 header.removeView(btnReorder);
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-2, dp(34));
-                rlp.rightMargin = dp(12);
-                header.addView(btnReorder, 0, rlp);
+                rlp.rightMargin = dp(8);
+                header.addView(btnReorder, insertIdx++, rlp);
+            }
+            if (btnSortDate != null) {
+                header.removeView(btnSortDate);
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, dp(34));
+                dlp.rightMargin = dp(8);
+                header.addView(btnSortDate, insertIdx++, dlp);
+            }
+            if (btnSortAZ != null) {
+                header.removeView(btnSortAZ);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, dp(34));
+                slp.rightMargin = dp(12);
+                header.addView(btnSortAZ, insertIdx++, slp);
             }
             header.removeView(count);
-            header.addView(count, btnReorder != null ? 1 : 0);
+            header.addView(count, insertIdx);
             count.setPadding(0, 0, dp(12), 0);
         }
         panel.addView(header, new LinearLayout.LayoutParams(-1, dp(48)));
@@ -1694,7 +1855,10 @@ final class AppLibraryDialog {
                     if (index >= COLUMNS) {
                         focusCatalogItem(index - COLUMNS);
                     } else if (!selectionMode && btnReorder != null && btnReorder.getVisibility() == View.VISIBLE) {
-                        btnReorder.requestFocus();
+                        int col = index % COLUMNS;
+                        if (col <= 3 && btnSortAZ != null) btnSortAZ.requestFocus();
+                        else if (col == 4 && btnSortDate != null) btnSortDate.requestFocus();
+                        else btnReorder.requestFocus();
                     }
                     return true;
                 }

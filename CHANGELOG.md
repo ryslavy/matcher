@@ -4,6 +4,40 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.3.4` — Local & USB Video/Photo Wallpapers, Phone QR Media Manager, Universal Screensaver Picker, Bidirectional App Library Sorting, Recents Grid & Polish
+
+### Highlights
+- **Local & USB Background Videos + Local & USB Photo Wallpapers + Phone QR Media Manager — Idea by `u/Issam-khalaf` (`LocalVideoCatalog`, `LocalPhotoCatalog`, `WallpaperPlayer`, `ClockScene`, `QrConfigServer`, `LauncherSettingsActivity`, `LauncherFeatureSettings`, `FeaturePrefs`, `Config`, `AndroidManifest`):**
+  - Added **Local & USB videos** (`.mp4`, `.mov`, `.mkv`, `.webm`, `.m4v`): play background videos from TV internal storage, QR uploads, or USB flash drives (USB folders sorted first, Shuffle / Sequential order, single file / folder / all videos) with a **4-state placement target** (**Home & Screensaver / Home only / Screensaver only / Off**) so you can even play custom videos exclusively on the Screensaver while keeping a calm photo on Home — or turn them off in one click to return to Apple Aerial.
+  - Added **Local & USB photos** (`.jpg`, `.jpeg`, `.png`, `.webp`): browse and rotate photos from TV storage, QR gallery uploads, or USB flash drives with configurable rotation intervals (`Off`, `5 min`, `15 min`, `30 min`, `1 h`, `3 h`, `24 h`), Shuffle / Sequential order, full Liquid Glass refraction & dynamic color seed, and cold-start Screensaver fallback.
+  - Upgraded **Phone QR Setup** (`QrConfigServer`) with **multi-photo gallery upload** (up to 15 MB/photo), **250 MB disk-streamed background video upload** (fixed 16 KB buffer for 2 GB TVs, container magic validation, live `%` upload progress bar), a live TV free-storage indicator with an automatic **150 MB safety reserve**, and 1-click **Use / Play / Delete** management for every uploaded photo and video.
+  - Added an **Aerial videos (screensaver)** toggle directly in **Settings → Wallpaper** (matching Control Center) and cleaned up **Settings → Wallpaper → Wallpaper** to show only clean top-level wallpaper sources with zero UI-thread disk scan.
+- **Universal System Screensaver Picker & Respecting Custom Screensavers — Report by `u/Issam-khalaf` (`LocalAdbClient`, `RemoteKeys`, `LauncherFeatureSettings`, `FeaturePrefs`, `AndroidManifest`):**
+  - Upgraded **Default screensaver** into a universal `DreamService` picker listing every installed screensaver on Android TV / Google TV 14 (Matcher, Google Ambient, Aerial Views, or custom third-party apps).
+  - Manual screensaver triggers (Back, Control Center, remote shortcut) now respect the TV's chosen system screensaver by default (`Somnambulator` → Google TV 14 `pano.action.SLEEP` → Matcher fallback), with an optional toggle to always force Matcher's built-in clock.
+- **Bidirectional App Library Sorting (`A–Z ↔ Z–A` & Install Date `↓ Newest ↔ ↑ Oldest`) — Idea by `@webipsum` (`AppLibraryDialog`, `LibraryApps`, `FocusRingController`):**
+  - Added persistent bidirectional **A–Z ↔ Z–A** and **↓ Newest ↔ ↑ Oldest** (by `firstInstallTime`, alphabetical tie-break) header pills in App Library; focus stays on the pill so a second click reverses direction immediately, and fixed `GlassView` focus-ring resizing when a focused pill changes text width during layout.
+- **Optional Recents Grid Layout (`Carousel / Grid`) — Suggestion by `@webipsum` (`RecentsDialog`, `FeaturePrefs`, `LauncherFeatureSettings`):**
+  - Added **Settings → Controls → Recent apps layout** (*Carousel* or adaptive 1–4 column *Grid*). In Grid mode, single-app footer buttons are hidden (keeping centered *Close all* + subtle *Hold OK* hint) so scrolling down across rows never acts on the wrong app.
+- **Home Sharp Corners, Full Backup/Restore, Diagnostics, Vinyl, Liquid Clock & Focus Ring Fixes — Reports by `@webipsum` (`AppAdapter`, `MainActivity`, `BackupManager`, `LibraryApps`, `Config`, `QuickSettingsActivity`, `SystemDiagnostics`, `RemoteMapperDialog`, `LiquidClockView`, `VinylDiscDrawable`):**
+  - Fixed Home non-banner icons and Home folders ignoring **Sharp corners** (`AppAdapter` now uses a sharp-aware `ColorDrawable` instead of `tile_bg`'s hardcoded 16 dp corners, and toggling Sharp corners refreshes folder banners & overflow Dock outlines live).
+  - Fixed **`matcher-backup.json`** to export & restore explicit Home additions/removals (`library_apps.txt` / `library_home_removed.txt`), dock/tile order (`Order`), and 7-column layouts without `Config.syncThemeChoices()` wiping restored preferences on reload.
+  - Added live green/orange/red Wi-Fi status icon tinting on Control Center's **Network** row and added a responsive 2-row header wrap safeguard when 4–5 shortcut icons are placed in Control Center.
+  - Fixed **Vinyl disc** freezing while `MediaMiniPlayerDialog` is open over sharp Home (keeps spinning live and responds to Play/Pause in real time), fixed **Diagnostics** official add-on count (`9` including Matcher Radio), fixed **Remote buttons** focus-ring flash on scroll/focus, and decoupled **Liquid glass clock** from *Liquid glass optics* with instant live toggling on Home & Screensaver (including live video sampling when Optics is off).
+- **36-Language Coverage & Expanded Unit Tests (`V128FeaturesTest`):**
+  - Added native translations for all 36 new strings across all **36 launcher locales** (`0` BOM, valid XML), with **`459/459`** launcher JVM unit tests passing.
+
+### Feature → Files Map (`v1.3.4`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **Local & USB Videos / Photos & Phone QR Media Manager** | `LocalVideoCatalog.java`, `LocalPhotoCatalog.java`, `WallpaperPlayer.java`, `ClockScene.java`, `QrConfigServer.java`, `Config.java`, `FeaturePrefs.java`, `MainActivity.java`, `LauncherSettingsActivity.java`, `LauncherFeatureSettings.java`, `AndroidManifest.xml`, `patches/locales/values*/strings_matcher.xml` | No |
+| **Universal `DreamService` Screensaver Picker** | `LocalAdbClient.java`, `RemoteKeys.java`, `LauncherFeatureSettings.java`, `FeaturePrefs.java`, `AndroidManifest.xml` | No |
+| **Bidirectional App Library Sorting (`A–Z`/`Z–A` & Date)** | `AppLibraryDialog.java`, `LibraryApps.java`, `FocusRingController.java` | No |
+| **Recents Grid Layout & Control Center Network Tint** | `RecentsDialog.java`, `QuickSettingsActivity.java`, `FeaturePrefs.java`, `LauncherFeatureSettings.java` | No |
+| **Sharp Corners, Backup/Restore, Vinyl, Liquid Clock & Diagnostics Fixes** | `AppAdapter.java`, `MainActivity.java`, `BackupManager.java`, `Config.java`, `LibraryApps.java`, `VinylDiscDrawable.java`, `LiquidClockView.java`, `SystemDiagnostics.java`, `RemoteMapperDialog.java` | No |
+
+---
+
 ## `v1.3.3` — Unified 6-Column 16:9 App Library & Folders, Consistent Home/Control Center Icons, Wallpaper-None Blur Fix & TCL Remote Key Learning
 
 ### Highlights

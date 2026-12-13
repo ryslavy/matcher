@@ -1041,32 +1041,37 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private void showWallpaperPicker() {
-        File dir = Config.dir(this);
-        List<File> images = new ArrayList<>(WallpaperRotation.images(
-                dir == null ? null : new File(dir, "wallpapers")));
-        // A theme with a single wallpaper.jpg offers that picture too (Config maps the choice back to it).
-        File single = dir == null ? null : new File(dir, Config.WALLPAPER_NAME);
-        if (single != null && single.isFile()) images.add(0, single);
         String current = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
         boolean isAerial = AerialCatalog.isChoiceAerial(current);
-        boolean isPicsum = !isAerial && PicsumWallpapers.isChoicePicsum(current);
-        int aerialIdx = 0;
-        int aerialNextIdx = isAerial ? 1 : -1;
-        int picsumIdx = isAerial ? 2 : 1;
-        int picsumNextIdx = isPicsum ? picsumIdx + 1 : -1;
-        int extraTop = isPicsum ? picsumIdx + 2 : picsumIdx + 1;
-        int noneIdx = extraTop + images.size();
-        String[] labels = new String[noneIdx + 1];
+        boolean isLocalVideo = !isAerial && LocalVideoCatalog.isChoiceLocalVideo(current);
+        boolean isLocalPhoto = !isAerial && !isLocalVideo && LocalPhotoCatalog.isChoiceLocalPhoto(current);
+        boolean isPicsum = !isAerial && !isLocalVideo && !isLocalPhoto && PicsumWallpapers.isChoicePicsum(current);
+        int cursor = 0;
+        int aerialIdx = cursor++;
+        int aerialNextIdx = isAerial ? cursor++ : -1;
+        int localVideoIdx = cursor++;
+        int localVideoNextIdx = isLocalVideo ? cursor++ : -1;
+        int localPhotoIdx = cursor++;
+        int localPhotoNextIdx = isLocalPhoto ? cursor++ : -1;
+        int picsumIdx = cursor++;
+        int picsumNextIdx = isPicsum ? cursor++ : -1;
+        int noneIdx = cursor++;
+        String[] labels = new String[cursor];
         labels[aerialIdx] = getString(R.string.wallpaper_aerial);
         if (aerialNextIdx >= 0) labels[aerialNextIdx] = getString(R.string.wallpaper_aerial_next);
+        labels[localVideoIdx] = getString(R.string.wallpaper_local_video);
+        if (localVideoNextIdx >= 0) labels[localVideoNextIdx] = getString(R.string.wallpaper_local_video_next);
+        labels[localPhotoIdx] = getString(R.string.wallpaper_local_photo);
+        if (localPhotoNextIdx >= 0) labels[localPhotoNextIdx] = getString(R.string.wallpaper_local_photo_next);
         labels[picsumIdx] = getString(R.string.wallpaper_picsum);
         if (picsumNextIdx >= 0) labels[picsumNextIdx] = getString(R.string.wallpaper_picsum_next);
-        for (int i = 0; i < images.size(); i++) labels[extraTop + i] = images.get(i).getName();
         labels[noneIdx] = getString(R.string.wallpaper_none);
         int checked = isAerial ? aerialIdx
+                : isLocalVideo ? localVideoIdx
+                : isLocalPhoto ? localPhotoIdx
                 : isPicsum ? picsumIdx
                 : "none".equals(current) ? noneIdx
-                : (indexOf(images, current) >= 0 ? extraTop + indexOf(images, current) : -1);
+                : -1;
         showFrostedPicker(R.string.wallpaper_label, labels, checked,
                 getString(R.string.wallpaper_theme_default), () -> {
                     choices.edit().remove(Config.WALLPAPER_CHOICE_KEY).apply();
@@ -1082,9 +1087,37 @@ public final class LauncherSettingsActivity extends Activity {
                         MainActivity.applyLiveWallpaperChoice();
                         Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
                         refresh();
-                    } else if (which == aerialNextIdx) {
+                    } else if (which == aerialNextIdx || which == localVideoNextIdx) {
                         MainActivity.skipHomeAerial();
                         refresh();
+                    } else if (which == localVideoIdx) {
+                        if (!FeaturePrefs.localVideoAppliesToHome(FeaturePrefs.localVideoTarget(this))) {
+                            FeaturePrefs.setLocalVideoTarget(this, FeaturePrefs.LOCAL_VIDEO_TARGET_BOTH);
+                        }
+                        choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, LocalVideoCatalog.CHOICE_LOCAL_VIDEO).apply();
+                        Config.invalidateCache();
+                        changed();
+                        MainActivity.applyLiveWallpaperChoice();
+                        refresh();
+                        if (featureSettings != null && LocalVideoCatalog.scanAllVideos(this).isEmpty()) {
+                            featureSettings.openLocalVideoDialog();
+                        } else {
+                            Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                        }
+                    } else if (which == localPhotoNextIdx) {
+                        MainActivity.skipHomePhoto();
+                        refresh();
+                    } else if (which == localPhotoIdx) {
+                        choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, LocalPhotoCatalog.CHOICE_LOCAL_PHOTO).apply();
+                        Config.invalidateCache();
+                        changed();
+                        MainActivity.applyLiveWallpaperChoice();
+                        refresh();
+                        if (featureSettings != null && LocalPhotoCatalog.scanAllPhotos(this).isEmpty()) {
+                            featureSettings.openLocalPhotoDialog();
+                        } else {
+                            Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
+                        }
                     } else if (which == picsumIdx || which == picsumNextIdx) {
                         boolean forceNew = (which == picsumNextIdx) || !PicsumWallpapers.hasCached(this);
                         choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, PicsumWallpapers.CHOICE_PICSUM).apply();
@@ -1109,14 +1142,6 @@ public final class LauncherSettingsActivity extends Activity {
                         }
                     } else if (which == noneIdx) {
                         choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, "none").apply();
-                        Config.invalidateCache();
-                        changed();
-                        MainActivity.applyLiveWallpaperChoice();
-                        Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
-                        refresh();
-                    } else {
-                        choices.edit().putString(Config.WALLPAPER_CHOICE_KEY,
-                                images.get(which - extraTop).getName()).apply();
                         Config.invalidateCache();
                         changed();
                         MainActivity.applyLiveWallpaperChoice();
@@ -1224,6 +1249,8 @@ public final class LauncherSettingsActivity extends Activity {
         String wallpaperCurrent = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
         wallpaperChoice.setText(getString(R.string.wallpaper_state,
                 AerialCatalog.isChoiceAerial(wallpaperCurrent) ? getString(R.string.wallpaper_aerial)
+                        : LocalVideoCatalog.isChoiceLocalVideo(wallpaperCurrent) ? getString(R.string.wallpaper_local_video)
+                        : LocalPhotoCatalog.isChoiceLocalPhoto(wallpaperCurrent) ? getString(R.string.wallpaper_local_photo)
                         : PicsumWallpapers.isChoicePicsum(wallpaperCurrent) ? getString(R.string.wallpaper_picsum)
                         : "none".equals(wallpaperCurrent) ? getString(R.string.wallpaper_none)
                         : wallpaperCurrent != null ? wallpaperCurrent
@@ -1250,6 +1277,16 @@ public final class LauncherSettingsActivity extends Activity {
             startActivity(intent);
         } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == LauncherFeatureSettings.REQ_VIDEO_PERMISSION && featureSettings != null) {
+            featureSettings.onVideoPermissionResult();
+        } else if (requestCode == LauncherFeatureSettings.REQ_PHOTO_PERMISSION && featureSettings != null) {
+            featureSettings.onPhotoPermissionResult();
         }
     }
 

@@ -253,6 +253,12 @@ final class BackupManager {
                 root.put("quickSettingsOrder", ccOrder);
             }
 
+            // 8. Explicit Home additions & removals (controls which apps appear on Home vs App Library only)
+            Set<String> libAdded = LibraryApps.load(app);
+            Set<String> libRemoved = LibraryApps.loadRemoved(app);
+            root.put("libraryAppsTxt", LibraryApps.encode(libAdded));
+            root.put("libraryRemovedTxt", LibraryApps.encode(libRemoved));
+
             return (root.toString(2) + "\n").getBytes(StandardCharsets.UTF_8);
         } catch (JSONException e) {
             throw new IOException("Failed to build backup JSON: " + e.getMessage());
@@ -323,42 +329,66 @@ final class BackupManager {
             parts.add(featEntries.size() + " feature prefs");
         }
 
-        // 3. On-TV launcher_settings
+        // 3. On-TV launcher_settings (stamp current theme signature AFTER writing config.json so
+        // Config.syncThemeChoices() never mistakes the restored file timestamp for a fresh theme push
+        // and wipes columns=7 / rows / wallpaper / dock_opacity / clock_format!)
+        String currentThemeSig = Config.currentThemeSignature(app);
         Map<String, Object> launcherEntries = deserializePrefsMap(root.optJSONObject("launcherSettings"));
         if (!launcherEntries.isEmpty()) {
             SharedPreferences lp = app.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
             SharedPreferences.Editor ed = lp.edit().clear();
             applyMapToEditor(ed, launcherEntries);
+            ed.putString(Config.THEME_SIGNATURE_KEY, currentThemeSig);
             ed.putLong(Config.SETTINGS_REVISION_KEY, System.currentTimeMillis());
-            ed.apply();
+            ed.commit();
             parts.add(launcherEntries.size() + " layout prefs");
         } else {
             SharedPreferences lp = app.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
-            lp.edit().putLong(Config.SETTINGS_REVISION_KEY,
-                    lp.getLong(Config.SETTINGS_REVISION_KEY, 0L) + 1L).apply();
+            lp.edit()
+                    .putString(Config.THEME_SIGNATURE_KEY, currentThemeSig)
+                    .putLong(Config.SETTINGS_REVISION_KEY,
+                            lp.getLong(Config.SETTINGS_REVISION_KEY, 0L) + 1L)
+                    .commit();
         }
+        Config.invalidateCache();
 
         // 4. Folders
         if (root.has("foldersTxt")) {
             String foldersTxt = root.optString("foldersTxt", "");
             List<Folders.Folder> decoded = Folders.decode(foldersTxt);
-            if (!decoded.isEmpty()) {
-                Folders.save(app, decoded);
-                parts.add(decoded.size() + " folders");
-            }
+            Folders.save(app, decoded);
+            if (!decoded.isEmpty()) parts.add(decoded.size() + " folders");
         }
 
-        // 5. Home tile order
+        // 5. Explicit Home vs App Library visibility (library_apps.txt & library_home_removed.txt)
+        if (root.has("libraryAppsTxt") || root.has("libraryRemovedTxt")) {
+            Set<String> added = Collections.emptySet();
+            Set<String> removed = Collections.emptySet();
+            try {
+                added = LibraryApps.decode(root.optString("libraryAppsTxt", ""));
+            } catch (IllegalArgumentException ignored) {
+            }
+            try {
+                removed = LibraryApps.decode(root.optString("libraryRemovedTxt", ""));
+            } catch (IllegalArgumentException ignored) {
+            }
+            LibraryApps.replaceAll(app, added, removed);
+            parts.add("Home apps");
+        }
+
+        // 6. Home tile order (re-bind dock key to active restored Config so tile positions always apply!)
         if (root.has("orderTxt")) {
             String orderTxt = root.optString("orderTxt", "");
             Order decoded = Order.decode(orderTxt);
             if (decoded != null) {
-                Order.save(Order.file(app), decoded);
+                Config restoredCfg = Config.load(app);
+                Order rebound = new Order(Order.dockKey(restoredCfg.dockApps), decoded.keys, decoded.docked);
+                Order.save(Order.file(app), rebound);
                 parts.add("tile order");
             }
         }
 
-        // 6. App Library order
+        // 7. App Library order
         if (root.has("libraryOrder")) {
             String libOrder = root.optString("libraryOrder", "");
             app.getSharedPreferences(AppLibraryDialog.ORDER_PREFS, Context.MODE_PRIVATE)
@@ -366,7 +396,7 @@ final class BackupManager {
             parts.add("library order");
         }
 
-        // 7. Control Center tile order
+        // 8. Control Center tile order
         if (root.has("quickSettingsOrder")) {
             String ccOrder = root.optString("quickSettingsOrder", "");
             app.getSharedPreferences(QuickSettingsActivity.PREFS_NAME, Context.MODE_PRIVATE)

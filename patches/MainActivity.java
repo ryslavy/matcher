@@ -1500,7 +1500,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @SuppressWarnings("deprecation")
     private void openScreensaverAnimated() {
-        startActivity(new Intent(this, ClockActivity.class));
+        LocalAdbClient.launchConfiguredScreensaver(this);
         overridePendingTransition(0, 0);
     }
 
@@ -1651,7 +1651,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 markBackdropLayerAnimating(200L);
             }
         }
-        if (vinylDisc != null) vinylDisc.setLifecycleActive(!backdropBlurred);
         if (mediaTracker != null) mediaTracker.start();
         boolean safeMode = CrashWatchdog.isSafeModeActive(this);
         ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
@@ -1660,6 +1659,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
         homeBackdropBlurEnabled = !safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this);
         ExpressiveGlass.setHomeBackdropBlurEnabled(homeBackdropBlurEnabled);
+        syncVinylLifecycle();
         ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(this));
         ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
         ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(this));
@@ -1690,6 +1690,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         else if (wallpaperPlayer != null && !wallpaperPlayer.isAddonShmMirrorActive()) {
             wallpaperPlayer.clearHomeUiOverlay();
         }
+        syncVinylLifecycle();
         handler.postDelayed(minuteTick, MINUTE_MS);
         if (festive && lamp != null) {
             lamp.start();
@@ -3492,6 +3493,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
     }
 
+    static void skipHomePhoto() {
+        MainActivity inst = currentInstance;
+        if (inst == null || inst.isDestroyed() || inst.wallpaperPlayer == null) return;
+        inst.runOnUiThread(() -> {
+            if (!inst.isDestroyed() && inst.wallpaperPlayer != null) {
+                inst.wallpaperPlayer.skipLocalPhoto();
+            }
+        });
+    }
+
     static void refreshHomeAerialQuality() {
         MainActivity inst = currentInstance;
         if (inst == null || inst.isDestroyed() || inst.wallpaperPlayer == null) return;
@@ -3515,6 +3526,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 return;
             }
             inst.homeBackdropBlurEnabled = enabled;
+            inst.syncVinylLifecycle();
             if (inst.wallpaperPlayer != null) {
                 inst.wallpaperPlayer.refreshSharpnessIfNeeded(!enabled || ExpressiveGlass.isLiquidClear());
             }
@@ -3570,6 +3582,36 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 });
             }
         });
+    }
+
+    /** Live toggle from LauncherSettingsActivity: switches Home clock between Liquid Glass AGSL optics and luminous pearl text immediately. */
+    static void applyLiquidClockPreference(boolean enabled) {
+        MainActivity inst = currentInstance;
+        if (inst == null || inst.isDestroyed()) return;
+        inst.runOnUiThread(() -> {
+            if (inst.isDestroyed()) return;
+            View clk = inst.findViewById(R.id.clock);
+            if (clk instanceof LiquidClockView) {
+                ((LiquidClockView) clk).setLiquidEnabled(enabled, false);
+            }
+            if (clk instanceof TextView) {
+                ExpressiveGlass.applyLuminousTitle((TextView) clk, inst.density, true);
+            }
+            if (clk != null) clk.invalidate();
+            if (inst.wallpaperPlayer != null && inst.wallpaperPlayer.isAerialActive()) {
+                if (enabled) inst.wallpaperPlayer.refreshAerialSampleQualityIfChanged();
+                if (inst.backdropBlurred && inst.root != null) {
+                    inst.root.post(inst::refreshAerialUiOverlayIfActive);
+                }
+            }
+        });
+    }
+
+    private void syncVinylLifecycle() {
+        if (vinylDisc != null) {
+            vinylDisc.setLifecycleActive(FeaturePrefs.shouldVinylSpinForState(
+                    resumed, backdropBlurred, homeBackdropBlurEnabled));
+        }
     }
 
     /** Live toggle from LauncherSettingsActivity: updates ambient glow and blurred artwork wash (heroArt) behind the Dock immediately. */
@@ -3704,12 +3746,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         card.invalidate();
                     }
                 }
+                if (inst.adapter != null && inst.adapter.isOverflowDockActive()) {
+                    RecyclerView dockRv = inst.adapter.getDockRecyclerView();
+                    if (dockRv != null) {
+                        for (int i = 0, n = dockRv.getChildCount(); i < n; i++) {
+                            View card = dockRv.getChildAt(i).findViewById(R.id.card);
+                            if (card != null) {
+                                card.invalidateOutline();
+                                card.invalidate();
+                            }
+                        }
+                        dockRv.invalidate();
+                    }
+                }
                 if (inst.dockDecoration != null) inst.dockDecoration.invalidateBackdrop();
                 inst.grid.invalidate();
             }
             inst.invalidateTopButtons();
-            if (inst.adapter != null && !Folders.load(inst).isEmpty()) {
-                inst.reloadApps(false);
+            if (inst.adapter != null) {
+                inst.adapter.refreshFolderBanners();
             }
             View cur = inst.getCurrentFocus();
             if (cur != null) {
@@ -3718,6 +3773,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     inst.focusGlassOnControl(cur, false);
                 } else if (inst.glass != null && inst.grid != null && FocusRingController.isDescendantOf(cur, inst.grid)) {
                     inst.glass.setRadius(AppAdapter.cornerRadius(cur.getWidth(), inst.density));
+                    inst.glass.invalidate();
                 }
             }
             LauncherSettingsActivity.refreshGlassStyleIfOpen();
@@ -4078,10 +4134,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         backdropBlurred = blurred;
-        // Pause spinning vinyl & freeze in-flight Home animations while root is blurred; when unblurring,
-        // wait until backdropBlurVeilHost's dismiss fade ends before resuming vinyl so it never fights close.
+        // Pause spinning vinyl only when an opaque blur veil actually covers Home; when Home stays sharp
+        // behind floating popups (e.g. MediaMiniPlayerDialog), keep the vinyl disc spinning live.
         if (blurred) {
-            if (vinylDisc != null) vinylDisc.setLifecycleActive(false);
+            syncVinylLifecycle();
             if (springX != null) springX.cancel();
             if (springY != null) springY.cancel();
             if (glass != null) {
@@ -4160,8 +4216,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             } else {
                 fadeOutBackdropBlurVeil(true);
             }
-        } else if (!blurred && vinylDisc != null) {
-            vinylDisc.setLifecycleActive(resumed);
+        } else if (!blurred) {
+            syncVinylLifecycle();
         }
     }
 
@@ -4188,7 +4244,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     if (wallpaperPlayer != null && !wallpaperPlayer.isAddonShmMirrorActive()) {
                         wallpaperPlayer.clearHomeUiOverlay();
                     }
-                    if (vinylDisc != null) vinylDisc.setLifecycleActive(resumed);
+                    syncVinylLifecycle();
                 }
                 if (onHidden != null) onHidden.run();
             };
@@ -4208,7 +4264,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (wallpaperPlayer != null && !wallpaperPlayer.isAddonShmMirrorActive()) {
                     wallpaperPlayer.clearHomeUiOverlay();
                 }
-                if (vinylDisc != null) vinylDisc.setLifecycleActive(resumed);
+                syncVinylLifecycle();
             }
             if (onHidden != null) onHidden.run();
         }
@@ -4343,6 +4399,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (mediaMiniPlayer == ref[0]) mediaMiniPlayer = null;
                 if (openPopup == ref[0].popup) openPopup = null;
                 updateBackdropBlur();
+                syncVinylLifecycle();
                 if (btnMedia != null && btnMedia.getVisibility() == View.VISIBLE) btnMedia.requestFocus();
                 else restoreFocus();
             });

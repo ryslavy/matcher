@@ -70,6 +70,7 @@ final class RemoteMapperDialog {
     private final TextView subtitleView;
     private final LinearLayout contentList;
     private final ScrollView scrollView;
+    @Nullable private final FocusRingController ringController;
     private boolean dismissing;
     private int mode = MODE_LIST;
 
@@ -116,6 +117,9 @@ final class RemoteMapperDialog {
 
         scrollView = new ScrollView(activity);
         scrollView.setVerticalScrollBarEnabled(false);
+        scrollView.setFocusable(false);
+        scrollView.setFocusableInTouchMode(false);
+        scrollView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         scrollView.setClipChildren(false);
         scrollView.setClipToPadding(false);
         scrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -132,6 +136,7 @@ final class RemoteMapperDialog {
         final int dialogPad = FocusRingController.wrapInsetPx(density);
 
         FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        ringController = FocusRingController.controllerOf(ringHost);
         keyHost = new FrameLayout(activity) {
             @Override
             public boolean dispatchKeyEvent(KeyEvent event) {
@@ -247,6 +252,7 @@ final class RemoteMapperDialog {
         titleView.setText(R.string.rm_title);
         boolean serviceActive = HomeKeyService.running != null || InputKeyService.running != null;
         subtitleView.setText(serviceActive ? R.string.rm_subtitle_ready : R.string.rm_subtitle_need_a11y);
+        if (ringController != null) ringController.setSuppressed(true);
         contentList.removeAllViews();
         scrollView.scrollTo(0, 0);
 
@@ -298,6 +304,7 @@ final class RemoteMapperDialog {
         mode = MODE_CAPTURE;
         titleView.setText(R.string.rm_capture_title);
         subtitleView.setText(R.string.rm_capture_hint);
+        if (ringController != null) ringController.setSuppressed(true);
         contentList.removeAllViews();
         scrollView.scrollTo(0, 0);
 
@@ -363,6 +370,7 @@ final class RemoteMapperDialog {
         mode = MODE_EDIT;
         titleView.setText(editKeyLabel);
         subtitleView.setText(activity.getString(R.string.rm_edit_subtitle, editKeyToken));
+        if (ringController != null) ringController.setSuppressed(true);
         contentList.removeAllViews();
         scrollView.scrollTo(0, 0);
 
@@ -405,6 +413,7 @@ final class RemoteMapperDialog {
                 : (slot == 1 ? R.string.rm_slot_double : R.string.rm_slot_hold);
         titleView.setText(slotName);
         subtitleView.setText(editKeyLabel);
+        if (ringController != null) ringController.setSuppressed(true);
         contentList.removeAllViews();
         scrollView.scrollTo(0, 0);
 
@@ -493,8 +502,15 @@ final class RemoteMapperDialog {
             focusTarget.requestFocus();
             focusTarget.post(() -> {
                 ExpressiveGlass.invalidateLiquidPanels(box);
-                focusTarget.requestFocus();
+                if (!focusTarget.isFocused()) focusTarget.requestFocus();
+                if (ringController != null) {
+                    ringController.setSuppressed(false);
+                    if (focusTarget.isAttachedToWindow()) ringController.moveTo(focusTarget, false);
+                }
             });
+        } else if (ringController != null) {
+            ringController.setSuppressed(false);
+            ringController.hide();
         }
     }
 

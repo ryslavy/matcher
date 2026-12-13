@@ -33,6 +33,8 @@ import java.security.PublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import javax.crypto.Cipher;
@@ -375,8 +377,22 @@ final class LocalAdbClient implements Closeable {
         adb.shell("sync");
     }
 
-    static final String DEFAULT_GOOGLE_DREAM = "com.google.android.apps.tv.dreamx/.DreamService";
+    static final String DEFAULT_GOOGLE_DREAM = "com.google.android.apps.tv.dreamx/.service.Backdrop";
     private static final Pattern SAFE_COMPONENT = Pattern.compile("^[a-zA-Z0-9._]{2,120}/[a-zA-Z0-9._$]{2,120}$");
+
+    static final class ScreensaverOption {
+        final String component;
+        final String label;
+        final String packageName;
+        final boolean isMatcher;
+
+        ScreensaverOption(String component, String label, String packageName, boolean isMatcher) {
+            this.component = component;
+            this.label = label;
+            this.packageName = packageName;
+            this.isMatcher = isMatcher;
+        }
+    }
 
     static boolean isMatcherScreensaverComponent(@Nullable String active, @Nullable String myPkg) {
         if (active == null || myPkg == null || myPkg.isEmpty()) return false;
@@ -387,12 +403,134 @@ final class LocalAdbClient implements Closeable {
                 || t.contains(myPkg + "/" + myPkg + ".ClockDream");
     }
 
-    static boolean isMatcherDefaultScreensaver(Context ctx) {
+    static boolean matchesScreensaverComponent(@Nullable String active, @Nullable String candidate) {
+        if (active == null || candidate == null) return false;
+        String a = active.trim();
+        String c = candidate.trim();
+        if (a.isEmpty() || c.isEmpty()) return false;
+        if (a.equals(c)) return true;
+        // Compare normalized flattened ComponentName (handles short pkg/.Cls vs full pkg/pkg.Cls)
+        String na = normalizeComponentString(a);
+        String nc = normalizeComponentString(c);
+        return !na.isEmpty() && na.equals(nc);
+    }
+
+    static String normalizeComponentString(@Nullable String raw) {
+        if (raw == null) return "";
+        String t = raw.trim();
+        int comma = t.indexOf(',');
+        if (comma >= 0) t = t.substring(0, comma).trim();
+        int slash = t.indexOf('/');
+        if (slash <= 0 || slash >= t.length() - 1) return t;
+        String pkg = t.substring(0, slash);
+        String cls = t.substring(slash + 1);
+        if (cls.startsWith(".")) cls = pkg + cls;
+        return pkg + "/" + cls;
+    }
+
+    static String activeSystemScreensaverComponent(Context ctx) {
         try {
             String cur = android.provider.Settings.Secure.getString(
                     ctx.getContentResolver(), "screensaver_components");
-            return isMatcherScreensaverComponent(cur, ctx.getPackageName());
+            return cur == null ? "" : cur.trim();
         } catch (RuntimeException ignored) {
+            return "";
+        }
+    }
+
+    static boolean isMatcherDefaultScreensaver(Context ctx) {
+        return isMatcherScreensaverComponent(activeSystemScreensaverComponent(ctx), ctx.getPackageName());
+    }
+
+    /** Lists every installed Android TV / Google TV DreamService screensaver (Matcher, Google Ambient, user apps). */
+    static List<ScreensaverOption> listInstalledScreensavers(Context ctx) {
+        android.content.pm.PackageManager pm = ctx.getPackageManager();
+        String myPkg = ctx.getPackageName();
+        List<android.content.pm.ResolveInfo> services = pm.queryIntentServices(
+                new android.content.Intent("android.service.dreams.DreamService"),
+                android.content.pm.PackageManager.GET_META_DATA);
+        List<ScreensaverOption> out = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        if (services != null) {
+            for (android.content.pm.ResolveInfo ri : services) {
+                if (ri == null || ri.serviceInfo == null) continue;
+                String pkg = ri.serviceInfo.packageName;
+                String cls = ri.serviceInfo.name;
+                if (pkg == null || cls == null || pkg.isEmpty() || cls.isEmpty()) continue;
+                android.content.ComponentName cn = new android.content.ComponentName(pkg, cls);
+                String norm = normalizeComponentString(cn.flattenToString());
+                if (!seen.add(norm)) continue;
+                String flat = cn.flattenToShortString();
+                boolean isMatcher = myPkg.equals(pkg);
+                String label = "";
+                try {
+                    CharSequence svcLabel = ri.loadLabel(pm);
+                    if (svcLabel != null) label = svcLabel.toString().trim();
+                } catch (RuntimeException ignored) {
+                }
+                if (label.isEmpty() || label.equals(cls)) {
+                    try {
+                        CharSequence appLabel = pm.getApplicationLabel(ri.serviceInfo.applicationInfo);
+                        if (appLabel != null) label = appLabel.toString().trim();
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+                if (label.isEmpty()) label = pkg;
+                out.add(new ScreensaverOption(flat, label, pkg, isMatcher));
+            }
+        }
+        out.sort((a, b) -> {
+            if (a.isMatcher != b.isMatcher) return a.isMatcher ? -1 : 1;
+            return a.label.compareToIgnoreCase(b.label);
+        });
+        return out;
+    }
+
+    /** Human-readable name of the currently active system screensaver (or null if unknown). */
+    @Nullable
+    static String activeScreensaverLabel(Context ctx) {
+        String active = activeSystemScreensaverComponent(ctx);
+        if (active.isEmpty()) return null;
+        for (ScreensaverOption opt : listInstalledScreensavers(ctx)) {
+            if (matchesScreensaverComponent(active, opt.component)) {
+                return opt.label;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Launches the user's configured screensaver from manual triggers (Back on Home, Control Center,
+     * remote button, or Home idle timer). Respects any third-party or custom DreamService chosen in
+     * Android System Settings or Matcher's screensaver picker unless the user explicitly selected
+     * "Always Matcher".
+     */
+    static boolean launchConfiguredScreensaver(Context ctx) {
+        boolean forceMatcher = FeaturePrefs.SAVER_LAUNCH_MATCHER.equals(FeaturePrefs.screensaverLaunchMode(ctx));
+        if (!forceMatcher && !isMatcherDefaultScreensaver(ctx)) {
+            String active = activeSystemScreensaverComponent(ctx);
+            if (!active.isEmpty()) {
+                android.content.Intent somn = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                        .setClassName("com.android.systemui", "com.android.systemui.Somnambulator")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (tryStartActivity(ctx, somn)) return true;
+                android.content.Intent sleep = new android.content.Intent("com.google.android.pano.action.SLEEP")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (tryStartActivity(ctx, sleep)) return true;
+            }
+        }
+        android.content.Intent clock = new android.content.Intent(ctx, ClockActivity.class);
+        if (!(ctx instanceof android.app.Activity)) {
+            clock.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        return tryStartActivity(ctx, clock);
+    }
+
+    private static boolean tryStartActivity(Context ctx, android.content.Intent intent) {
+        try {
+            ctx.startActivity(intent);
+            return true;
+        } catch (android.content.ActivityNotFoundException | SecurityException ignored) {
             return false;
         }
     }
@@ -414,25 +552,30 @@ final class LocalAdbClient implements Closeable {
     static void setDefaultScreensaver(Context ctx, boolean useMatcher, @Nullable ApprovalListener approval)
             throws IOException {
         String myPkg = ctx.getPackageName();
-        String matcherDream = myPkg + "/.ClockDream";
-        String current = "";
-        try {
-            String v = android.provider.Settings.Secure.getString(
-                    ctx.getContentResolver(), "screensaver_components");
-            if (v != null) current = v.trim();
-        } catch (RuntimeException ignored) {
-        }
-        if (useMatcher && !current.isEmpty() && !isMatcherScreensaverComponent(current, myPkg)
-                && SAFE_COMPONENT.matcher(current).matches()) {
-            FeaturePrefs.setLastSystemScreensaver(ctx, current);
-        }
         String target;
         if (useMatcher) {
-            target = matcherDream;
+            target = myPkg + "/.ClockDream";
         } else {
             String saved = FeaturePrefs.lastSystemScreensaver(ctx);
             target = (!saved.isEmpty() && SAFE_COMPONENT.matcher(saved).matches())
                     ? saved : DEFAULT_GOOGLE_DREAM;
+        }
+        setSystemScreensaverComponent(ctx, target, approval);
+    }
+
+    /** Sets any installed {@link android.service.dreams.DreamService} component as the system screensaver. */
+    static void setSystemScreensaverComponent(Context ctx, String targetComponent, @Nullable ApprovalListener approval)
+            throws IOException {
+        String target = targetComponent != null ? targetComponent.trim() : "";
+        if (!SAFE_COMPONENT.matcher(target).matches()) {
+            throw new IOException("Invalid screensaver component: " + target);
+        }
+        String myPkg = ctx.getPackageName();
+        String current = activeSystemScreensaverComponent(ctx);
+        if (isMatcherScreensaverComponent(target, myPkg)
+                && !current.isEmpty() && !isMatcherScreensaverComponent(current, myPkg)
+                && SAFE_COMPONENT.matcher(current).matches()) {
+            FeaturePrefs.setLastSystemScreensaver(ctx, current);
         }
         if (ctx.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS)
                 == android.content.pm.PackageManager.PERMISSION_GRANTED) {

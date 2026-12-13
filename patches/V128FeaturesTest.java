@@ -440,4 +440,202 @@ public class V128FeaturesTest {
         assertEquals(1f, AppLibraryDialog.cardAlphaFor(true, "a", "a", true), 1e-4f);
         assertEquals(0.44f, AppLibraryDialog.cardAlphaFor(true, "a", "b", false), 1e-4f);
     }
+
+    @Test
+    public void diagnosticsIncludesAllNineOfficialAddonsIncludingRadio() {
+        assertEquals(9, SystemDiagnostics.OFFICIAL_ADDONS.length);
+        boolean foundRadio = false;
+        for (SystemDiagnostics.AddonSpec spec : SystemDiagnostics.OFFICIAL_ADDONS) {
+            if ("radio".equals(spec.id) && LocalAdbClient.ADDON_RADIO_PKG.equals(spec.packageName)) {
+                foundRadio = true;
+            }
+        }
+        assertTrue("OFFICIAL_ADDONS must include Matcher Radio", foundRadio);
+    }
+
+    @Test
+    public void controlCenterWrapsHeaderShortcutStripForFourOrFiveIcons() {
+        assertFalse(FeaturePrefs.shouldWrapControlCenterShortcuts(1, false));
+        assertFalse(FeaturePrefs.shouldWrapControlCenterShortcuts(3, false));
+        assertTrue(FeaturePrefs.shouldWrapControlCenterShortcuts(4, false));
+        assertTrue(FeaturePrefs.shouldWrapControlCenterShortcuts(5, false));
+        assertFalse(FeaturePrefs.shouldWrapControlCenterShortcuts(2, true));
+        assertTrue(FeaturePrefs.shouldWrapControlCenterShortcuts(3, true));
+    }
+
+    @Test
+    public void recentsGridColumnsAndPrefsNormalizeCleanly() {
+        assertEquals(1, RecentsDialog.gridColumnsForCount(1));
+        assertEquals(2, RecentsDialog.gridColumnsForCount(2));
+        assertEquals(3, RecentsDialog.gridColumnsForCount(3));
+        assertEquals(4, RecentsDialog.gridColumnsForCount(4));
+        assertEquals(4, RecentsDialog.gridColumnsForCount(12));
+
+        assertEquals(FeaturePrefs.RECENTS_LAYOUT_CAROUSEL, FeaturePrefs.normalizeRecentsLayout(null));
+        assertEquals(FeaturePrefs.RECENTS_LAYOUT_CAROUSEL, FeaturePrefs.normalizeRecentsLayout("unknown"));
+        assertEquals(FeaturePrefs.RECENTS_LAYOUT_GRID, FeaturePrefs.normalizeRecentsLayout("GRID"));
+
+        assertEquals(FeaturePrefs.SAVER_LAUNCH_SYSTEM, FeaturePrefs.normalizeScreensaverLaunchMode(null));
+        assertEquals(FeaturePrefs.SAVER_LAUNCH_MATCHER, FeaturePrefs.normalizeScreensaverLaunchMode("matcher"));
+    }
+
+    @Test
+    public void screensaverComponentNormalizationMatchesShortAndFullClassNames() {
+        assertTrue(LocalAdbClient.matchesScreensaverComponent(
+                "com.example.saver/.MyDream", "com.example.saver/com.example.saver.MyDream"));
+        assertTrue(LocalAdbClient.matchesScreensaverComponent(
+                "com.google.android.apps.tv.dreamx/.service.Backdrop,extra",
+                "com.google.android.apps.tv.dreamx/com.google.android.apps.tv.dreamx.service.Backdrop"));
+        assertFalse(LocalAdbClient.matchesScreensaverComponent(
+                "com.gathin.tvhome/.ClockDream", "com.example.saver/.MyDream"));
+    }
+
+    @Test
+    public void localVideoCatalogFiltersUsbAndLocalPlaylistsCleanly() {
+        assertTrue(LocalVideoCatalog.isSupportedVideoName("Ocean_4K.mp4"));
+        assertTrue(LocalVideoCatalog.isSupportedVideoName("alpine.MOV"));
+        assertTrue(LocalVideoCatalog.isSupportedVideoName("clip.mkv"));
+        assertTrue(LocalVideoCatalog.isSupportedVideoName("clip.webm"));
+        assertFalse(LocalVideoCatalog.isSupportedVideoName("._hidden.mp4"));
+        assertFalse(LocalVideoCatalog.isSupportedVideoName("poster.jpg"));
+
+        assertEquals("Ocean 4K", LocalVideoCatalog.displayTitleForFileName("/storage/ABCD/Ocean_4K.mp4"));
+        assertTrue(LocalVideoCatalog.isRemovablePath("/storage/1234-ABCD/Videos/clip.mp4"));
+        assertFalse(LocalVideoCatalog.isRemovablePath("/storage/emulated/0/Movies/clip.mp4"));
+
+        List<LocalVideoCatalog.VideoEntry> all = java.util.Arrays.asList(
+                new LocalVideoCatalog.VideoEntry("/storage/emulated/0/Movies/a.mp4", "Alpha", "/storage/emulated/0/Movies", "Movies", false, false),
+                new LocalVideoCatalog.VideoEntry("/storage/USB1/Aerials/b.mp4", "Beta", "/storage/USB1/Aerials", "USB: Aerials", false, true),
+                new LocalVideoCatalog.VideoEntry("/storage/USB1/Aerials/c.mkv", "Gamma", "/storage/USB1/Aerials", "USB: Aerials", false, true)
+        );
+        List<LocalVideoCatalog.FolderGroup> folders = LocalVideoCatalog.groupFolders(all);
+        assertEquals(2, folders.size());
+        assertTrue("USB folder sorts first", folders.get(0).isRemovable);
+        assertEquals(2, folders.get(0).count);
+
+        List<LocalVideoCatalog.VideoEntry> dirOnly = LocalVideoCatalog.filterPlaylist(all, LocalVideoCatalog.PREFIX_DIR + "/storage/USB1/Aerials");
+        assertEquals(2, dirOnly.size());
+        List<LocalVideoCatalog.VideoEntry> single = LocalVideoCatalog.filterPlaylist(all, LocalVideoCatalog.PREFIX_URI + "/storage/USB1/Aerials/b.mp4");
+        assertEquals(1, single.size());
+        assertEquals("Beta", single.get(0).title);
+        // Unplugged USB URI falls back gracefully to remaining videos
+        List<LocalVideoCatalog.VideoEntry> fallback = LocalVideoCatalog.filterPlaylist(all, LocalVideoCatalog.PREFIX_URI + "/storage/GONE/x.mp4");
+        assertEquals(3, fallback.size());
+
+        LocalVideoCatalog.VideoEntry nextSeq = LocalVideoCatalog.pickNextFromList(
+                dirOnly, "/storage/USB1/Aerials/b.mp4", FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL, new java.util.Random(1));
+        org.junit.Assert.assertNotNull(nextSeq);
+        assertEquals("Gamma", nextSeq.title);
+    }
+
+    @Test
+    public void vinylDiscStaysSpinningOverSharpHomeWhenMiniPlayerIsOpen() {
+        assertTrue(FeaturePrefs.shouldVinylSpinForState(true, false, true));
+        assertTrue(FeaturePrefs.shouldVinylSpinForState(true, false, false));
+        // Sharp Home (backdrop blur OFF): popup (MediaMiniPlayerDialog) keeps vinyl spinning live
+        assertTrue(FeaturePrefs.shouldVinylSpinForState(true, true, false));
+        // Opaque full-screen blur veil covering Home: pause vinyl until veil clears
+        assertFalse(FeaturePrefs.shouldVinylSpinForState(true, true, true));
+        // Paused Home activity: always off
+        assertFalse(FeaturePrefs.shouldVinylSpinForState(false, false, false));
+        assertFalse(FeaturePrefs.shouldVinylSpinForState(false, true, false));
+    }
+
+    @Test
+    public void librarySortTogglesAlphaAndInstallDateBidirectionally() {
+        assertEquals(LibraryApps.SORT_AZ, LibraryApps.nextAlphaSortMode(""));
+        assertEquals(LibraryApps.SORT_ZA, LibraryApps.nextAlphaSortMode(LibraryApps.SORT_AZ));
+        assertEquals(LibraryApps.SORT_AZ, LibraryApps.nextAlphaSortMode(LibraryApps.SORT_ZA));
+        assertEquals(LibraryApps.SORT_AZ, LibraryApps.nextAlphaSortMode(LibraryApps.SORT_DATE_DESC));
+
+        assertEquals(LibraryApps.SORT_DATE_DESC, LibraryApps.nextDateSortMode(""));
+        assertEquals(LibraryApps.SORT_DATE_ASC, LibraryApps.nextDateSortMode(LibraryApps.SORT_DATE_DESC));
+        assertEquals(LibraryApps.SORT_DATE_DESC, LibraryApps.nextDateSortMode(LibraryApps.SORT_DATE_ASC));
+        assertEquals(LibraryApps.SORT_DATE_DESC, LibraryApps.nextDateSortMode(LibraryApps.SORT_AZ));
+
+        java.text.Collator col = java.text.Collator.getInstance(java.util.Locale.US);
+        assertTrue(LibraryApps.compareAlpha("Alpha", "a", "Zeta", "z", true, col) < 0);
+        assertTrue(LibraryApps.compareAlpha("Alpha", "a", "Zeta", "z", false, col) > 0);
+
+        // Newest first puts larger timestamp earlier; oldest first puts smaller timestamp earlier
+        assertTrue(LibraryApps.compareInstallDate(2000L, "Alpha", "a", 1000L, "Beta", "b", true, col) < 0);
+        assertTrue(LibraryApps.compareInstallDate(2000L, "Alpha", "a", 1000L, "Beta", "b", false, col) > 0);
+        // Equal install timestamps tie-break cleanly A-Z
+        assertTrue(LibraryApps.compareInstallDate(1000L, "Alpha", "a", 1000L, "Beta", "b", true, col) < 0);
+        assertTrue(LibraryApps.compareInstallDate(1000L, "Alpha", "a", 1000L, "Beta", "b", false, col) < 0);
+
+        // Recents grid hides single-app footer buttons; carousel keeps them
+        assertTrue(RecentsDialog.showSingleAppFooterActions(false));
+        assertFalse(RecentsDialog.showSingleAppFooterActions(true));
+    }
+
+    @Test
+    public void localPhotoCatalogAndQrMediaUploadValidationWorkCleanly() {
+        assertTrue(LocalPhotoCatalog.isSupportedImageName("sunset_4k.jpg"));
+        assertTrue(LocalPhotoCatalog.isSupportedImageName("Alpine.JPEG"));
+        assertTrue(LocalPhotoCatalog.isSupportedImageName("minimal.png"));
+        assertTrue(LocalPhotoCatalog.isSupportedImageName("fjord.webp"));
+        assertFalse(LocalPhotoCatalog.isSupportedImageName(".hidden.jpg"));
+        assertFalse(LocalPhotoCatalog.isSupportedImageName("clip.mp4"));
+
+        assertEquals(5, FeaturePrefs.nextLocalPhotoIntervalMinutes(0));
+        assertEquals(15, FeaturePrefs.nextLocalPhotoIntervalMinutes(5));
+        assertEquals(30, FeaturePrefs.nextLocalPhotoIntervalMinutes(15));
+        assertEquals(60, FeaturePrefs.nextLocalPhotoIntervalMinutes(30));
+        assertEquals(180, FeaturePrefs.nextLocalPhotoIntervalMinutes(60));
+        assertEquals(1440, FeaturePrefs.nextLocalPhotoIntervalMinutes(180));
+        assertEquals(0, FeaturePrefs.nextLocalPhotoIntervalMinutes(1440));
+        assertEquals(15, FeaturePrefs.normalizeLocalPhotoInterval(999));
+
+        List<LocalPhotoCatalog.PhotoEntry> all = java.util.Arrays.asList(
+                new LocalPhotoCatalog.PhotoEntry("/storage/emulated/0/Pictures/a.jpg", "Alpha", "/storage/emulated/0/Pictures", "Pictures", false, false, 1L),
+                new LocalPhotoCatalog.PhotoEntry("/storage/USB1/Wallpapers/b.png", "Beta", "/storage/USB1/Wallpapers", "USB: Wallpapers", false, true, 2L),
+                new LocalPhotoCatalog.PhotoEntry("/storage/USB1/Wallpapers/c.webp", "Gamma", "/storage/USB1/Wallpapers", "USB: Wallpapers", false, true, 3L)
+        );
+        List<LocalPhotoCatalog.FolderGroup> folders = LocalPhotoCatalog.groupFolders(all);
+        assertEquals(2, folders.size());
+        assertTrue("USB photo folder sorts first", folders.get(0).isRemovable);
+        assertEquals(2, folders.get(0).count);
+
+        List<LocalPhotoCatalog.PhotoEntry> dirOnly = LocalPhotoCatalog.filterPlaylist(all, LocalPhotoCatalog.PREFIX_DIR + "/storage/USB1/Wallpapers");
+        assertEquals(2, dirOnly.size());
+        LocalPhotoCatalog.PhotoEntry nextSeq = LocalPhotoCatalog.pickNextFromList(
+                dirOnly, "/storage/USB1/Wallpapers/b.png", FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL, new java.util.Random(1));
+        org.junit.Assert.assertNotNull(nextSeq);
+        assertEquals("Gamma", nextSeq.title);
+
+        // Video container magic validation (MP4 ftyp & MKV/WebM EBML)
+        byte[] mp4Head = new byte[]{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'};
+        byte[] mkvHead = new byte[]{0x1A, 0x45, (byte) 0xDF, (byte) 0xA3, 0x01, 0, 0, 0, 0, 0, 0, 0};
+        byte[] bogus = new byte[]{'H', 'E', 'L', 'L', 'O', ' ', 'W', 'O', 'R', 'L', 'D', '!'};
+        assertTrue(LocalVideoCatalog.isValidVideoMagic(mp4Head));
+        assertTrue(LocalVideoCatalog.isValidVideoMagic(mkvHead));
+        assertFalse(LocalVideoCatalog.isValidVideoMagic(bogus));
+
+        // QR filename sanitizer & path-traversal rejection
+        assertEquals("my_video.mp4", QrConfigServer.sanitizeMediaFilename("../../my?video.MP4", "vid", ".mp4", false));
+        assertEquals("sunset.webp", QrConfigServer.sanitizeMediaFilename("C:\\Users\\a\\sunset.WEBP", "photo", ".jpg", true));
+        assertEquals("hidden.jpg", QrConfigServer.sanitizeMediaFilename("..hidden.exe", "photo", ".jpg", true));
+        assertEquals("photo.jpg", QrConfigServer.sanitizeMediaFilename("...", "photo", ".jpg", true));
+        assertTrue(QrConfigServer.isSafeStoredName(QrConfigServer.sanitizeMediaFilename("a..b..c.mp4", "vid", ".mp4", false)));
+        assertTrue(QrConfigServer.isSafeStoredName("ocean-4k.mp4"));
+        assertFalse(QrConfigServer.isSafeStoredName("../secret.json"));
+        assertFalse(QrConfigServer.isSafeStoredName(".hidden"));
+        assertFalse(QrConfigServer.isSafeStoredName("sub/file.jpg"));
+
+        // Local video placement target (Home & Screensaver / Home only / Screensaver only / Off)
+        assertEquals(FeaturePrefs.LOCAL_VIDEO_TARGET_HOME, FeaturePrefs.nextLocalVideoTarget(FeaturePrefs.LOCAL_VIDEO_TARGET_BOTH));
+        assertEquals(FeaturePrefs.LOCAL_VIDEO_TARGET_SCREENSAVER, FeaturePrefs.nextLocalVideoTarget(FeaturePrefs.LOCAL_VIDEO_TARGET_HOME));
+        assertEquals(FeaturePrefs.LOCAL_VIDEO_TARGET_OFF, FeaturePrefs.nextLocalVideoTarget(FeaturePrefs.LOCAL_VIDEO_TARGET_SCREENSAVER));
+        assertEquals(FeaturePrefs.LOCAL_VIDEO_TARGET_BOTH, FeaturePrefs.nextLocalVideoTarget(FeaturePrefs.LOCAL_VIDEO_TARGET_OFF));
+        assertTrue(FeaturePrefs.localVideoAppliesToHome(FeaturePrefs.LOCAL_VIDEO_TARGET_BOTH));
+        assertTrue(FeaturePrefs.localVideoAppliesToHome(FeaturePrefs.LOCAL_VIDEO_TARGET_HOME));
+        assertFalse(FeaturePrefs.localVideoAppliesToHome(FeaturePrefs.LOCAL_VIDEO_TARGET_SCREENSAVER));
+        assertFalse(FeaturePrefs.localVideoAppliesToHome(FeaturePrefs.LOCAL_VIDEO_TARGET_OFF));
+        assertTrue(FeaturePrefs.shouldScreensaverUseLocalVideo(FeaturePrefs.LOCAL_VIDEO_TARGET_SCREENSAVER, false));
+        assertTrue(FeaturePrefs.shouldScreensaverUseLocalVideo(FeaturePrefs.LOCAL_VIDEO_TARGET_BOTH, true));
+        assertFalse(FeaturePrefs.shouldScreensaverUseLocalVideo(FeaturePrefs.LOCAL_VIDEO_TARGET_BOTH, false));
+        assertFalse(FeaturePrefs.shouldScreensaverUseLocalVideo(FeaturePrefs.LOCAL_VIDEO_TARGET_HOME, true));
+        assertFalse(FeaturePrefs.shouldScreensaverUseLocalVideo(FeaturePrefs.LOCAL_VIDEO_TARGET_OFF, true));
+    }
 }

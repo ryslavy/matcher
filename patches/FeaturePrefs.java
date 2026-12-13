@@ -135,10 +135,33 @@ final class FeaturePrefs {
     static final String KEY_WEATHER_ADDON_CITY = "weather_addon_city_cache";
     static final String KEY_WEATHER_ADDON_LAT = "weather_addon_lat_cache";
     static final String KEY_WEATHER_ADDON_LON = "weather_addon_lon_cache";
+    static final String KEY_RECENTS_LAYOUT = "recents_layout";
+    static final String KEY_SCREENSAVER_LAUNCH_MODE = "screensaver_launch_mode";
+    static final String KEY_LOCAL_VIDEO_SOURCE = "local_video_source";
+    static final String KEY_LOCAL_VIDEO_ORDER = "local_video_order";
+    static final String KEY_LOCAL_VIDEO_SCREENSAVER = "local_video_screensaver";
+    static final String KEY_LOCAL_VIDEO_TARGET = "local_video_target";
+    static final String KEY_LOCAL_PHOTO_SOURCE = "local_photo_source";
+    static final String KEY_LOCAL_PHOTO_ORDER = "local_photo_order";
+    static final String KEY_LOCAL_PHOTO_INTERVAL = "local_photo_interval_min";
     static final String KEY_REVISION = "feature_prefs_rev";
 
     static final String PILL_STYLE_ROUND = "round";
     static final String PILL_STYLE_WIDE = "wide";
+
+    static final String RECENTS_LAYOUT_CAROUSEL = "carousel";
+    static final String RECENTS_LAYOUT_GRID = "grid";
+
+    static final String SAVER_LAUNCH_SYSTEM = "system";
+    static final String SAVER_LAUNCH_MATCHER = "matcher";
+
+    static final String LOCAL_VIDEO_ORDER_SHUFFLE = "shuffle";
+    static final String LOCAL_VIDEO_ORDER_SEQUENTIAL = "sequential";
+
+    static final String LOCAL_VIDEO_TARGET_BOTH = "both";
+    static final String LOCAL_VIDEO_TARGET_HOME = "home";
+    static final String LOCAL_VIDEO_TARGET_SCREENSAVER = "screensaver";
+    static final String LOCAL_VIDEO_TARGET_OFF = "off";
 
     static final String ICON_PLACE_HOME = "home";
     static final String ICON_PLACE_CC = "cc";
@@ -404,6 +427,11 @@ final class FeaturePrefs {
         return ICON_PLACE_CC.equals(placement) || ICON_PLACE_BOTH.equals(placement);
     }
 
+    /** Wraps Control Center's header shortcut strip onto its own row when 4–5 icons (or 3+ with VPN) would crowd the clock. */
+    static boolean shouldWrapControlCenterShortcuts(int shortcutCount, boolean vpnActive) {
+        return shortcutCount >= 4 || (vpnActive && shortcutCount >= 3);
+    }
+
     static String iconPlacementInputs(Context ctx, boolean themeShowInputs) {
         String fallback = themeShowInputs ? ICON_PLACE_HOME : ICON_PLACE_HIDDEN;
         return normalizeIconPlacement(prefs(ctx).getString(KEY_ICON_PLACE_INPUTS, ""), fallback);
@@ -472,6 +500,196 @@ final class FeaturePrefs {
         else ed.putString(KEY_MEDIA_MINI_PLAYER_MODE, normalizeMediaMiniPlayerMode(clean));
         ed.apply();
         bumpRevision(ctx);
+    }
+
+    /**
+     * Pure rule for when the top-bar vinyl disc should tick:
+     * keep spinning whenever Home is resumed and NOT hidden behind an opaque full-screen backdrop blur veil
+     * (so opening MediaMiniPlayerDialog or another popup over sharp Home keeps the vinyl disc spinning live).
+     */
+    static boolean shouldVinylSpinForState(boolean resumed, boolean backdropBlurred, boolean homeBackdropBlurEnabled) {
+        return resumed && !(backdropBlurred && homeBackdropBlurEnabled);
+    }
+
+    static String normalizeRecentsLayout(@Nullable String raw) {
+        if (raw == null) return RECENTS_LAYOUT_CAROUSEL;
+        return RECENTS_LAYOUT_GRID.equalsIgnoreCase(raw.trim()) ? RECENTS_LAYOUT_GRID : RECENTS_LAYOUT_CAROUSEL;
+    }
+
+    static String recentsLayout(Context ctx) {
+        return normalizeRecentsLayout(prefs(ctx).getString(KEY_RECENTS_LAYOUT, RECENTS_LAYOUT_CAROUSEL));
+    }
+
+    static boolean isRecentsGrid(Context ctx) {
+        return RECENTS_LAYOUT_GRID.equals(recentsLayout(ctx));
+    }
+
+    static void setRecentsLayout(Context ctx, @Nullable String layout) {
+        prefs(ctx).edit().putString(KEY_RECENTS_LAYOUT, normalizeRecentsLayout(layout)).apply();
+        bumpRevision(ctx);
+    }
+
+    static String normalizeScreensaverLaunchMode(@Nullable String raw) {
+        if (raw == null) return SAVER_LAUNCH_SYSTEM;
+        return SAVER_LAUNCH_MATCHER.equalsIgnoreCase(raw.trim()) ? SAVER_LAUNCH_MATCHER : SAVER_LAUNCH_SYSTEM;
+    }
+
+    static String screensaverLaunchMode(Context ctx) {
+        return normalizeScreensaverLaunchMode(prefs(ctx).getString(KEY_SCREENSAVER_LAUNCH_MODE, SAVER_LAUNCH_SYSTEM));
+    }
+
+    static void setScreensaverLaunchMode(Context ctx, @Nullable String mode) {
+        prefs(ctx).edit().putString(KEY_SCREENSAVER_LAUNCH_MODE, normalizeScreensaverLaunchMode(mode)).apply();
+        bumpRevision(ctx);
+    }
+
+    /** Selected local/USB video source: "" = all discovered videos, "dir:<path>", or "uri:<uri/path>". */
+    static String localVideoSource(Context ctx) {
+        String v = prefs(ctx).getString(KEY_LOCAL_VIDEO_SOURCE, "");
+        return v == null ? "" : v.trim();
+    }
+
+    static void setLocalVideoSource(Context ctx, @Nullable String source) {
+        String clean = source == null ? "" : source.trim();
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (clean.isEmpty()) ed.remove(KEY_LOCAL_VIDEO_SOURCE);
+        else ed.putString(KEY_LOCAL_VIDEO_SOURCE, clean);
+        ed.apply();
+        bumpRevision(ctx);
+    }
+
+    static String localVideoOrder(Context ctx) {
+        String raw = prefs(ctx).getString(KEY_LOCAL_VIDEO_ORDER, LOCAL_VIDEO_ORDER_SHUFFLE);
+        return LOCAL_VIDEO_ORDER_SEQUENTIAL.equalsIgnoreCase(raw)
+                ? LOCAL_VIDEO_ORDER_SEQUENTIAL : LOCAL_VIDEO_ORDER_SHUFFLE;
+    }
+
+    static void setLocalVideoOrder(Context ctx, @Nullable String order) {
+        String norm = LOCAL_VIDEO_ORDER_SEQUENTIAL.equalsIgnoreCase(order)
+                ? LOCAL_VIDEO_ORDER_SEQUENTIAL : LOCAL_VIDEO_ORDER_SHUFFLE;
+        prefs(ctx).edit().putString(KEY_LOCAL_VIDEO_ORDER, norm).apply();
+        bumpRevision(ctx);
+    }
+
+    static boolean isLocalVideoInScreensaverEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_LOCAL_VIDEO_SCREENSAVER, true);
+    }
+
+    static void setLocalVideoInScreensaverEnabled(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(KEY_LOCAL_VIDEO_SCREENSAVER, on).apply();
+        bumpRevision(ctx);
+    }
+
+    static String normalizeLocalVideoTarget(@Nullable String raw) {
+        if (raw == null) return LOCAL_VIDEO_TARGET_BOTH;
+        String t = raw.trim().toLowerCase(Locale.US);
+        if (LOCAL_VIDEO_TARGET_HOME.equals(t)) return LOCAL_VIDEO_TARGET_HOME;
+        if (LOCAL_VIDEO_TARGET_SCREENSAVER.equals(t)) return LOCAL_VIDEO_TARGET_SCREENSAVER;
+        if (LOCAL_VIDEO_TARGET_OFF.equals(t)) return LOCAL_VIDEO_TARGET_OFF;
+        return LOCAL_VIDEO_TARGET_BOTH;
+    }
+
+    static String nextLocalVideoTarget(@Nullable String current) {
+        switch (normalizeLocalVideoTarget(current)) {
+            case LOCAL_VIDEO_TARGET_BOTH: return LOCAL_VIDEO_TARGET_HOME;
+            case LOCAL_VIDEO_TARGET_HOME: return LOCAL_VIDEO_TARGET_SCREENSAVER;
+            case LOCAL_VIDEO_TARGET_SCREENSAVER: return LOCAL_VIDEO_TARGET_OFF;
+            default: return LOCAL_VIDEO_TARGET_BOTH;
+        }
+    }
+
+    static String localVideoTarget(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        String raw = p.getString(KEY_LOCAL_VIDEO_TARGET, null);
+        if (raw != null && !raw.trim().isEmpty()) return normalizeLocalVideoTarget(raw);
+        return isLocalVideoInScreensaverEnabled(ctx) ? LOCAL_VIDEO_TARGET_BOTH : LOCAL_VIDEO_TARGET_HOME;
+    }
+
+    static void setLocalVideoTarget(Context ctx, @Nullable String target) {
+        String norm = normalizeLocalVideoTarget(target);
+        boolean saverOn = LOCAL_VIDEO_TARGET_BOTH.equals(norm) || LOCAL_VIDEO_TARGET_SCREENSAVER.equals(norm);
+        prefs(ctx).edit()
+                .putString(KEY_LOCAL_VIDEO_TARGET, norm)
+                .putBoolean(KEY_LOCAL_VIDEO_SCREENSAVER, saverOn)
+                .apply();
+        bumpRevision(ctx);
+    }
+
+    static boolean localVideoAppliesToHome(@Nullable String target) {
+        String norm = normalizeLocalVideoTarget(target);
+        return LOCAL_VIDEO_TARGET_BOTH.equals(norm) || LOCAL_VIDEO_TARGET_HOME.equals(norm);
+    }
+
+    static boolean shouldScreensaverUseLocalVideo(@Nullable String target, boolean homeUsesLocalVideo) {
+        String norm = normalizeLocalVideoTarget(target);
+        if (LOCAL_VIDEO_TARGET_SCREENSAVER.equals(norm)) return true;
+        if (LOCAL_VIDEO_TARGET_BOTH.equals(norm)) return homeUsesLocalVideo;
+        return false;
+    }
+
+    /** Selected local/USB photo source: "" = all discovered photos, "dir:<path>", or "uri:<uri/path>". */
+    static String localPhotoSource(Context ctx) {
+        String v = prefs(ctx).getString(KEY_LOCAL_PHOTO_SOURCE, "");
+        return v == null ? "" : v.trim();
+    }
+
+    static void setLocalPhotoSource(Context ctx, @Nullable String source) {
+        String clean = source == null ? "" : source.trim();
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (clean.isEmpty()) ed.remove(KEY_LOCAL_PHOTO_SOURCE);
+        else ed.putString(KEY_LOCAL_PHOTO_SOURCE, clean);
+        ed.apply();
+        bumpRevision(ctx);
+    }
+
+    static String localPhotoOrder(Context ctx) {
+        String raw = prefs(ctx).getString(KEY_LOCAL_PHOTO_ORDER, LOCAL_VIDEO_ORDER_SHUFFLE);
+        return LOCAL_VIDEO_ORDER_SEQUENTIAL.equalsIgnoreCase(raw)
+                ? LOCAL_VIDEO_ORDER_SEQUENTIAL : LOCAL_VIDEO_ORDER_SHUFFLE;
+    }
+
+    static void setLocalPhotoOrder(Context ctx, @Nullable String order) {
+        String norm = LOCAL_VIDEO_ORDER_SEQUENTIAL.equalsIgnoreCase(order)
+                ? LOCAL_VIDEO_ORDER_SEQUENTIAL : LOCAL_VIDEO_ORDER_SHUFFLE;
+        prefs(ctx).edit().putString(KEY_LOCAL_PHOTO_ORDER, norm).apply();
+        bumpRevision(ctx);
+    }
+
+    /** Rotation interval in minutes for Local / USB photos (0 = Off/Manual, default 15 min). */
+    static int localPhotoIntervalMinutes(Context ctx) {
+        return normalizeLocalPhotoInterval(prefs(ctx).getInt(KEY_LOCAL_PHOTO_INTERVAL, 15));
+    }
+
+    static void setLocalPhotoIntervalMinutes(Context ctx, int minutes) {
+        prefs(ctx).edit().putInt(KEY_LOCAL_PHOTO_INTERVAL, normalizeLocalPhotoInterval(minutes)).apply();
+        bumpRevision(ctx);
+    }
+
+    static int normalizeLocalPhotoInterval(int minutes) {
+        switch (minutes) {
+            case 0:
+            case 5:
+            case 15:
+            case 30:
+            case 60:
+            case 180:
+            case 1440:
+                return minutes;
+            default:
+                return 15;
+        }
+    }
+
+    static int nextLocalPhotoIntervalMinutes(int current) {
+        switch (normalizeLocalPhotoInterval(current)) {
+            case 0: return 5;
+            case 5: return 15;
+            case 15: return 30;
+            case 30: return 60;
+            case 60: return 180;
+            case 180: return 1440;
+            default: return 0;
+        }
     }
 
     static void resetTopBarIconsDefaults(Context ctx) {

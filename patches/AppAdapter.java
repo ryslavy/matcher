@@ -658,7 +658,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             shadowRect.set(cellRect);
             shadowRect.offset(0f, 3.5f);
             shadowRect.inset(-1f, -1f);
-            c.drawRoundRect(shadowRect, corner + 1f, corner + 1f, cellShadow);
+            float shadowCorner = corner > 0f ? corner + 1f : 0f;
+            c.drawRoundRect(shadowRect, shadowCorner, shadowCorner, cellShadow);
 
             int save = c.save();
             clip.reset();
@@ -1870,7 +1871,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             this.owner = owner;
             this.columns = Math.max(1, columns);
             card = v.findViewById(R.id.card);
-            cardBackground = card.getBackground();
+            // Solid dark card surface clipped exclusively by card's ViewOutlineProvider (cornerRadius),
+            // avoiding tile_bg.xml's hardcoded 16dp corners that looked overly rounded at 6-7 columns
+            // and stayed rounded when Sharp Corners (0dp) was enabled.
+            cardBackground = new android.graphics.drawable.ColorDrawable(0xFF1C1C1E);
             sheen = owner.advancedEffects ? new TileSheenDrawable() : null;
             banner = v.findViewById(R.id.banner);
             icon = v.findViewById(R.id.icon);

@@ -40,6 +40,7 @@ import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.DefaultItemAnimator;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -78,8 +79,11 @@ final class RecentsDialog {
 
     private final int stagePad;
     private final int dialogWidth;
-    private final int cardWidth;
-    private final int cardHeight;
+    private final boolean gridMode;
+    private int gridCols = 4;
+    private int cardWidth;
+    private int cardHeight;
+    private int cardRadiusDp = 16;
 
     private TextView countView;
     private TextView ramView;
@@ -88,6 +92,8 @@ final class RecentsDialog {
     private GlassView highlight;
     private SpringAnimation springX, springY;
     private float scrollOffsetX;
+    @Nullable
+    private View highlightedCard;
     private boolean highlightShown;
     private boolean highlightOnBar;
     private CardAdapter cardAdapter;
@@ -141,6 +147,7 @@ final class RecentsDialog {
         View decor = activity.getWindow().getDecorView();
         int screenW = decor.getWidth() > 0 ? decor.getWidth() : activity.getResources().getDisplayMetrics().widthPixels;
         dialogWidth = Math.min(dp(860), Math.max(dp(420), screenW - dp(56)));
+        gridMode = FeaturePrefs.isRecentsGrid(activity);
         cardWidth = dp(228);
         cardHeight = Math.round(cardWidth * 9f / 16f);
 
@@ -356,37 +363,66 @@ final class RecentsDialog {
             return;
         }
 
-        // Horizontal card carousel + living liquid-blob highlight overlay.
+        // Card carousel or adaptive 1-4 column grid + living liquid-blob highlight overlay.
         shelf = new FrameLayout(activity);
         shelf.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         shelf.setClipChildren(true);
         shelf.setClipToPadding(true);
 
-        list = new FadingHorizontalRecyclerView(activity, 36f * density);
-        list.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        list.setLayoutManager(new LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false));
-        if (animations && !reducedMotion) {
-            DefaultItemAnimator animator = new DefaultItemAnimator();
-            animator.setRemoveDuration(0L);
-            animator.setMoveDuration(220L);
-            animator.setAddDuration(160L);
-            animator.setSupportsChangeAnimations(false);
-            list.setItemAnimator(animator);
-        } else {
+        int shelfHeightPx;
+        if (gridMode) {
+            gridCols = gridColumnsForCount(items.size());
+            int colsForWidth = Math.max(2, gridCols);
+            int innerW = dialogWidth - dp(44) - dp(28);
+            cardWidth = Math.max(dp(146), Math.min(dp(236), innerW / colsForWidth - dp(16)));
+            cardHeight = Math.round(cardWidth * 9f / 16f);
+            cardRadiusDp = gridCols >= 4 ? 12 : 14;
+
+            list = TopFade.newRecyclerView(activity, 34f * density, true);
+            list.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            list.setLayoutManager(new GridLayoutManager(activity, gridCols, RecyclerView.VERTICAL, false) {
+                @Override protected boolean isLayoutRTL() { return rtl; }
+            });
             list.setItemAnimator(null);
+            list.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            list.setClipChildren(false);
+            list.setClipToPadding(false);
+            list.setPadding(dp(14), dp(16), dp(14), dp(18));
+            int rows = (items.size() + gridCols - 1) / gridCols;
+            int rowH = cardHeight + dp(56);
+            shelfHeightPx = Math.min(dp(384), Math.max(dp(190), rows * rowH + dp(34)));
+        } else {
+            cardWidth = dp(228);
+            cardHeight = Math.round(cardWidth * 9f / 16f);
+            cardRadiusDp = 16;
+
+            list = new FadingHorizontalRecyclerView(activity, 36f * density);
+            list.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            list.setLayoutManager(new LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false));
+            if (animations && !reducedMotion) {
+                DefaultItemAnimator animator = new DefaultItemAnimator();
+                animator.setRemoveDuration(0L);
+                animator.setMoveDuration(220L);
+                animator.setAddDuration(160L);
+                animator.setSupportsChangeAnimations(false);
+                list.setItemAnimator(animator);
+            } else {
+                list.setItemAnimator(null);
+            }
+            list.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            list.setClipChildren(false);
+            list.setClipToPadding(false);
+            list.setPadding(dp(20), dp(28), dp(20), dp(12));
+            shelfHeightPx = dp(224);
         }
-        list.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        list.setClipChildren(false);
-        list.setClipToPadding(false);
-        list.setPadding(dp(20), dp(28), dp(20), dp(12));
         cardAdapter = new CardAdapter();
         list.setAdapter(cardAdapter);
-        shelf.addView(list, new FrameLayout.LayoutParams(-1, dp(224)));
+        shelf.addView(list, new FrameLayout.LayoutParams(-1, shelfHeightPx));
 
         float focusScale = cardFocusScale();
         highlight = new GlassView(activity, null);
         highlight.setLightSurface(ExpressiveGlass.isLightGlass());
-        highlight.setRadius(dp(16) * focusScale);
+        highlight.setRadius(dp(cardRadiusDp) * focusScale);
         highlight.setLiquidEnabled(animations && !reducedMotion);
         highlight.setAlpha(0f);
         highlight.setFocusable(false);
@@ -397,6 +433,7 @@ final class RecentsDialog {
                 Math.round(cardHeight * focusScale) + 2 * pad));
 
         scrollOffsetX = 0f;
+        highlightedCard = null;
         springX = new SpringAnimation(highlight, new FloatPropertyCompat<View>("recentsScrollX") {
             @Override public float getValue(View view) { return view.getTranslationX() + scrollOffsetX; }
             @Override public void setValue(View view, float value) { view.setTranslationX(value - scrollOffsetX); }
@@ -415,16 +452,22 @@ final class RecentsDialog {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
                 if (highlightOnBar) return;
+                if (gridMode) {
+                    snapHighlightGrid();
+                    return;
+                }
                 scrollOffsetX += dx;
                 highlight.setTranslationX(highlight.getTranslationX() - dx);
             }
         });
 
-        LinearLayout.LayoutParams shelfLp = new LinearLayout.LayoutParams(-1, dp(224));
+        LinearLayout.LayoutParams shelfLp = new LinearLayout.LayoutParams(-1, shelfHeightPx);
         shelfLp.topMargin = dp(2);
         panel.addView(shelf, shelfLp);
 
-        // Bottom frosted quick-action bar: Close selected · App info · Close all.
+        // Bottom frosted quick-action bar:
+        // Carousel shows per-app Close & App info + Close all; Grid omits single-app footer buttons because
+        // scrolling down across grid rows changes the focused app (per-app actions live in Hold OK / Menu).
         actionBar = new LinearLayout(activity);
         actionBar.setOrientation(LinearLayout.HORIZONTAL);
         actionBar.setGravity(Gravity.CENTER);
@@ -432,23 +475,30 @@ final class RecentsDialog {
         actionBar.setClipChildren(false);
         actionBar.setClipToPadding(false);
 
-        btnCloseOne = makeActionPill(activity.getString(R.string.recents_close_app));
-        btnAppInfo = makeActionPill(activity.getString(R.string.library_app_info));
+        boolean showPerApp = showSingleAppFooterActions(gridMode);
+        btnCloseOne = showPerApp ? makeActionPill(activity.getString(R.string.recents_close_app)) : null;
+        btnAppInfo = showPerApp ? makeActionPill(activity.getString(R.string.library_app_info)) : null;
         btnCloseAll = makeActionPill(activity.getString(R.string.recents_close_all));
 
-        btnCloseOne.setOnClickListener(v -> {
-            if (selectedPosition >= 0 && selectedPosition < items.size()) {
-                closeItemAt(selectedPosition, true);
-            }
-        });
-        btnAppInfo.setOnClickListener(v -> {
-            if (selectedPosition >= 0 && selectedPosition < items.size()) {
-                openAppInfo(items.get(selectedPosition));
-            }
-        });
+        if (btnCloseOne != null) {
+            btnCloseOne.setOnClickListener(v -> {
+                if (selectedPosition >= 0 && selectedPosition < items.size()) {
+                    closeItemAt(selectedPosition, true);
+                }
+            });
+        }
+        if (btnAppInfo != null) {
+            btnAppInfo.setOnClickListener(v -> {
+                if (selectedPosition >= 0 && selectedPosition < items.size()) {
+                    openAppInfo(items.get(selectedPosition));
+                }
+            });
+        }
         btnCloseAll.setOnClickListener(v -> closeAllItems());
 
-        View[] pills = {btnCloseOne, btnAppInfo, btnCloseAll};
+        View[] pills = showPerApp
+                ? new View[]{btnCloseOne, btnAppInfo, btnCloseAll}
+                : new View[]{btnCloseAll};
         for (int i = 0; i < pills.length; i++) {
             final int idx = i;
             pills[i].setOnFocusChangeListener((v, focused) -> {
@@ -473,17 +523,30 @@ final class RecentsDialog {
             });
         }
 
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-2, dp(36));
-        p1.rightMargin = dp(10);
-        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(-2, dp(36));
-        p2.rightMargin = dp(10);
-        actionBar.addView(btnCloseOne, p1);
-        actionBar.addView(btnAppInfo, p2);
+        if (btnCloseOne != null) {
+            LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-2, dp(36));
+            p1.rightMargin = dp(10);
+            actionBar.addView(btnCloseOne, p1);
+        }
+        if (btnAppInfo != null) {
+            LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(-2, dp(36));
+            p2.rightMargin = dp(10);
+            actionBar.addView(btnAppInfo, p2);
+        }
         actionBar.addView(btnCloseAll, new LinearLayout.LayoutParams(-2, dp(36)));
 
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, -2);
         barLp.topMargin = dp(2);
         panel.addView(actionBar, barLp);
+        if (!showPerApp) {
+            TextView gridHint = makeText(activity.getString(R.string.recents_grid_hint), 12f, 0x99FFFFFF);
+            gridHint.setGravity(Gravity.CENTER);
+            gridHint.setSingleLine(true);
+            gridHint.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(-1, -2);
+            hintLp.topMargin = dp(4);
+            panel.addView(gridHint, hintLp);
+        }
         ExpressiveGlass.applyAdaptiveContentTheme(panel);
     }
 
@@ -519,11 +582,41 @@ final class RecentsDialog {
         return animations && !reducedMotion ? 1.06f : 1f;
     }
 
+    static boolean showSingleAppFooterActions(boolean gridMode) {
+        return !gridMode;
+    }
+
+    static int gridColumnsForCount(int count) {
+        if (count <= 1) return 1;
+        if (count == 2) return 2;
+        if (count == 3) return 3;
+        return 4;
+    }
+
+    private void snapHighlightGrid() {
+        if (highlight == null || !highlightShown || highlightOnBar || highlightedCard == null) return;
+        if (!highlightedCard.isAttachedToWindow() || highlightedCard.getWidth() <= 0 || highlightedCard.getHeight() <= 0) return;
+        Rect rect = new Rect();
+        if (!FocusRingController.locateInHost(panelStage, highlightedCard, rect)) return;
+        int pad = Math.round(GlassView.insetPx(density));
+        float scale = cardFocusScale();
+        float liftPx = animations && !reducedMotion ? 4f * density : 0f;
+        int w = Math.round(rect.width() * scale) + 2 * pad;
+        int h = Math.round(rect.height() * scale) + 2 * pad;
+        float x = rect.exactCenterX() - w / 2f;
+        float y = rect.exactCenterY() - h / 2f - liftPx;
+        if (springX != null && springX.isRunning()) springX.animateToFinalPosition(x);
+        else highlight.setTranslationX(x);
+        if (springY != null && springY.isRunning()) springY.animateToFinalPosition(y);
+        else highlight.setTranslationY(y);
+    }
+
     private void highlightCard(View cardFrame, int accent, boolean animate) {
         if (highlight == null || shelf == null || cardFrame.getParent() == null) return;
         Rect rect = new Rect();
         if (!FocusRingController.locateInHost(panelStage, cardFrame, rect)) return;
         highlightOnBar = false;
+        highlightedCard = cardFrame;
         int pad = Math.round(GlassView.insetPx(density));
         float scale = cardFocusScale();
         float liftPx = animations && !reducedMotion ? 4f * density : 0f;
@@ -535,7 +628,7 @@ final class RecentsDialog {
             lp.height = h;
             highlight.setLayoutParams(lp);
         }
-        highlight.setRadius(dp(16) * scale);
+        highlight.setRadius(dp(cardRadiusDp) * scale);
         highlight.setAccent(accent);
         float x = rect.exactCenterX() - w / 2f + scrollOffsetX;
         float y = rect.exactCenterY() - h / 2f - liftPx;
@@ -982,22 +1075,28 @@ final class RecentsDialog {
         @NonNull
         @Override
         public CardHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            LinearLayout root = new LinearLayout(activity);
+            LinearLayout root = new LinearLayout(activity) {
+                @Override public boolean hasOverlappingRendering() { return false; }
+            };
             root.setOrientation(LinearLayout.VERTICAL);
             root.setGravity(Gravity.CENTER_HORIZONTAL);
             root.setClipChildren(false);
+            root.setClipToPadding(false);
             root.setFocusable(true);
             root.setFocusableInTouchMode(true);
             root.setClickable(true);
-            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.setMargins(dp(9), 0, dp(9), 0);
+            RecyclerView.LayoutParams params = gridMode
+                    ? new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    : new RecyclerView.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (gridMode) params.setMargins(dp(7), dp(5), dp(7), dp(8));
+            else params.setMargins(dp(9), 0, dp(9), 0);
             root.setLayoutParams(params);
 
             FrameLayout card = new FrameLayout(activity);
             card.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(16)));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(cardRadiusDp)));
                 }
             });
             card.setClipToOutline(true);
@@ -1015,7 +1114,8 @@ final class RecentsDialog {
             ImageView icon = new ImageView(activity);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             ExpressiveGlass.markPreserveImage(icon);
-            card.addView(icon, new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER));
+            int iconSize = (gridMode && gridCols >= 4) ? dp(44) : dp(56);
+            card.addView(icon, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
 
             // Playing badge (top-right corner).
             TextView playingBadge = makeText("\u25CF  " + activity.getString(R.string.recents_playing_badge), 11f, Color.WHITE);
@@ -1049,20 +1149,20 @@ final class RecentsDialog {
             closeOverlay.addView(closeBadge, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
             card.addView(closeOverlay, new FrameLayout.LayoutParams(-1, -1));
 
-            TextView name = makeText("", 15f, ExpressiveGlass.adaptiveSecondaryTextColor());
+            TextView name = makeText("", (gridMode && gridCols >= 4) ? 13.5f : 15f, ExpressiveGlass.adaptiveSecondaryTextColor());
             name.setGravity(Gravity.CENTER);
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(cardWidth, -2);
-            nameLp.topMargin = dp(10);
+            nameLp.topMargin = gridMode ? dp(7) : dp(10);
             root.addView(name, nameLp);
 
-            TextView meta = makeText("", 12f, ExpressiveGlass.adaptiveHintTextColor());
+            TextView meta = makeText("", (gridMode && gridCols >= 4) ? 11f : 12f, ExpressiveGlass.adaptiveHintTextColor());
             meta.setGravity(Gravity.CENTER);
             meta.setSingleLine(true);
             meta.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(cardWidth, -2);
-            metaLp.topMargin = dp(3);
+            metaLp.topMargin = dp(2);
             root.addView(meta, metaLp);
 
             return new CardHolder(root, card, sheen, banner, icon, playingBadge, closeOverlay, name, meta);
@@ -1196,6 +1296,23 @@ final class RecentsDialog {
                     showCardActions(items.get(idx), idx, h.card);
                     return true;
                 }
+                boolean backHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
+                boolean fwdHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
+                if (gridMode) {
+                    if (backHoriz && idx % gridCols == 0) return true;
+                    if (fwdHoriz && (idx % gridCols == gridCols - 1 || idx == items.size() - 1)) return true;
+                    if (key == KeyEvent.KEYCODE_DPAD_UP) {
+                        if (idx >= gridCols) focusCard(idx - gridCols);
+                        return true;
+                    }
+                    if (key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        int lastRowStart = ((items.size() - 1) / gridCols) * gridCols;
+                        if (idx < lastRowStart) focusCard(Math.min(idx + gridCols, items.size() - 1));
+                        else if (btnCloseAll != null) btnCloseAll.requestFocus();
+                        return true;
+                    }
+                    return false;
+                }
                 if (key == KeyEvent.KEYCODE_DPAD_UP) {
                     if (armedClosePos == idx) {
                         closeItemAt(idx, true);
@@ -1217,8 +1334,6 @@ final class RecentsDialog {
                     clearArmedClose();
                     return true;
                 }
-                boolean backHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
-                boolean fwdHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
                 if (backHoriz && idx == 0) return true;
                 if (fwdHoriz && idx == items.size() - 1) return true;
                 return false;

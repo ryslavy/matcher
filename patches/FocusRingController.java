@@ -18,6 +18,7 @@ import android.widget.ScrollView;
 import androidx.annotation.Nullable;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
+import androidx.recyclerview.widget.RecyclerView;
 
 /**
  * Attaches a living wobbly {@link GlassView} optical focus ring to any panel, popup, dialog,
@@ -73,8 +74,17 @@ final class FocusRingController {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         panelLp.setMargins(pad, pad, pad, pad);
         host.addView(panel, panelLp);
-        attach(host, panel, density, animations, reducedMotion);
+        FocusRingController ctrl = attach(host, panel, density, animations, reducedMotion);
+        host.setTag(R.id.focus_ring_spec, ctrl);
         return host;
+    }
+
+    /** Returns the {@link FocusRingController} attached to a wrapper created by {@link #wrapPopup}. */
+    @Nullable
+    static FocusRingController controllerOf(@Nullable View ringHost) {
+        if (ringHost == null) return null;
+        Object tag = ringHost.getTag(R.id.focus_ring_spec);
+        return tag instanceof FocusRingController ? (FocusRingController) tag : null;
     }
 
     /** Attaches a living wobbly focus ring across an entire Activity via its root {@code android.R.id.content}. */
@@ -122,9 +132,22 @@ final class FocusRingController {
         this.suppressed = suppressed;
     }
 
+    /** Never wrap giant scroll containers or the scope root itself when child views detach during mode switches. */
+    static boolean isIgnoredContainer(@Nullable View v, @Nullable View scope) {
+        if (v == null) return true;
+        if (v == scope) return true;
+        return v instanceof ScrollView
+                || v instanceof HorizontalScrollView
+                || v instanceof RecyclerView;
+    }
+
     private void onGlobalFocusChanged(View oldF, View newF) {
         if (suppressed) return;
         if (newF != null && newF != glass && isDescendantOf(newF, scope)) {
+            if (isIgnoredContainer(newF, scope)) {
+                hide();
+                return;
+            }
             moveTo(newF, true);
         } else if (newF == null || !isDescendantOf(newF, scope)) {
             hide();
@@ -229,10 +252,10 @@ final class FocusRingController {
             public void onViewAttachedToWindow(View v) {
                 bindObservers();
                 View focused = scope.findFocus();
-                if (focused != null && focused != glass) {
+                if (focused != null && focused != glass && !isIgnoredContainer(focused, scope)) {
                     host.post(() -> {
                         View now = scope.findFocus();
-                        if (now != null && now != glass && isDescendantOf(now, scope)) {
+                        if (now != null && now != glass && !isIgnoredContainer(now, scope) && isDescendantOf(now, scope)) {
                             moveTo(now, false);
                         }
                     });
@@ -247,10 +270,10 @@ final class FocusRingController {
         if (host.isAttachedToWindow()) {
             bindObservers();
             View focused = scope.findFocus();
-            if (focused != null && focused != glass) {
+            if (focused != null && focused != glass && !isIgnoredContainer(focused, scope)) {
                 host.post(() -> {
                     View now = scope.findFocus();
-                    if (now != null && now != glass && isDescendantOf(now, scope)) {
+                    if (now != null && now != glass && !isIgnoredContainer(now, scope) && isDescendantOf(now, scope)) {
                         moveTo(now, false);
                     }
                 });
@@ -354,10 +377,11 @@ final class FocusRingController {
         float radiusPx = resolveRadiusPx(target, spec, scale, targetW, targetH, density);
 
         ViewGroup.LayoutParams lp = glass.getLayoutParams();
-        if (lp.width != gw || lp.height != gh) {
+        if (lp.width != gw || lp.height != gh || glass.getWidth() != gw || glass.getHeight() != gh) {
             lp.width = gw;
             lp.height = gh;
             glass.setLayoutParams(lp);
+            glass.requestLayout();
         }
         glass.setLightSurface(ExpressiveGlass.isLightGlass());
         glass.setRadius(radiusPx);
@@ -400,10 +424,11 @@ final class FocusRingController {
         int gw = Math.round(targetW + 2f * pad);
         int gh = Math.round(targetH + 2f * pad);
         ViewGroup.LayoutParams lp = glass.getLayoutParams();
-        if (lp.width != gw || lp.height != gh) {
+        if (lp.width != gw || lp.height != gh || glass.getWidth() != gw || glass.getHeight() != gh) {
             lp.width = gw;
             lp.height = gh;
             glass.setLayoutParams(lp);
+            glass.requestLayout();
         }
         glass.setRadius(resolveRadiusPx(target, spec, scale, targetW, targetH, density));
         glass.setAccent(spec.accent);

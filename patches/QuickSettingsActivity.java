@@ -382,6 +382,11 @@ public final class QuickSettingsActivity extends Activity {
         boolean showRecents = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementRecents(this));
         boolean showInputs = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementInputs(this, cfg.showInputsPill));
         boolean showWifi = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementWifi(this, cfg.showNetworkPill));
+        LinearLayout headerBlock = new LinearLayout(this);
+        headerBlock.setOrientation(LinearLayout.VERTICAL);
+        headerBlock.setClipChildren(false);
+        headerBlock.setClipToPadding(false);
+
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -416,19 +421,21 @@ public final class QuickSettingsActivity extends Activity {
         date.setTypeface(UiFont.get(this, R.string.font_medium));
         date.setAllCaps(true);
         date.setLetterSpacing(0.08f);
+        date.setSingleLine(true);
+        date.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(-2, -2);
         dLp.topMargin = dp(2);
         left.addView(date, dLp);
 
         header.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        // Subtle live status badges + quick Recents overlay shortcut on top-right.
+        boolean vpnActive = AmbientWeather.isVpnActive(this);
         LinearLayout rightGroup = new LinearLayout(this);
         rightGroup.setOrientation(LinearLayout.HORIZONTAL);
         rightGroup.setGravity(Gravity.CENTER_VERTICAL);
         rightGroup.setClipChildren(false);
         rightGroup.setClipToPadding(false);
-        if (AmbientWeather.isVpnActive(this)) {
+        if (vpnActive) {
             boolean light = ExpressiveGlass.isLightGlass();
             TextView vpn = makeText(getString(R.string.ambient_vpn_badge), 11f, light ? 0xFF15803D : 0xFF8DE6A8);
             vpn.setPadding(dp(9), dp(4), dp(9), dp(4));
@@ -438,7 +445,6 @@ public final class QuickSettingsActivity extends Activity {
             bg.setStroke(Math.max(1, dp(1)), light ? 0x8815803D : 0x6634C759);
             vpn.setBackground(bg);
             LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(-2, -2);
-            vLp.rightMargin = dp(8);
             rightGroup.addView(vpn, vLp);
         }
         List<View> headerShortcuts = new ArrayList<>();
@@ -453,7 +459,7 @@ public final class QuickSettingsActivity extends Activity {
         if (showWifi) {
             ImageView btnWifiCc = makeMiniMediaBtn(R.drawable.ic_wifi);
             btnWifiCc.setContentDescription(getString(R.string.wifi));
-            applyHeaderWifiStatus(btnWifiCc, cfg);
+            applyHeaderWifiStatus(btnWifiCc, cfg, true);
             btnWifiCc.setOnClickListener(v -> launchAndClose(SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS)));
             headerShortcuts.add(btnWifiCc);
         }
@@ -487,22 +493,48 @@ public final class QuickSettingsActivity extends Activity {
             });
             headerShortcuts.add(btnLibrary);
         }
-        for (int i = 0; i < headerShortcuts.size(); i++) {
-            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-            if (i < headerShortcuts.size() - 1) sLp.rightMargin = dp(8);
-            rightGroup.addView(headerShortcuts.get(i), sLp);
+
+        // Safeguard Control Center's 360dp width: keep up to 3 shortcuts inline beside clock/date (2 with VPN badge);
+        // when 4-5 shortcuts are enabled in Control Center, place them in a dedicated balanced strip below the clock
+        // so the 32sp clock & full date never wrap or clip.
+        boolean useDedicatedStrip = FeaturePrefs.shouldWrapControlCenterShortcuts(headerShortcuts.size(), vpnActive);
+        if (!useDedicatedStrip) {
+            for (int i = 0; i < headerShortcuts.size(); i++) {
+                LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(36), dp(36));
+                if (i == 0 && vpnActive) sLp.leftMargin = dp(8);
+                if (i < headerShortcuts.size() - 1) sLp.rightMargin = dp(8);
+                rightGroup.addView(headerShortcuts.get(i), sLp);
+            }
         }
         header.setClipChildren(false);
         header.setClipToPadding(false);
         header.addView(rightGroup, new LinearLayout.LayoutParams(-2, -2));
+        headerBlock.addView(header, new LinearLayout.LayoutParams(-1, -2));
+
+        if (useDedicatedStrip && !headerShortcuts.isEmpty()) {
+            LinearLayout strip = new LinearLayout(this);
+            strip.setOrientation(LinearLayout.HORIZONTAL);
+            strip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            strip.setClipChildren(false);
+            strip.setClipToPadding(false);
+            int gap = headerShortcuts.size() >= 5 ? dp(10) : dp(12);
+            for (int i = 0; i < headerShortcuts.size(); i++) {
+                LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+                if (i < headerShortcuts.size() - 1) sLp.rightMargin = gap;
+                strip.addView(headerShortcuts.get(i), sLp);
+            }
+            LinearLayout.LayoutParams stripLp = new LinearLayout.LayoutParams(-1, -2);
+            stripLp.topMargin = dp(10);
+            headerBlock.addView(strip, stripLp);
+        }
 
         LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(-1, -2);
         hLp.bottomMargin = dp(10);
-        parent.addView(header, hLp);
+        parent.addView(headerBlock, hLp);
     }
 
-    /** Mirrors Home's Wi-Fi/Ethernet icon and green/orange/red status tint onto Control Center's Wi-Fi shortcut. */
-    private void applyHeaderWifiStatus(ImageView btnWifiCc, Config cfg) {
+    /** Mirrors Home's Wi-Fi/Ethernet icon and green/orange/red status tint onto Control Center's Wi-Fi icon. */
+    private void applyHeaderWifiStatus(ImageView btnWifiCc, Config cfg, boolean configureRing) {
         boolean online = false;
         boolean validated = false;
         boolean ethernet = false;
@@ -541,7 +573,9 @@ public final class QuickSettingsActivity extends Activity {
                 : (validated || !cfg.wifiStatusWarnings ? 0xFF34C759 : 0xFFFF9F0A);
         btnWifiCc.setImageTintList(tint);
         ExpressiveGlass.markPreserveImage(btnWifiCc);
-        FocusRingController.configure(btnWifiCc, 1.12f, 1.5f, -1f, accent);
+        if (configureRing) {
+            FocusRingController.configure(btnWifiCc, 1.12f, 1.5f, -1f, accent);
+        }
     }
 
     private void buildMediaStrip(LinearLayout parent) {
@@ -1098,8 +1132,12 @@ public final class QuickSettingsActivity extends Activity {
                 SystemSettings.intent(this, Settings.ACTION_SETTINGS));
         addSettingsRow(settingsDrawer, R.drawable.ic_picture, R.string.quick_picture, 0,
                 SystemSettings.displayIntent(this));
-        addSettingsRow(settingsDrawer, R.drawable.ic_wifi, R.string.quick_network, 0,
+        View networkRow = addSettingsRow(settingsDrawer, R.drawable.ic_wifi, R.string.quick_network, 0,
                 SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS));
+        ImageView networkIcon = networkRow.findViewById(R.id.icon);
+        if (networkIcon != null) {
+            applyHeaderWifiStatus(networkIcon, Config.load(this), false);
+        }
         addSettingsRow(settingsDrawer, R.drawable.ic_apps, R.string.quick_apps, R.string.quick_apps_hint,
                 SystemSettings.intent(this, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
         View launcherSettingsRow = addSettingsActionRow(settingsDrawer, R.drawable.ic_home_settings, R.string.launcher_settings, () -> {
@@ -1582,7 +1620,7 @@ public final class QuickSettingsActivity extends Activity {
         return ExpressiveGlass.adaptiveSubTextColors();
     }
 
-    private void addSettingsRow(LinearLayout rows, int icon, int title, int status, Intent target) {
+    private View addSettingsRow(LinearLayout rows, int icon, int title, int status, Intent target) {
         View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
         row.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 16f, false));
         ((ImageView) row.findViewById(R.id.icon)).setImageResource(icon);
@@ -1595,6 +1633,7 @@ public final class QuickSettingsActivity extends Activity {
         Motion.attachRowFocus(row, density, reducedMotion);
         ExpressiveGlass.applyAdaptiveContentTheme(row);
         rows.addView(row);
+        return row;
     }
 
     private View addSettingsActionRow(LinearLayout rows, int icon, int title, Runnable action) {
@@ -1614,15 +1653,13 @@ public final class QuickSettingsActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void launchScreensaver() {
         handingOff = true;
-        try {
-            startActivity(new Intent(this, ClockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            overridePendingTransition(0, 0);
-        } catch (ActivityNotFoundException | SecurityException e) {
+        if (!LocalAdbClient.launchConfiguredScreensaver(this)) {
             handingOff = false;
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
             return;
         }
-        // Let onPause() tear down once ClockActivity covers the screen so Home/video never flashes unblurred.
+        overridePendingTransition(0, 0);
+        // Let onPause() tear down once the screensaver covers the screen so Home/video never flashes unblurred.
         MAIN.postDelayed(() -> {
             if (!isFinishing() && !isDestroyed()) {
                 finish();

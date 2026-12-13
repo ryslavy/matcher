@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Avval Ob-havo qo‘shimchasida shahar tanlang</string>
     <string name="fs_weather_saved_toast">Joylashuv %1$s qilib belgilandi</string>
     <string name="fs_weather_reset">Standartga qaytarish</string>
+    <string name="fs_media_mini_player">Media mini-pleyer</string>
+    <string name="media_mode_always">Ijro va pauza vaqtida</string>
+    <string name="media_mode_playing">Faqat ijro vaqtida</string>
 </resources>

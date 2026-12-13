@@ -369,4 +369,32 @@ public class V128FeaturesTest {
         assertTrue(narrow.dialogWidthDp <= 584);
         assertTrue(narrow.cardWidthDp >= 96);
     }
+
+    @Test
+    public void mediaMiniPlayerModeFiltersPausedAndHiddenSessionsCleanly() {
+        assertEquals(FeaturePrefs.MEDIA_MODE_ALWAYS, FeaturePrefs.normalizeMediaMiniPlayerMode(null));
+        assertEquals(FeaturePrefs.MEDIA_MODE_ALWAYS, FeaturePrefs.normalizeMediaMiniPlayerMode("bogus"));
+        assertEquals(FeaturePrefs.MEDIA_MODE_PLAYING, FeaturePrefs.normalizeMediaMiniPlayerMode("PLAYING"));
+        assertEquals(FeaturePrefs.MEDIA_MODE_HIDDEN, FeaturePrefs.normalizeMediaMiniPlayerMode("hidden"));
+
+        assertEquals(FeaturePrefs.MEDIA_MODE_PLAYING, FeaturePrefs.nextMediaMiniPlayerMode(FeaturePrefs.MEDIA_MODE_ALWAYS));
+        assertEquals(FeaturePrefs.MEDIA_MODE_HIDDEN, FeaturePrefs.nextMediaMiniPlayerMode(FeaturePrefs.MEDIA_MODE_PLAYING));
+        assertEquals(FeaturePrefs.MEDIA_MODE_ALWAYS, FeaturePrefs.nextMediaMiniPlayerMode(FeaturePrefs.MEDIA_MODE_HIDDEN));
+
+        final int PLAYING = android.media.session.PlaybackState.STATE_PLAYING;
+        final int PAUSED = android.media.session.PlaybackState.STATE_PAUSED;
+        final long PLAY_ACTION = android.media.session.PlaybackState.ACTION_PLAY;
+
+        // Default ("always"): both playing and paused sessions appear
+        assertTrue(MediaSessionTracker.isRelevantSession("com.spotify.tv.android", "com.gathin.tvhome", PLAYING, PLAY_ACTION, true, FeaturePrefs.MEDIA_MODE_ALWAYS));
+        assertTrue(MediaSessionTracker.isRelevantSession("com.spotify.tv.android", "com.gathin.tvhome", PAUSED, PLAY_ACTION, true, FeaturePrefs.MEDIA_MODE_ALWAYS));
+
+        // "playing": actively playing sessions appear, paused background sessions (e.g. Spotify) are hidden
+        assertTrue(MediaSessionTracker.isRelevantSession("com.spotify.tv.android", "com.gathin.tvhome", PLAYING, PLAY_ACTION, true, FeaturePrefs.MEDIA_MODE_PLAYING));
+        assertFalse(MediaSessionTracker.isRelevantSession("com.spotify.tv.android", "com.gathin.tvhome", PAUSED, PLAY_ACTION, true, FeaturePrefs.MEDIA_MODE_PLAYING));
+
+        // "hidden": all sessions suppressed
+        assertFalse(MediaSessionTracker.isRelevantSession("com.spotify.tv.android", "com.gathin.tvhome", PLAYING, PLAY_ACTION, true, FeaturePrefs.MEDIA_MODE_HIDDEN));
+        assertFalse(MediaSessionTracker.isRelevantSession("com.spotify.tv.android", "com.gathin.tvhome", PAUSED, PLAY_ACTION, true, FeaturePrefs.MEDIA_MODE_HIDDEN));
+    }
 }

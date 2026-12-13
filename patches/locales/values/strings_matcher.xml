@@ -411,4 +411,7 @@
     <string name="fs_weather_addon_empty">Set a city in the Weather add-on first</string>
     <string name="fs_weather_saved_toast">Location set to %1$s</string>
     <string name="fs_weather_reset">Reset to default</string>
+    <string name="fs_media_mini_player">Media mini-player</string>
+    <string name="media_mode_always">Playing &amp; paused</string>
+    <string name="media_mode_playing">Only while playing</string>
 </resources>

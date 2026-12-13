@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Defineix primer una ciutat al complement Temps</string>
     <string name="fs_weather_saved_toast">Ubicació definida a %1$s</string>
     <string name="fs_weather_reset">Restableix per defecte</string>
+    <string name="fs_media_mini_player">Minireproductor multimèdia</string>
+    <string name="media_mode_always">En reproducció i en pausa</string>
+    <string name="media_mode_playing">Només en reproduir</string>
 </resources>

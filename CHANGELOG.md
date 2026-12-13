@@ -12,9 +12,10 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 - **Unified 6-Column 16:9 Tile Grid in App Library & Folders — Issues #4 & #6 by `@webipsum` (`AppLibraryDialog`, `FolderDialog`, `AppAdapter`):**
   - Upgraded **App Library** to render uniform **16:9 TV banner cards** (matching Home & Folders, with centered icon fallback on a sleek gradient card for non-banner apps, label underneath, `TileSheenDrawable`, 3D tilt, and wobbly `GlassView` focus ring) at **6 apps per row**.
   - Upgraded **Folders** (`FolderDialog`) to an adaptive **1–6 columns per row** 16:9 grid (1–2 apps render large `232×131 dp` cards in a compact `580 dp` glass panel, scaling smoothly through 3 / 4 / 5 columns up to **6 apps per row** at `120×68 dp` matching App Library, and resizing live when adding/removing apps).
-- **Standardized Home & Control Center Icon Order + Status-Colored Wi-Fi — Issue #3 by `@webipsum` (`activity_main.xml`, `activity_main-iw.xml`, `QuickSettingsActivity`, `LauncherFeatureSettings`):**
+- **Standardized Home & Control Center Icon Order + Status-Colored Wi-Fi + Media Mini-Player Mode — Issue #3 by `@webipsum` & feedback from `u/drkoskr` (`activity_main.xml`, `activity_main-iw.xml`, `QuickSettingsActivity`, `LauncherFeatureSettings`, `FeaturePrefs`, `MediaSessionTracker`, `MainActivity`):**
   - Aligned left-to-right shortcut order across Home, Control Center, and Settings to **`Inputs → Wi-Fi → Discover → Recents → App library`** *(followed by Settings on Home; RTL-mirrored in `activity_main-iw.xml`)*.
   - Added live Wi-Fi / Ethernet icon and online green / no-internet orange / offline red status tinting to the Control Center Wi-Fi button, matching Home.
+  - Added a 3-mode **Media mini-player** setting inside **Top bar & Control Center icons** (*Playing & paused / Only while playing / Hidden*, localized in all 36 languages) so users can automatically hide lingering paused background sessions (such as Spotify) or disable the mini-player completely with zero app-specific hacks.
 - **Wallpaper = "None" Backdrop Blur Fix — Issue #5 by `@webipsum` (`MainActivity`):**
   - Fixed Home's backdrop blur disappearing when Wallpaper is set to **None** (both immediately when selecting *None* in Settings and when returning from fullscreen add-on previews such as World Clock) by collapsing the empty veil and applying the GPU `RenderEffect` cleanly onto `root` without racing `PixelCopy`.
 
@@ -23,7 +24,7 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 |---|---|---|
 | **TCL `KEY_UNKNOWN` (scan 240) Key Learning (PR #7)** | `RemoteKeys.java`, `RemoteKeysTest.java` | No |
 | **Wallpaper = "None" Backdrop Blur Fix (#5)** | `MainActivity.java` | No |
-| **Unified Icon Order & Control Center Wi-Fi Status Tint (#3)** | `activity_main.xml`, `activity_main-iw.xml`, `QuickSettingsActivity.java`, `LauncherFeatureSettings.java` | No |
+| **Unified Icon Order, CC Wi-Fi Tint & Media Mini-Player Mode (#3)** | `activity_main.xml`, `activity_main-iw.xml`, `QuickSettingsActivity.java`, `LauncherFeatureSettings.java`, `FeaturePrefs.java`, `MediaSessionTracker.java`, `MainActivity.java`, `patches/locales/values*/strings_matcher.xml` | No |
 | **6-Column 16:9 Folders & App Library Redesign (#4, #6)** | `FolderDialog.java`, `AppLibraryDialog.java`, `AppAdapter.java` | No |
 
 ---

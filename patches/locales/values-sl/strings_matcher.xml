@@ -408,4 +408,7 @@
     <string name="fs_weather_addon_empty">Najprej nastavi mesto v dodatku Vreme</string>
     <string name="fs_weather_saved_toast">Lokacija nastavljena na %1$s</string>
     <string name="fs_weather_reset">Ponastavi na privzeto</string>
+    <string name="fs_media_mini_player">Mini predvajalnik medijev</string>
+    <string name="media_mode_always">Med predvajanjem in premorom</string>
+    <string name="media_mode_playing">Samo med predvajanjem</string>
 </resources>

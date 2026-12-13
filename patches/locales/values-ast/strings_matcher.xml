@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Configura primero una ciudá nel complementu Tiempu</string>
     <string name="fs_weather_saved_toast">Allugamientu afitáu en %1$s</string>
     <string name="fs_weather_reset">Reafitar valor predetermináu</string>
+    <string name="fs_media_mini_player">Minirreproductor de medios</string>
+    <string name="media_mode_always">Reproduciendo y en pausa</string>
+    <string name="media_mode_playing">Namás al reproducir</string>
 </resources>

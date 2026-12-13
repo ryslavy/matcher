@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Configura primero una ciudad en el complemento Tiempo</string>
     <string name="fs_weather_saved_toast">Ubicación establecida en %1$s</string>
     <string name="fs_weather_reset">Restablecer predeterminado</string>
+    <string name="fs_media_mini_player">Minirreproductor multimedia</string>
+    <string name="media_mode_always">Reproduciendo y en pausa</string>
+    <string name="media_mode_playing">Solo al reproducir</string>
 </resources>

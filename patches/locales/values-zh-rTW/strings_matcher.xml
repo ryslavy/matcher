@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">請先在天氣外掛程式中設定城市</string>
     <string name="fs_weather_saved_toast">位置已設為 %1$s</string>
     <string name="fs_weather_reset">恢復預設值</string>
+    <string name="fs_media_mini_player">媒體迷你播放器</string>
+    <string name="media_mode_always">播放與暫停時</string>
+    <string name="media_mode_playing">僅在播放時</string>
 </resources>

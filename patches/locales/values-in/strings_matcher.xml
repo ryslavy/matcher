@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Atur kota di add-on Cuaca terlebih dahulu</string>
     <string name="fs_weather_saved_toast">Lokasi diatur ke %1$s</string>
     <string name="fs_weather_reset">Reset ke default</string>
+    <string name="fs_media_mini_player">Pemutar mini media</string>
+    <string name="media_mode_always">Diputar &amp; dijeda</string>
+    <string name="media_mode_playing">Hanya saat diputar</string>
 </resources>

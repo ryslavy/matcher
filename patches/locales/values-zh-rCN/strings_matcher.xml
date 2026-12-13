@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">请先在天气插件中设置城市</string>
     <string name="fs_weather_saved_toast">位置已设为 %1$s</string>
     <string name="fs_weather_reset">恢复默认</string>
+    <string name="fs_media_mini_player">媒体迷你播放器</string>
+    <string name="media_mode_always">播放和暂停时</string>
+    <string name="media_mode_playing">仅在播放时</string>
 </resources>

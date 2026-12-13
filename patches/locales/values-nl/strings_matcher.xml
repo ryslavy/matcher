@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Stel eerst een stad in de Weer-add-on in</string>
     <string name="fs_weather_saved_toast">Locatie ingesteld op %1$s</string>
     <string name="fs_weather_reset">Standaard herstellen</string>
+    <string name="fs_media_mini_player">Media-minispeler</string>
+    <string name="media_mode_always">Afspelen en gepauzeerd</string>
+    <string name="media_mode_playing">Alleen tijdens afspelen</string>
 </resources>

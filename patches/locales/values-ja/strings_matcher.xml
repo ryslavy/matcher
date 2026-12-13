@@ -405,4 +405,7 @@
     <string name="fs_weather_addon_empty">先に天気アドオンで都市を設定してください</string>
     <string name="fs_weather_saved_toast">地域を %1$s に設定しました</string>
     <string name="fs_weather_reset">初期設定に戻す</string>
+    <string name="fs_media_mini_player">メディアミニプレーヤー</string>
+    <string name="media_mode_always">再生中・一時停止中</string>
+    <string name="media_mode_playing">再生中のみ</string>
 </resources>

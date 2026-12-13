@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">প্রথমে আবহাওয়া অ্যাড-অনে একটি শহর নির্বাচন করুন</string>
     <string name="fs_weather_saved_toast">অবস্থান নির্ধারিত হয়েছে: %1$s</string>
     <string name="fs_weather_reset">ডিফল্ট রিসেট করুন</string>
+    <string name="fs_media_mini_player">মিডিয়া মিনি-প্লেয়ার</string>
+    <string name="media_mode_always">চলমান ও বিরতি</string>
+    <string name="media_mode_playing">শুধুমাত্র চলার সময়</string>
 </resources>

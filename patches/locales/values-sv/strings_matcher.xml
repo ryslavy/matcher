@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Välj en stad i Väder-tillägget först</string>
     <string name="fs_weather_saved_toast">Plats inställd på %1$s</string>
     <string name="fs_weather_reset">Återställ standard</string>
+    <string name="fs_media_mini_player">Mediaminispelare</string>
+    <string name="media_mode_always">Spelar och pausad</string>
+    <string name="media_mode_playing">Endast vid uppspelning</string>
 </resources>

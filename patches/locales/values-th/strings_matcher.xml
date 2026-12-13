@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">โปรดตั้งค่าเมืองในส่วนเสริมสภาพอากาศก่อน</string>
     <string name="fs_weather_saved_toast">ตั้งตำแหน่งเป็น %1$s แล้ว</string>
     <string name="fs_weather_reset">รีเซ็ตเป็นค่าเริ่มต้น</string>
+    <string name="fs_media_mini_player">มินิเพลเยอร์สื่อ</string>
+    <string name="media_mode_always">กำลังเล่นและหยุดชั่วคราว</string>
+    <string name="media_mode_playing">เฉพาะตอนกำลังเล่น</string>
 </resources>

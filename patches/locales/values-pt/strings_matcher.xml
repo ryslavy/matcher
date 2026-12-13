@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Defina uma cidade no módulo Clima primeiro</string>
     <string name="fs_weather_saved_toast">Local definido para %1$s</string>
     <string name="fs_weather_reset">Restaurar padrão</string>
+    <string name="fs_media_mini_player">Miniplayer de mídia</string>
+    <string name="media_mode_always">Reproduzindo e pausado</string>
+    <string name="media_mode_playing">Somente ao reproduzir</string>
 </resources>

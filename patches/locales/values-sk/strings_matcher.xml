@@ -408,4 +408,7 @@
     <string name="fs_weather_addon_empty">Najprv nastav mesto v doplnku Počasie</string>
     <string name="fs_weather_saved_toast">Poloha nastavená na %1$s</string>
     <string name="fs_weather_reset">Obnoviť predvolené</string>
+    <string name="fs_media_mini_player">Mini-prehrávač médií</string>
+    <string name="media_mode_always">Prehrávané aj pozastavené</string>
+    <string name="media_mode_playing">Len pri prehrávaní</string>
 </resources>

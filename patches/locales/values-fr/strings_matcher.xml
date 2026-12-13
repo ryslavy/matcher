@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Définissez d’abord une ville dans le module Météo</string>
     <string name="fs_weather_saved_toast">Lieu défini sur %1$s</string>
     <string name="fs_weather_reset">Réinitialiser par défaut</string>
+    <string name="fs_media_mini_player">Mini-lecteur multimédia</string>
+    <string name="media_mode_always">Lecture et pause</string>
+    <string name="media_mode_playing">Uniquement en lecture</string>
 </resources>

@@ -408,4 +408,7 @@
     <string name="fs_weather_addon_empty">בחר תחילה עיר בתוסף מזג האוויר</string>
     <string name="fs_weather_saved_toast">המיקום הוגדר ל-%1$s</string>
     <string name="fs_weather_reset">איפוס לברירת מחדל</string>
+    <string name="fs_media_mini_player">מיני-נגן מדיה</string>
+    <string name="media_mode_always">מתנגן ומושהה</string>
+    <string name="media_mode_playing">רק בזמן ניגון</string>
 </resources>

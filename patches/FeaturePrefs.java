@@ -131,6 +131,7 @@ final class FeaturePrefs {
     static final String KEY_ICON_PLACE_RECENTS = "icon_place_recents";
     static final String KEY_ICON_PLACE_LIBRARY = "icon_place_library";
     static final String KEY_ICON_PLACE_DISCOVER = "icon_place_discover";
+    static final String KEY_MEDIA_MINI_PLAYER_MODE = "media_mini_player_mode";
     static final String KEY_WEATHER_ADDON_CITY = "weather_addon_city_cache";
     static final String KEY_WEATHER_ADDON_LAT = "weather_addon_lat_cache";
     static final String KEY_WEATHER_ADDON_LON = "weather_addon_lon_cache";
@@ -143,6 +144,10 @@ final class FeaturePrefs {
     static final String ICON_PLACE_CC = "cc";
     static final String ICON_PLACE_BOTH = "both";
     static final String ICON_PLACE_HIDDEN = "hidden";
+
+    static final String MEDIA_MODE_ALWAYS = "always";
+    static final String MEDIA_MODE_PLAYING = "playing";
+    static final String MEDIA_MODE_HIDDEN = "hidden";
 
     static final String DEFAULT_UPDATER_REPO = "ryslavy/matcher";
 
@@ -431,6 +436,44 @@ final class FeaturePrefs {
         bumpRevision(ctx);
     }
 
+    static String normalizeMediaMiniPlayerMode(@Nullable String raw) {
+        if (raw == null || raw.trim().isEmpty()) return MEDIA_MODE_ALWAYS;
+        String s = raw.trim().toLowerCase(Locale.US);
+        switch (s) {
+            case MEDIA_MODE_PLAYING:
+            case MEDIA_MODE_HIDDEN:
+            case MEDIA_MODE_ALWAYS:
+                return s;
+            default:
+                return MEDIA_MODE_ALWAYS;
+        }
+    }
+
+    static String nextMediaMiniPlayerMode(@Nullable String current) {
+        String m = normalizeMediaMiniPlayerMode(current);
+        switch (m) {
+            case MEDIA_MODE_ALWAYS:
+                return MEDIA_MODE_PLAYING;
+            case MEDIA_MODE_PLAYING:
+                return MEDIA_MODE_HIDDEN;
+            default:
+                return MEDIA_MODE_ALWAYS;
+        }
+    }
+
+    static String mediaMiniPlayerMode(Context ctx) {
+        return normalizeMediaMiniPlayerMode(prefs(ctx).getString(KEY_MEDIA_MINI_PLAYER_MODE, MEDIA_MODE_ALWAYS));
+    }
+
+    static void setMediaMiniPlayerMode(Context ctx, @Nullable String mode) {
+        String clean = mode == null ? "" : mode.trim().toLowerCase(Locale.US);
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (clean.isEmpty()) ed.remove(KEY_MEDIA_MINI_PLAYER_MODE);
+        else ed.putString(KEY_MEDIA_MINI_PLAYER_MODE, normalizeMediaMiniPlayerMode(clean));
+        ed.apply();
+        bumpRevision(ctx);
+    }
+
     static void resetTopBarIconsDefaults(Context ctx) {
         prefs(ctx).edit()
                 .remove(KEY_TOP_PILL_STYLE)
@@ -445,6 +488,7 @@ final class FeaturePrefs {
                 .remove(KEY_ICON_PLACE_RECENTS)
                 .remove(KEY_ICON_PLACE_LIBRARY)
                 .remove(KEY_ICON_PLACE_DISCOVER)
+                .remove(KEY_MEDIA_MINI_PLAYER_MODE)
                 .apply();
         bumpRevision(ctx);
     }

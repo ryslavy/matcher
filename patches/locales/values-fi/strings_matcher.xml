@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Aseta ensin kaupunki Sää-lisäosassa</string>
     <string name="fs_weather_saved_toast">Sijainniksi asetettiin %1$s</string>
     <string name="fs_weather_reset">Palauta oletus</string>
+    <string name="fs_media_mini_player">Median minisoitin</string>
+    <string name="media_mode_always">Toistossa ja tauolla</string>
+    <string name="media_mode_playing">Vain toiston aikana</string>
 </resources>

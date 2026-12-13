@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Imposta prima una città nel modulo Meteo</string>
     <string name="fs_weather_saved_toast">Posizione impostata su %1$s</string>
     <string name="fs_weather_reset">Ripristina predefinito</string>
+    <string name="fs_media_mini_player">Mini-lettore multimediale</string>
+    <string name="media_mode_always">In riproduzione e in pausa</string>
+    <string name="media_mode_playing">Solo in riproduzione</string>
 </resources>

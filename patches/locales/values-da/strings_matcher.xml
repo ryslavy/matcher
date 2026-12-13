@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Vælg først en by i Vejr-tilføjelsen</string>
     <string name="fs_weather_saved_toast">Placering sat til %1$s</string>
     <string name="fs_weather_reset">Nulstil til standard</string>
+    <string name="fs_media_mini_player">Medie-miniafspiller</string>
+    <string name="media_mode_always">Afspiller og sat på pause</string>
+    <string name="media_mode_playing">Kun under afspilning</string>
 </resources>

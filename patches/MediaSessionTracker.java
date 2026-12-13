@@ -197,6 +197,12 @@ final class MediaSessionTracker {
     }
 
     private void notifyFiltered() {
+        String mode = FeaturePrefs.mediaMiniPlayerMode(context);
+        if (FeaturePrefs.MEDIA_MODE_HIDDEN.equals(mode)) {
+            current.clear();
+            listener.onSessionsUpdated(Collections.emptyList());
+            return;
+        }
         String selfPkg = context.getPackageName();
         Map<String, TrackedSession> byPkg = new LinkedHashMap<>();
         for (TrackedSession ts : tracked.values()) {
@@ -206,7 +212,7 @@ final class MediaSessionTracker {
             int state = ps != null ? ps.getState() : PlaybackState.STATE_NONE;
             long actions = ps != null ? ps.getActions() : 0L;
             String title = extractTitle(md);
-            if (!isRelevantSession(pkg, selfPkg, state, actions, !TextUtils.isEmpty(title))) continue;
+            if (!isRelevantSession(pkg, selfPkg, state, actions, !TextUtils.isEmpty(title), mode)) continue;
 
             TrackedSession existing = byPkg.get(pkg);
             if (existing == null || compareTracked(ts, existing) < 0) {
@@ -247,8 +253,18 @@ final class MediaSessionTracker {
      */
     static boolean isRelevantSession(@Nullable String pkg, @Nullable String selfPkg,
                                      int playbackState, long actions, boolean hasTitle) {
+        return isRelevantSession(pkg, selfPkg, playbackState, actions, hasTitle, FeaturePrefs.MEDIA_MODE_ALWAYS);
+    }
+
+    /** Mode-aware variant supporting {@code always}, {@code playing} (ignores paused), and {@code hidden}. */
+    static boolean isRelevantSession(@Nullable String pkg, @Nullable String selfPkg,
+                                     int playbackState, long actions, boolean hasTitle,
+                                     @Nullable String mode) {
         if (pkg == null || pkg.isEmpty() || pkg.equals(selfPkg)) return false;
+        String m = FeaturePrefs.normalizeMediaMiniPlayerMode(mode);
+        if (FeaturePrefs.MEDIA_MODE_HIDDEN.equals(m)) return false;
         if (isPlayingState(playbackState)) return true;
+        if (FeaturePrefs.MEDIA_MODE_PLAYING.equals(m)) return false;
         if (playbackState == PlaybackState.STATE_PAUSED) {
             if ("com.android.bluetooth".equals(pkg) && !hasTitle) return false;
             boolean canResume = (actions & (PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PLAY_PAUSE)) != 0;

@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Ορίστε πρώτα μια πόλη στο πρόσθετο Καιρός</string>
     <string name="fs_weather_saved_toast">Η τοποθεσία ορίστηκε σε %1$s</string>
     <string name="fs_weather_reset">Επαναφορά προεπιλογής</string>
+    <string name="fs_media_mini_player">Μίνι πρόγραμμα πολυμέσων</string>
+    <string name="media_mode_always">Αναπαραγωγή &amp; παύση</string>
+    <string name="media_mode_playing">Μόνο κατά την αναπαραγωγή</string>
 </resources>

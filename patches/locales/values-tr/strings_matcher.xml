@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Önce Hava Durumu eklentisinde bir şehir seçin</string>
     <string name="fs_weather_saved_toast">Konum %1$s olarak ayarlandı</string>
     <string name="fs_weather_reset">Varsayılana sıfırla</string>
+    <string name="fs_media_mini_player">Medya mini oynatıcı</string>
+    <string name="media_mode_always">Oynatılırken ve duraklatıldığında</string>
+    <string name="media_mode_playing">Yalnızca oynatılırken</string>
 </resources>

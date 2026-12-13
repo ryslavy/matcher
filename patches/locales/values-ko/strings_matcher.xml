@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">먼저 날씨 애드온에서 도시를 설정하세요</string>
     <string name="fs_weather_saved_toast">위치가 %1$s(으)로 설정되었습니다</string>
     <string name="fs_weather_reset">기본값으로 재설정</string>
+    <string name="fs_media_mini_player">미디어 미니 플레이어</string>
+    <string name="media_mode_always">재생 및 일시정지</string>
+    <string name="media_mode_playing">재생 중일 때만</string>
 </resources>

@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Wähle zuerst eine Stadt im Wetter-Add-on</string>
     <string name="fs_weather_saved_toast">Ort festgelegt auf %1$s</string>
     <string name="fs_weather_reset">Auf Standard zurücksetzen</string>
+    <string name="fs_media_mini_player">Medien-Miniplayer</string>
+    <string name="media_mode_always">Wiedergabe &amp; Pause</string>
+    <string name="media_mode_playing">Nur bei Wiedergabe</string>
 </resources>

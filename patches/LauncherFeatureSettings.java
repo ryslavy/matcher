@@ -1697,6 +1697,12 @@ final class LauncherFeatureSettings {
         return activity.getString(R.string.icon_place_home);
     }
 
+    private String mediaMiniPlayerModeLabel(String mode) {
+        if (FeaturePrefs.MEDIA_MODE_PLAYING.equals(mode)) return activity.getString(R.string.media_mode_playing);
+        if (FeaturePrefs.MEDIA_MODE_HIDDEN.equals(mode)) return activity.getString(R.string.icon_place_hidden);
+        return activity.getString(R.string.media_mode_always);
+    }
+
     private void showTopBarIconsDialog() {
         dismissActiveDialog();
         final Config cfg = Config.load(activity);
@@ -1910,6 +1916,50 @@ final class LauncherFeatureSettings {
                 rows.addView(line, lLp);
             }
 
+            void addCycleRow(int labelRes, StrSupplier valueLabelSup, Runnable onCycle, int topGapDp) {
+                LinearLayout row = new LinearLayout(activity);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setFocusable(true);
+                row.setFocusableInTouchMode(true);
+                row.setClickable(true);
+                row.setPadding(dp(14), dp(11), dp(14), dp(11));
+                row.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, 0xFF38BDF8));
+
+                TextView lbl = new TextView(activity);
+                lbl.setText(labelRes);
+                lbl.setTextColor(Color.WHITE);
+                lbl.setTextSize(15f);
+                lbl.setSingleLine(true);
+                lbl.setEllipsize(TextUtils.TruncateAt.END);
+                lbl.setTypeface(UiFont.family(lbl.getContext(), "sans-serif-medium", R.string.font_medium));
+                row.addView(lbl, new LinearLayout.LayoutParams(0, -2, 1f));
+
+                TextView val = new TextView(activity);
+                val.setTextColor(0xCC93C5FD);
+                val.setTextSize(13f);
+                val.setSingleLine(true);
+                val.setTypeface(UiFont.family(val.getContext(), "sans-serif-medium", R.string.font_medium));
+                LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(-2, -2);
+                vLp.leftMargin = dp(10);
+                row.addView(val, vLp);
+
+                row.setOnClickListener(v -> {
+                    Motion.pulseClick(v, animations ? 1.018f : 1f, reduce);
+                    onCycle.run();
+                });
+                Motion.attachPillFocus(row, 1.018f, 1f, density, reduce);
+                FocusRingController.configure(row, 1.018f, 1f, 14f, 0);
+
+                Runnable sync = () -> val.setText(valueLabelSup.get());
+                rowSyncs.add(sync);
+                sync.run();
+
+                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, -2);
+                if (rows.getChildCount() > 0) rLp.topMargin = dp(topGapDp);
+                rows.addView(row, rLp);
+            }
+
             void addResetRow(int labelRes, Runnable onClick, int topGapDp) {
                 LinearLayout row = new LinearLayout(activity);
                 row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1985,6 +2035,14 @@ final class LauncherFeatureSettings {
                 }, FeaturePrefs.KEY_PILL_STYLE_LIBRARY, 6);
 
         adder.addIconRow(R.string.settings, null, null, FeaturePrefs.KEY_PILL_STYLE_SETTINGS, 6);
+
+        adder.addCycleRow(R.string.fs_media_mini_player,
+                () -> mediaMiniPlayerModeLabel(FeaturePrefs.mediaMiniPlayerMode(activity)),
+                () -> {
+                    String next = FeaturePrefs.nextMediaMiniPlayerMode(FeaturePrefs.mediaMiniPlayerMode(activity));
+                    FeaturePrefs.setMediaMiniPlayerMode(activity, next);
+                    notifyIconsChanged.run();
+                }, 10);
 
         adder.addResetRow(R.string.fs_top_bar_icons_reset, () -> {
             FeaturePrefs.resetTopBarIconsDefaults(activity);

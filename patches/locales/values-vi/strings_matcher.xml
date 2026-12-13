@@ -406,4 +406,7 @@
     <string name="fs_weather_addon_empty">Hãy chọn thành phố trong tiện ích Thời tiết trước</string>
     <string name="fs_weather_saved_toast">Đã đặt vị trí thành %1$s</string>
     <string name="fs_weather_reset">Đặt lại mặc định</string>
+    <string name="fs_media_mini_player">Trình phát thu nhỏ</string>
+    <string name="media_mode_always">Đang phát &amp; tạm dừng</string>
+    <string name="media_mode_playing">Chỉ khi đang phát</string>
 </resources>

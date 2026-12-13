@@ -408,4 +408,7 @@
     <string name="fs_weather_addon_empty">Спочатку виберіть місто в модулі Погода</string>
     <string name="fs_weather_saved_toast">Місто встановлено: %1$s</string>
     <string name="fs_weather_reset">Скинути за замовчуванням</string>
+    <string name="fs_media_mini_player">Мініплеєр</string>
+    <string name="media_mode_always">Відтворення і пауза</string>
+    <string name="media_mode_playing">Лише під час відтворення</string>
 </resources>

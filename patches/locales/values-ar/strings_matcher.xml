@@ -410,4 +410,7 @@
     <string name="fs_weather_addon_empty">اختر مدينة في إضافة الطقس أولًا</string>
     <string name="fs_weather_saved_toast">تم تعيين الموقع إلى %1$s</string>
     <string name="fs_weather_reset">إعادة للافتراضي</string>
+    <string name="fs_media_mini_player">مشغّل الوسائط المصغّر</string>
+    <string name="media_mode_always">قيد التشغيل ومتوقف مؤقتًا</string>
+    <string name="media_mode_playing">أثناء التشغيل فقط</string>
 </resources>

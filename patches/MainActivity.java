@@ -1961,6 +1961,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         updateInputsButton();
+        if (mediaTracker != null) mediaTracker.refresh();
         if (wallpaperPlayer != null) {
             wallpaperPlayer.reloadFromConfig(nextCfg);
         } else if (root != null) {

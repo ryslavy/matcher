@@ -408,4 +408,7 @@
     <string name="fs_weather_addon_empty">Najpierw ustaw miasto w dodatku Pogoda</string>
     <string name="fs_weather_saved_toast">Ustawiono lokalizację: %1$s</string>
     <string name="fs_weather_reset">Przywróć domyślne</string>
+    <string name="fs_media_mini_player">Miniodtwarzacz multimediów</string>
+    <string name="media_mode_always">Odtwarzane i wstrzymane</string>
+    <string name="media_mode_playing">Tylko podczas odtwarzania</string>
 </resources>

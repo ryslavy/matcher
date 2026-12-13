@@ -407,4 +407,7 @@
     <string name="fs_weather_addon_empty">Prvo podesi grad u dodatku Vreme</string>
     <string name="fs_weather_saved_toast">Lokacija podešena na %1$s</string>
     <string name="fs_weather_reset">Vrati podrazumevano</string>
+    <string name="fs_media_mini_player">Mini-plejer za medije</string>
+    <string name="media_mode_always">Tokom reprodukcije i pauze</string>
+    <string name="media_mode_playing">Samo tokom reprodukcije</string>
 </resources>

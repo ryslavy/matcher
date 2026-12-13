@@ -1267,7 +1267,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }
             }
         });
-        boolean wideVpn = FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_VPN, !cfg.iconOnlyVpn);
+        boolean wideVpn = !cfg.topMenu && FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_VPN, !cfg.iconOnlyButtons && !cfg.iconOnlyVpn);
         iconOnlyVpn = vpnPill && !wideVpn;
         if (vpnPill) {
             if (iconOnlyVpn) {
@@ -2424,7 +2424,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int accent = 0;
         if (reordering) accent = REORDER_ACCENT;
         else if (target == btnWifi) accent = wifiFocusAccent;
-        else if (target == btnVpn) accent = vpnPillState == VpnBadge.PILL_UP ? VpnBadge.GREEN : VpnBadge.RED;
+        else if (target == btnVpn) accent = vpnPillState == VpnBadge.PILL_UP ? 0xFF34C759 : 0xFFFF453A;
         else if (target == btnMedia) accent = mediaFocusAccent;
         else if (festive) accent = festival.accentColor();
         if (accent != glassAccent || glassSecondaryAccent != 0) {
@@ -6287,6 +6287,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final Map<TextView, CharSequence> wideTopPills = new java.util.LinkedHashMap<>();
     @androidx.annotation.Nullable
     private CharSequence lastWifiWideText;
+    @androidx.annotation.Nullable
+    private CharSequence lastVpnWideText;
 
     private boolean isTopPillCurrentlyRound(View v) {
         if (v == btnMedia || topAppButtons.contains(v)) return true;
@@ -6473,7 +6475,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (v instanceof TextView && wideTopPills.containsKey(v)) {
                 TextView tv = (TextView) v;
                 CharSequence label = wideTopPills.get(tv);
-                if (label == null) label = !TextUtils.isEmpty(lastWifiWideText) ? lastWifiWideText : tv.getText();
+                if (label == null) {
+                    CharSequence dynamic = (tv == btnVpn) ? lastVpnWideText : lastWifiWideText;
+                    label = !TextUtils.isEmpty(dynamic) ? dynamic : tv.getText();
+                }
                 if (TextUtils.isEmpty(label)) {
                     normalW[i] = roundPx;
                     compactW[i] = roundPx;
@@ -6509,7 +6514,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     makeIconOnly(tv);
                 } else {
                     CharSequence staticLabel = wideTopPills.get(tv);
-                    CharSequence wantLabel = staticLabel != null ? staticLabel : lastWifiWideText;
+                    CharSequence wantLabel = staticLabel != null ? staticLabel : ((tv == btnVpn) ? lastVpnWideText : lastWifiWideText);
                     if (!TextUtils.isEmpty(wantLabel) && !TextUtils.equals(tv.getText(), wantLabel)) {
                         tv.setText(wantLabel);
                     }
@@ -6640,8 +6645,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         onLibraryRequested();
     }
 
-    /** vpn_pill: the pill outlined in green with a lock while a VPN is up, outlined in red "VPN off" while it is not;
-     *  solid with a white ring only while focused. */
+    /** vpn_pill: mirrors Wi-Fi's clean frosted glass pill with vivid green (connected) / red (disconnected) lock icon and focus ring. */
     private void updateVpnPill(boolean vpn) {
         int state = FeaturePrefs.hasExplicitVpnPlacement(this)
                 ? (vpn ? VpnBadge.PILL_UP : VpnBadge.PILL_OFF)
@@ -6658,31 +6662,34 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (state != vpnPillState) {
             vpnPillState = state;
             boolean up = state == VpnBadge.PILL_UP;
-            // Frosted pill stays dark glass on focus (wobbly Fresnel ring surrounds it), so keep the vivid state hue.
-            int stateColor = up ? VpnBadge.GREEN : VpnBadge.RED;
-            ColorStateList ink = ColorStateList.valueOf(
-                    ExpressiveGlass.isLightGlass() ? ExpressiveGlass.adaptColorForLight(stateColor) : stateColor);
-            ColorStateList plainVpnInk = ExpressiveGlass.isLightGlass()
-                    ? ExpressiveGlass.adaptivePillTextColors() : vpnPlainInk;
+            ColorStateList iconTint = ExpressiveGlass.isLightGlass()
+                    ? ColorStateList.valueOf(up ? 0xFF15803D : 0xFFDC2626)
+                    : getColorStateList(up ? R.color.pill_icon_online : R.color.pill_icon_offline);
+            Drawable lockIcon = getDrawable(VpnBadge.iconOnlyLock(up));
+            if (lockIcon != null) {
+                int iconPx = Math.round(22 * density);
+                lockIcon = lockIcon.mutate();
+                lockIcon.setBounds(0, 0, iconPx, iconPx);
+            }
+            btnVpn.setCompoundDrawablesRelative(lockIcon, null, null, null);
+            btnVpn.setCompoundDrawableTintList(iconTint);
+            CharSequence vpnLabel = getString(up ? R.string.vpn : R.string.vpn_off);
+            lastVpnWideText = vpnLabel;
+            btnVpn.setContentDescription(vpnLabel);
             if (iconOnlyVpn) {
-                // An open lock on the plain glass button, or the closed lock outlined in green like the pill (solid
-                // while focused); the words go to talkback.
-                btnVpn.setContentDescription(getString(up ? R.string.vpn : R.string.vpn_off));
-                btnVpn.setBackground(new FrostedPillDrawable(btnVpn, root, wallpaperPlayer, heroArt, ambient, this::pillAmbientColor,
-                        density, 21f * density, up ? VpnBadge.GREEN : 0));
-                btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(VpnBadge.iconOnlyLock(up), 0, 0, 0);
-                btnVpn.setCompoundDrawableTintList(up ? ink : plainVpnInk);
+                if (!TextUtils.isEmpty(btnVpn.getText())) btnVpn.setText(null);
                 btnVpn.setVisibility(View.VISIBLE);
                 if (wasHidden) fitTopButtonsToHeader();
-                return;
+            } else {
+                btnVpn.setText(vpnLabel);
+                btnVpn.setTextColor(ExpressiveGlass.adaptivePillTextColors());
+                btnVpn.setVisibility(View.VISIBLE);
+                fitTopButtonsToHeader();
             }
-            btnVpn.setText(up ? R.string.vpn : R.string.vpn_off);
-            btnVpn.setTextColor(ink);
-            btnVpn.setBackground(new FrostedPillDrawable(btnVpn, root, wallpaperPlayer, heroArt, ambient, this::pillAmbientColor,
-                    density, 21f * density, up ? VpnBadge.GREEN : VpnBadge.RED));
-            btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(VpnBadge.iconOnlyLock(up), 0, 0, 0);
-            btnVpn.setCompoundDrawableTintList(ink);
-            fitTopButtonsToHeader();
+            if (btnVpn.hasFocus() && glass != null) {
+                focusGlassOnControl(btnVpn, false);
+            }
+            return;
         }
         btnVpn.setVisibility(View.VISIBLE);
         if (wasHidden) fitTopButtonsToHeader();

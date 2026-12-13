@@ -459,16 +459,11 @@ public final class QuickSettingsActivity extends Activity {
             btnWifiCc.setOnClickListener(v -> launchAndClose(SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS)));
             headerShortcuts.add(btnWifiCc);
         }
+        ImageView btnVpnCc = null;
         if (showVpnIcon) {
-            ImageView btnVpnCc = makeMiniMediaBtn(VpnBadge.iconOnlyLock(vpnActive));
+            btnVpnCc = makeMiniMediaBtn(VpnBadge.iconOnlyLock(vpnActive));
             btnVpnCc.setContentDescription(getString(vpnActive ? R.string.vpn : R.string.vpn_off));
-            if (vpnActive) {
-                int vpnTint = ExpressiveGlass.isLightGlass()
-                        ? ExpressiveGlass.adaptColorForLight(VpnBadge.GREEN) : VpnBadge.GREEN;
-                btnVpnCc.setImageTintList(ColorStateList.valueOf(vpnTint));
-                ExpressiveGlass.markPreserveImage(btnVpnCc);
-                FocusRingController.configure(btnVpnCc, 1.12f, 1.5f, -1f, VpnBadge.GREEN);
-            }
+            applyHeaderVpnStatus(btnVpnCc, vpnActive, true);
             btnVpnCc.setOnClickListener(v -> openVpnFromControlCenter(cfg));
             headerShortcuts.add(btnVpnCc);
         }
@@ -519,6 +514,11 @@ public final class QuickSettingsActivity extends Activity {
                 : total;
         int btnSize = twoRows ? dp(34) : dp(36);
         int hGap = twoRows ? dp(7) : dp(8);
+        if (btnVpnCc != null) {
+            int vpnPad = Math.max(0, (btnSize - dp(22)) / 2);
+            btnVpnCc.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            btnVpnCc.setPadding(vpnPad, vpnPad, vpnPad, vpnPad);
+        }
 
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -581,6 +581,20 @@ public final class QuickSettingsActivity extends Activity {
             launchAndClose(vpnIntent);
         } else {
             launchAndClose(SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS));
+        }
+    }
+
+    /** Mirrors Home's green (connected) / red (disconnected) VPN lock icon and focus ring onto Control Center. */
+    private void applyHeaderVpnStatus(ImageView btnVpnCc, boolean vpnActive, boolean configureRing) {
+        btnVpnCc.setImageResource(VpnBadge.iconOnlyLock(vpnActive));
+        ColorStateList tint = ExpressiveGlass.isLightGlass()
+                ? ColorStateList.valueOf(vpnActive ? 0xFF15803D : 0xFFDC2626)
+                : getColorStateList(vpnActive ? R.color.pill_icon_online : R.color.pill_icon_offline);
+        int accent = vpnActive ? 0xFF34C759 : 0xFFFF453A;
+        btnVpnCc.setImageTintList(tint);
+        ExpressiveGlass.markPreserveImage(btnVpnCc);
+        if (configureRing) {
+            FocusRingController.configure(btnVpnCc, 1.12f, 1.5f, -1f, accent);
         }
     }
 

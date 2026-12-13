@@ -1672,6 +1672,8 @@ final class LauncherFeatureSettings {
             defWide = !cfg.iconOnlyInputs && !cfg.iconOnlyButtons;
         } else if (FeaturePrefs.KEY_PILL_STYLE_WIFI.equals(key)) {
             defWide = !cfg.iconOnlyButtons || cfg.wifiLabelWidth > 0;
+        } else if (FeaturePrefs.KEY_PILL_STYLE_VPN.equals(key)) {
+            defWide = !cfg.iconOnlyButtons && !cfg.iconOnlyVpn;
         } else {
             defWide = !cfg.iconOnlyButtons;
         }
@@ -1689,6 +1691,10 @@ final class LauncherFeatureSettings {
         if (FeaturePrefs.showOnHome(FeaturePrefs.iconPlacementWifi(activity, cfg.showNetworkPill))) {
             homeCount++;
             if (isPillWideEffective(cfg, FeaturePrefs.KEY_PILL_STYLE_WIFI)) wideCount++;
+        }
+        if (FeaturePrefs.showOnHome(FeaturePrefs.iconPlacementVpn(activity, cfg.vpnPill))) {
+            homeCount++;
+            if (isPillWideEffective(cfg, FeaturePrefs.KEY_PILL_STYLE_VPN)) wideCount++;
         }
         if (FeaturePrefs.showOnHome(FeaturePrefs.iconPlacementRecents(activity))) {
             homeCount++;

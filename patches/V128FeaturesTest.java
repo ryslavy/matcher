@@ -328,4 +328,45 @@ public class V128FeaturesTest {
         }
         assertTrue("Extreme narrow budget (" + used3 + ") must fit <= 760", used3 <= 760);
     }
+
+    @Test
+    public void folderGridAdaptsColumnsAndCardSizeUpToSixPerRow() {
+        FolderDialog.GridMetrics m1 = FolderDialog.computeGridMetrics(1, 960);
+        FolderDialog.GridMetrics m2 = FolderDialog.computeGridMetrics(2, 960);
+        FolderDialog.GridMetrics m3 = FolderDialog.computeGridMetrics(3, 960);
+        FolderDialog.GridMetrics m4 = FolderDialog.computeGridMetrics(4, 960);
+        FolderDialog.GridMetrics m5 = FolderDialog.computeGridMetrics(5, 960);
+        FolderDialog.GridMetrics m6 = FolderDialog.computeGridMetrics(6, 960);
+        FolderDialog.GridMetrics m12 = FolderDialog.computeGridMetrics(12, 960);
+
+        assertEquals(1, m1.columns);
+        assertEquals(2, m2.columns);
+        assertEquals(3, m3.columns);
+        assertEquals(4, m4.columns);
+        assertEquals(5, m5.columns);
+        assertEquals(6, m6.columns);
+        assertEquals(6, m12.columns);
+
+        // Fewer apps get noticeably larger 16:9 cards; 6+ caps at the App Library 6-col density
+        assertTrue(m2.cardWidthDp > m3.cardWidthDp);
+        assertTrue(m3.cardWidthDp > m4.cardWidthDp);
+        assertTrue(m4.cardWidthDp > m5.cardWidthDp);
+        assertTrue(m5.cardWidthDp > m6.cardWidthDp);
+        assertEquals(m6.cardWidthDp, m12.cardWidthDp);
+        assertEquals(m6.dialogWidthDp, m12.dialogWidthDp);
+
+        // Every tier fits comfortably inside its dialog width with horizontal margins
+        for (FolderDialog.GridMetrics m : new FolderDialog.GridMetrics[]{m1, m2, m3, m4, m5, m6, m12}) {
+            int needed = m.columns * (m.cardWidthDp + 2 * m.itemMarginHDp) + 68;
+            assertTrue("Dialog width " + m.dialogWidthDp + " must fit " + m.columns + " cards (" + needed + ")",
+                    needed <= m.dialogWidthDp);
+            assertTrue(m.cardHeightDp > 0 && m.cardHeightDp < m.cardWidthDp);
+        }
+
+        // Smaller display width clamps cleanly without crashing or dropping below minimum card size
+        FolderDialog.GridMetrics narrow = FolderDialog.computeGridMetrics(6, 640);
+        assertEquals(6, narrow.columns);
+        assertTrue(narrow.dialogWidthDp <= 584);
+        assertTrue(narrow.cardWidthDp >= 96);
+    }
 }

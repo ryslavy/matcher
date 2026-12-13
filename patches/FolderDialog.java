@@ -35,7 +35,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Apple TV style frosted-glass folder overlay displaying member apps in a 6-column 16:9 grid. */
+/** Apple TV style frosted-glass folder overlay displaying member apps in an adaptive 1–6 column 16:9 grid. */
 final class FolderDialog {
 
     interface Callbacks {
@@ -48,9 +48,92 @@ final class FolderDialog {
         void onDismissed();
     }
 
-    private static final int COLUMNS = 6;
-    private static final int CARD_RADIUS_DP = 11;
+    static final int MAX_COLUMNS = 6;
     private static final int REORDER_ACCENT = 0xFF6EC1FF;
+
+    /** Pure-JVM adaptive layout metrics for folders containing 1..N apps (max 6 columns per row). */
+    static final class GridMetrics {
+        final int columns;
+        final int dialogWidthDp;
+        final int cardWidthDp;
+        final int cardHeightDp;
+        final int cardRadiusDp;
+        final int fallbackIconDp;
+        final int labelTextSp;
+        final int itemMarginHDp;
+
+        GridMetrics(int columns, int dialogWidthDp, int cardWidthDp, int cardHeightDp,
+                    int cardRadiusDp, int fallbackIconDp, int labelTextSp, int itemMarginHDp) {
+            this.columns = columns;
+            this.dialogWidthDp = dialogWidthDp;
+            this.cardWidthDp = cardWidthDp;
+            this.cardHeightDp = cardHeightDp;
+            this.cardRadiusDp = cardRadiusDp;
+            this.fallbackIconDp = fallbackIconDp;
+            this.labelTextSp = labelTextSp;
+            this.itemMarginHDp = itemMarginHDp;
+        }
+    }
+
+    static GridMetrics computeGridMetrics(int memberCount, int screenWidthDp) {
+        int cols = Math.max(1, Math.min(MAX_COLUMNS, memberCount));
+        final int targetDialogW;
+        final int maxCardW;
+        final int radiusDp;
+        final int iconDp;
+        final int labelSp;
+        final int marginH;
+        switch (cols) {
+            case 1:
+            case 2:
+                targetDialogW = 580;
+                maxCardW = 232;
+                radiusDp = 15;
+                iconDp = 50;
+                labelSp = 14;
+                marginH = 8;
+                break;
+            case 3:
+                targetDialogW = 720;
+                maxCardW = 204;
+                radiusDp = 14;
+                iconDp = 46;
+                labelSp = 14;
+                marginH = 8;
+                break;
+            case 4:
+                targetDialogW = 820;
+                maxCardW = 176;
+                radiusDp = 13;
+                iconDp = 42;
+                labelSp = 13;
+                marginH = 7;
+                break;
+            case 5:
+                targetDialogW = 860;
+                maxCardW = 148;
+                radiusDp = 12;
+                iconDp = 38;
+                labelSp = 13;
+                marginH = 6;
+                break;
+            default:
+                targetDialogW = 860;
+                maxCardW = 124;
+                radiusDp = 11;
+                iconDp = 36;
+                labelSp = 12;
+                marginH = 6;
+                break;
+        }
+        int maxDialogW = Math.min(860, Math.max(320, screenWidthDp - 56));
+        int dialogWDp = Math.min(targetDialogW, maxDialogW);
+        int listContentWDp = Math.max(160, dialogWDp - 68);
+        int spanWDp = listContentWDp / cols;
+        int cardWDp = Math.max(96, Math.min(maxCardW, spanWDp - 2 * marginH));
+        int cardHDp = Math.round(cardWDp * 95f / 168f);
+        return new GridMetrics(cols, dialogWDp, cardWDp, cardHDp, radiusDp, iconDp, labelSp, marginH);
+    }
 
     private final Activity activity;
     private final boolean animations;
@@ -66,10 +149,16 @@ final class FolderDialog {
     private FrameLayout embeddedHost;
 
     private final int stagePad;
-    private final int dialogWidth;
+    private final int screenWidthDp;
     private final int maxDialogHeight;
-    private final int cardWidth;
-    private final int cardHeight;
+    private int columns = MAX_COLUMNS;
+    private int dialogWidth;
+    private int cardWidth;
+    private int cardHeight;
+    private int cardRadiusDp = 11;
+    private int fallbackIconDp = 36;
+    private int labelTextSp = 12;
+    private int itemMarginHDp = 6;
 
     private String folderId;
     private String folderName;
@@ -138,10 +227,9 @@ final class FolderDialog {
         android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         int screenW = decor.getWidth() > 0 ? decor.getWidth() : dm.widthPixels;
         int screenH = decor.getHeight() > 0 ? decor.getHeight() : dm.heightPixels;
-        dialogWidth = Math.min(dp(860), Math.max(dp(320), screenW - dp(56)));
+        screenWidthDp = Math.max(320, Math.round(screenW / Math.max(0.5f, density)));
         maxDialogHeight = Math.min(dp(475), Math.max(dp(260), screenH - dp(56)));
-        cardWidth = Math.max(dp(96), Math.min(dp(124), (dialogWidth - dp(64)) / COLUMNS - dp(12)));
-        cardHeight = Math.round(cardWidth * 95f / 168f);
+        applyGridMetrics(folder != null ? folder.folderMembers.size() : MAX_COLUMNS);
 
         backdrop = new FrameLayout(activity) {
             @Override
@@ -251,8 +339,10 @@ final class FolderDialog {
         }
         bindFolder(folder);
         ViewGroup.LayoutParams lp = panelStage.getLayoutParams();
+        int w = dialogWidth + 2 * stagePad;
         int h = heightFor(members.size()) + 2 * stagePad;
-        if (lp != null && lp.height != h) {
+        if (lp != null && (lp.width != w || lp.height != h)) {
+            lp.width = w;
             lp.height = h;
             panelStage.setLayoutParams(lp);
         }
@@ -324,11 +414,23 @@ final class FolderDialog {
         return folderId;
     }
 
+    private void applyGridMetrics(int count) {
+        GridMetrics m = computeGridMetrics(count, screenWidthDp);
+        columns = m.columns;
+        dialogWidth = dp(m.dialogWidthDp);
+        cardWidth = dp(m.cardWidthDp);
+        cardHeight = dp(m.cardHeightDp);
+        cardRadiusDp = m.cardRadiusDp;
+        fallbackIconDp = m.fallbackIconDp;
+        labelTextSp = m.labelTextSp;
+        itemMarginHDp = m.itemMarginHDp;
+    }
+
     private int heightFor(int count) {
-        int rows = Math.max(1, (count + COLUMNS - 1) / COLUMNS);
-        int rowHeight = cardHeight + dp(38);
-        int want = dp(122) + rows * rowHeight;
-        return Math.min(maxDialogHeight, Math.max(dp(228), want));
+        int rows = Math.max(1, (count + columns - 1) / columns);
+        int rowHeight = cardHeight + dp(39);
+        int want = dp(102) + rows * rowHeight;
+        return Math.min(maxDialogHeight, Math.max(dp(216), want));
     }
 
     private void stopHighlight() {
@@ -375,7 +477,7 @@ final class FolderDialog {
             lp.height = h;
             highlight.setLayoutParams(lp);
         }
-        highlight.setRadius(dp(CARD_RADIUS_DP) * scale);
+        highlight.setRadius(dp(cardRadiusDp) * scale);
         highlight.setAccent(reordering ? REORDER_ACCENT : accent);
         float x = highlightWorkRect.exactCenterX() - w / 2f;
         float y = highlightWorkRect.exactCenterY() - h / 2f - liftPx;
@@ -455,7 +557,7 @@ final class FolderDialog {
                     && movingPkg.equals(members.get(selectedPosition).pkg);
             scale = cardScaleFor(true, carried);
             liftPx = cardLiftDpFor(true, carried) * density;
-            radiusPx = dp(CARD_RADIUS_DP) * scale;
+            radiusPx = dp(cardRadiusDp) * scale;
         }
         int w = Math.round(highlightWorkRect.width() * scale) + 2 * pad;
         int h = Math.round(highlightWorkRect.height() * scale) + 2 * pad;
@@ -631,10 +733,10 @@ final class FolderDialog {
         } else if (fwdHoriz) {
             if (from + 1 < n) to = from + 1;
         } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            if (from >= COLUMNS) to = from - COLUMNS;
+            if (from >= columns) to = from - columns;
         } else if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-            int lastRowStart = ((n - 1) / COLUMNS) * COLUMNS;
-            if (from < lastRowStart) to = Math.min(from + COLUMNS, n - 1);
+            int lastRowStart = ((n - 1) / columns) * columns;
+            if (from < lastRowStart) to = Math.min(from + columns, n - 1);
         }
         if (to == from) return;
         AppAdapter.Entry moved = members.remove(from);
@@ -677,6 +779,7 @@ final class FolderDialog {
         this.folderId = folder.folderId;
         this.folderName = folder.label;
         this.members = new ArrayList<>(folder.folderMembers);
+        applyGridMetrics(this.members.size());
         if (selectedPosition >= members.size()) selectedPosition = Math.max(0, members.size() - 1);
 
         panel.removeAllViews();
@@ -791,7 +894,7 @@ final class FolderDialog {
 
         list = TopFade.newRecyclerView(activity, 38f * density, true);
         list.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        list.setLayoutManager(new GridLayoutManager(activity, COLUMNS, RecyclerView.VERTICAL, false) {
+        list.setLayoutManager(new GridLayoutManager(activity, columns, RecyclerView.VERTICAL, false) {
             @Override protected boolean isLayoutRTL() { return rtl; }
         });
         list.setItemAnimator(null);
@@ -807,7 +910,7 @@ final class FolderDialog {
         float focusScale = cardFocusScale();
         highlight = new GlassView(activity, null);
         highlight.setLightSurface(ExpressiveGlass.isLightGlass());
-        highlight.setRadius(dp(CARD_RADIUS_DP) * focusScale);
+        highlight.setRadius(dp(cardRadiusDp) * focusScale);
         highlight.setLiquidEnabled(animations && !reducedMotion);
         highlight.setAlpha(0f);
         highlight.setFocusable(false);
@@ -1139,8 +1242,9 @@ final class FolderDialog {
             item.setFocusable(true);
             item.setFocusableInTouchMode(true);
             item.setClickable(true);
-            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.setMargins(dp(6), dp(5), dp(6), dp(7));
+            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMargins(dp(itemMarginHDp), dp(5), dp(itemMarginHDp), dp(7));
             item.setLayoutParams(params);
 
             FrameLayout card = new FrameLayout(activity);
@@ -1148,7 +1252,7 @@ final class FolderDialog {
             card.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(CARD_RADIUS_DP)));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(cardRadiusDp)));
                 }
             });
             card.setClipToOutline(true);
@@ -1168,15 +1272,15 @@ final class FolderDialog {
             icon.setId(R.id.icon);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             ExpressiveGlass.markPreserveImage(icon);
-            FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER);
+            FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(fallbackIconDp), dp(fallbackIconDp), Gravity.CENTER);
             card.addView(icon, iconLp);
 
-            TextView name = makeText("", 12, ExpressiveGlass.adaptiveSecondaryTextColor());
+            TextView name = makeText("", labelTextSp, ExpressiveGlass.adaptiveSecondaryTextColor());
             name.setId(R.id.title);
             name.setGravity(Gravity.CENTER);
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(cardWidth, dp(20));
+            LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(cardWidth, dp(labelTextSp >= 14 ? 22 : 20));
             nameLp.topMargin = dp(5);
             item.addView(name, nameLp);
 
@@ -1269,8 +1373,8 @@ final class FolderDialog {
                         h.card.setTranslationY(targetLiftY);
                         if (h.sheen != null) h.sheen.reset();
                     } else {
-                        int dCol = (lastFocusedCardPos >= 0 && idx >= 0) ? (idx % COLUMNS) - (lastFocusedCardPos % COLUMNS) : 1;
-                        int dRow = (lastFocusedCardPos >= 0 && idx >= 0) ? (idx / COLUMNS) - (lastFocusedCardPos / COLUMNS) : 0;
+                        int dCol = (lastFocusedCardPos >= 0 && idx >= 0) ? (idx % columns) - (lastFocusedCardPos % columns) : 1;
+                        int dRow = (lastFocusedCardPos >= 0 && idx >= 0) ? (idx / columns) - (lastFocusedCardPos / columns) : 0;
                         int dir = dCol < 0 ? -1 : 1;
                         if (focused) {
                             if (dRow != 0 && dCol == 0) {
@@ -1335,20 +1439,20 @@ final class FolderDialog {
                 }
                 boolean backHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
                 boolean fwdHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
-                if (backHoriz && index % COLUMNS == 0) return true;
-                if (fwdHoriz && (index % COLUMNS == COLUMNS - 1 || index == members.size() - 1)) return true;
+                if (backHoriz && index % columns == 0) return true;
+                if (fwdHoriz && (index % columns == columns - 1 || index == members.size() - 1)) return true;
                 if (key == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (index < COLUMNS) {
+                    if (index < columns) {
                         if (reordering && btnReorder != null) btnReorder.requestFocus();
                         else if (btnAdd != null) btnAdd.requestFocus();
                         return true;
                     }
-                    focusCard(index - COLUMNS);
+                    focusCard(index - columns);
                     return true;
                 }
                 if (key == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    int lastRowStart = ((members.size() - 1) / COLUMNS) * COLUMNS;
-                    if (index < lastRowStart) focusCard(Math.min(index + COLUMNS, members.size() - 1));
+                    int lastRowStart = ((members.size() - 1) / columns) * columns;
+                    if (index < lastRowStart) focusCard(Math.min(index + columns, members.size() - 1));
                     return true;
                 }
                 return false;

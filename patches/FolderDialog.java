@@ -627,6 +627,7 @@ final class FolderDialog {
         }
         int target = Math.max(0, Math.min(selectedPosition, members.size() - 1));
         boolean fromHeader = highlightOnHeader;
+        highlightOnHeader = false;
         focusCard(target);
         if (list != null) {
             list.post(() -> {
@@ -693,6 +694,17 @@ final class FolderDialog {
         }
     }
 
+    /**
+     * Applies reorder dim alpha directly to the card and label while keeping {@code itemView} at alpha 1.0:
+     * setting alpha < 1 on a ViewGroup forces Android HWUI into an offscreen saveLayer strictly clipped to
+     * {@code itemView}'s unscaled layout bounds, chopping off lifted/scaled card edges.
+     */
+    private static void applyMemberAlpha(MemberHolder mh, float alpha) {
+        if (mh.itemView.getAlpha() != 1f) mh.itemView.setAlpha(1f);
+        mh.card.setAlpha(alpha);
+        mh.name.setAlpha(alpha);
+    }
+
     private void refreshReorderVisuals() {
         if (list == null) return;
         for (int i = 0; i < list.getChildCount(); i++) {
@@ -702,19 +714,23 @@ final class FolderDialog {
             MemberHolder mh = (MemberHolder) vh;
             int pos = mh.getBindingAdapterPosition();
             if (pos == RecyclerView.NO_POSITION) continue;
-            child.setAlpha(memberAlpha(pos));
-            boolean focused = child.hasFocus();
+            boolean focused = child.hasFocus() || (!highlightOnHeader && pos == selectedPosition);
             boolean carried = reordering && movingPkg != null
                     && pos < members.size() && movingPkg.equals(members.get(pos).pkg);
+            applyMemberAlpha(mh, memberAlpha(pos));
+            child.setTranslationZ(carried ? dp(4) : (focused ? dp(2) : 0f));
             float targetScale = cardScaleFor(focused, carried);
             float targetY = -cardLiftDpFor(focused, carried) * density;
             if (animations && !reducedMotion) {
                 mh.card.animate().cancel();
-                mh.card.animate().scaleX(targetScale).scaleY(targetScale).translationY(targetY)
+                mh.card.animate().scaleX(targetScale).scaleY(targetScale)
+                        .rotationX(0f).rotationY(0f).translationY(targetY)
                         .setDuration(140L).setInterpolator(Motion.easeOutExpo()).start();
             } else {
                 mh.card.setScaleX(targetScale);
                 mh.card.setScaleY(targetScale);
+                mh.card.setRotationX(0f);
+                mh.card.setRotationY(0f);
                 mh.card.setTranslationY(targetY);
             }
         }
@@ -1235,10 +1251,13 @@ final class FolderDialog {
         @NonNull
         @Override
         public MemberHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            LinearLayout item = new LinearLayout(activity);
+            LinearLayout item = new LinearLayout(activity) {
+                @Override public boolean hasOverlappingRendering() { return false; }
+            };
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER_HORIZONTAL);
             item.setClipChildren(false);
+            item.setClipToPadding(false);
             item.setFocusable(true);
             item.setFocusableInTouchMode(true);
             item.setClickable(true);
@@ -1290,6 +1309,10 @@ final class FolderDialog {
         @Override
         public void onViewRecycled(@NonNull MemberHolder h) {
             h.card.animate().cancel();
+            h.itemView.setAlpha(1f);
+            h.itemView.setTranslationZ(0f);
+            h.card.setAlpha(1f);
+            h.name.setAlpha(1f);
             h.card.setScaleX(1f);
             h.card.setScaleY(1f);
             h.card.setTranslationY(0f);
@@ -1317,7 +1340,8 @@ final class FolderDialog {
             boolean focusedNow = h.itemView.hasFocus();
             boolean carriedNow = reordering && movingPkg != null && movingPkg.equals(app.pkg);
             float s = cardScaleFor(focusedNow, carriedNow);
-            h.itemView.setAlpha(memberAlpha(position));
+            applyMemberAlpha(h, memberAlpha(position));
+            h.itemView.setTranslationZ(carriedNow ? dp(4) : (focusedNow ? dp(2) : 0f));
             h.card.animate().cancel();
             h.card.setScaleX(s);
             h.card.setScaleY(s);
@@ -1357,6 +1381,7 @@ final class FolderDialog {
             h.itemView.setOnFocusChangeListener((v, focused) -> {
                 int idx = h.getBindingAdapterPosition();
                 boolean carried = reordering && movingPkg != null && movingPkg.equals(app.pkg);
+                v.setTranslationZ(carried ? dp(4) : (focused ? dp(2) : 0f));
                 boolean snapInitial = focused && initialFocusPending;
                 if (snapInitial) initialFocusPending = false;
                 if (animations && !reducedMotion) {

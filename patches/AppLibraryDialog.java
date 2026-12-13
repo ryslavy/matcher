@@ -731,7 +731,10 @@ final class AppLibraryDialog {
         btn.setOnFocusChangeListener((v, focused) -> {
             float scale = animations && !reducedMotion ? 1.07f : 1f;
             Motion.animateFocus(v, focused, scale, 1.5f, density, reducedMotion || !animations);
-            if (focused) highlightPill(v);
+            if (focused) {
+                highlightPill(v);
+                if (reordering && movingPkg == null) refreshReorderVisuals();
+            }
         });
         return btn;
     }
@@ -757,6 +760,7 @@ final class AppLibraryDialog {
         }
         int target = Math.max(0, Math.min(selectedPosition, apps.size() - 1));
         boolean fromHeader = highlightedIsPill;
+        highlightedIsPill = false;
         focusCatalogItem(target);
         if (catalog != null) {
             catalog.post(() -> {
@@ -775,6 +779,7 @@ final class AppLibraryDialog {
         movingPkg = apps.get(pos).activityInfo.packageName;
         selectedPackage = movingPkg;
         selectedPosition = pos;
+        highlightedIsPill = false;
         refreshReorderVisuals();
         if (catalog != null) {
             RecyclerView.ViewHolder vh = catalog.findViewHolderForAdapterPosition(pos);
@@ -815,10 +820,21 @@ final class AppLibraryDialog {
         }
     }
 
-    private float cardAlpha(int pos) {
+    static float cardAlphaFor(boolean reordering, @Nullable String movingPkg, @Nullable String pkg, boolean focused) {
         if (!reordering) return 1f;
-        if (movingPkg == null) return 0.78f;
-        return (pos >= 0 && pos < apps.size() && movingPkg.equals(apps.get(pos).activityInfo.packageName)) ? 1f : 0.44f;
+        if (movingPkg != null) return movingPkg.equals(pkg) ? 1f : 0.44f;
+        return focused ? 1f : 0.72f;
+    }
+
+    /**
+     * Applies reorder dim alpha directly to the card and label while keeping {@code itemView} at alpha 1.0:
+     * setting alpha < 1 on a ViewGroup forces Android HWUI into an offscreen saveLayer strictly clipped to
+     * {@code itemView}'s unscaled layout bounds, which chops off the scaled/lifted card corners and edges.
+     */
+    private static void applyRowAlpha(Row row, float alpha) {
+        if (row.itemView.getAlpha() != 1f) row.itemView.setAlpha(1f);
+        row.card.setAlpha(alpha);
+        row.name.setAlpha(alpha);
     }
 
     private void refreshReorderVisuals() {
@@ -831,18 +847,22 @@ final class AppLibraryDialog {
             int pos = row.getBindingAdapterPosition();
             if (pos == RecyclerView.NO_POSITION || pos >= apps.size()) continue;
             String pkg = apps.get(pos).activityInfo.packageName;
-            boolean focused = child.hasFocus();
+            boolean focused = child.hasFocus() || (!highlightedIsPill && pos == selectedPosition);
             boolean carried = reordering && movingPkg != null && movingPkg.equals(pkg);
-            child.setAlpha(cardAlpha(pos));
+            applyRowAlpha(row, cardAlphaFor(reordering, movingPkg, pkg, focused));
+            child.setTranslationZ(carried ? dp(4) : (focused ? dp(2) : 0f));
             float targetScale = cardScaleFor(focused, carried);
             float targetY = -cardLiftDpFor(focused, carried) * density;
             if (animations && !reducedMotion) {
                 row.card.animate().cancel();
-                row.card.animate().scaleX(targetScale).scaleY(targetScale).translationY(targetY)
+                row.card.animate().scaleX(targetScale).scaleY(targetScale)
+                        .rotationX(0f).rotationY(0f).translationY(targetY)
                         .setDuration(140L).setInterpolator(Motion.easeOutExpo()).start();
             } else {
                 row.card.setScaleX(targetScale);
                 row.card.setScaleY(targetScale);
+                row.card.setRotationX(0f);
+                row.card.setRotationY(0f);
                 row.card.setTranslationY(targetY);
             }
         }
@@ -1443,7 +1463,9 @@ final class AppLibraryDialog {
 
     private final class Catalog extends RecyclerView.Adapter<Row> {
         @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-            LinearLayout item = new LinearLayout(activity);
+            LinearLayout item = new LinearLayout(activity) {
+                @Override public boolean hasOverlappingRendering() { return false; }
+            };
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER_HORIZONTAL);
             item.setClipChildren(false);
@@ -1451,7 +1473,8 @@ final class AppLibraryDialog {
             item.setFocusable(true);
             item.setFocusableInTouchMode(true);
             item.setClickable(true);
-            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             params.setMargins(dp(6), dp(5), dp(6), dp(7));
             item.setLayoutParams(params);
 
@@ -1502,6 +1525,10 @@ final class AppLibraryDialog {
 
         @Override public void onViewRecycled(@NonNull Row holder) {
             holder.card.animate().cancel();
+            holder.itemView.setAlpha(1f);
+            holder.itemView.setTranslationZ(0f);
+            holder.card.setAlpha(1f);
+            holder.name.setAlpha(1f);
             holder.card.setScaleX(1f);
             holder.card.setScaleY(1f);
             holder.card.setTranslationY(0f);
@@ -1528,7 +1555,9 @@ final class AppLibraryDialog {
             boolean focusedNow = holder.itemView.hasFocus();
             boolean carriedNow = reordering && movingPkg != null && movingPkg.equals(pkg);
             float s = cardScaleFor(focusedNow, carriedNow);
-            holder.itemView.setAlpha(cardAlpha(position));
+            applyRowAlpha(holder, cardAlphaFor(reordering, movingPkg, pkg,
+                    focusedNow || (!highlightedIsPill && position == selectedPosition)));
+            holder.itemView.setTranslationZ(carriedNow ? dp(4) : (focusedNow ? dp(2) : 0f));
             holder.card.animate().cancel();
             holder.card.setScaleX(s);
             holder.card.setScaleY(s);
@@ -1593,6 +1622,7 @@ final class AppLibraryDialog {
                 int pos = holder.getBindingAdapterPosition();
                 String curPkg = (pos >= 0 && pos < apps.size()) ? apps.get(pos).activityInfo.packageName : pkg;
                 boolean carried = reordering && movingPkg != null && movingPkg.equals(curPkg);
+                v.setTranslationZ(carried ? dp(4) : (focused ? dp(2) : 0f));
                 if (animations && !reducedMotion) {
                     holder.card.animate().cancel();
                     float targetS = cardScaleFor(focused, carried);

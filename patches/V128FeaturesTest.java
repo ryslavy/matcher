@@ -425,4 +425,19 @@ public class V128FeaturesTest {
         assertEquals("net.cme.voyo.cz.tvapp", matched.get(3).pkg);
         assertEquals("Oneplay", matched.get(3).label);
     }
+
+    @Test
+    public void appLibraryReorderAlphaKeepsFocusedAndCarriedTileAtFullOpacity() {
+        // Normal browsing: full opacity everywhere
+        assertEquals(1f, AppLibraryDialog.cardAlphaFor(false, null, "a", false), 1e-4f);
+        assertEquals(1f, AppLibraryDialog.cardAlphaFor(false, null, "a", true), 1e-4f);
+
+        // Reorder mode idle (after drop or via Reorder pill): focused tile MUST remain 1.0 so it never dims or clips
+        assertEquals(1f, AppLibraryDialog.cardAlphaFor(true, null, "a", true), 1e-4f);
+        assertEquals(0.72f, AppLibraryDialog.cardAlphaFor(true, null, "b", false), 1e-4f);
+
+        // Reorder mode carrying a tile: carried tile stays 1.0, others dim to 0.44
+        assertEquals(1f, AppLibraryDialog.cardAlphaFor(true, "a", "a", true), 1e-4f);
+        assertEquals(0.44f, AppLibraryDialog.cardAlphaFor(true, "a", "b", false), 1e-4f);
+    }
 }

@@ -35,7 +35,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Apple TV style frosted-glass folder overlay displaying member apps in a 4-column 16:9 grid. */
+/** Apple TV style frosted-glass folder overlay displaying member apps in a 6-column 16:9 grid. */
 final class FolderDialog {
 
     interface Callbacks {
@@ -48,7 +48,8 @@ final class FolderDialog {
         void onDismissed();
     }
 
-    private static final int COLUMNS = 4;
+    private static final int COLUMNS = 6;
+    private static final int CARD_RADIUS_DP = 11;
     private static final int REORDER_ACCENT = 0xFF6EC1FF;
 
     private final Activity activity;
@@ -137,9 +138,9 @@ final class FolderDialog {
         android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         int screenW = decor.getWidth() > 0 ? decor.getWidth() : dm.widthPixels;
         int screenH = decor.getHeight() > 0 ? decor.getHeight() : dm.heightPixels;
-        dialogWidth = Math.min(dp(820), Math.max(dp(320), screenW - dp(64)));
+        dialogWidth = Math.min(dp(860), Math.max(dp(320), screenW - dp(56)));
         maxDialogHeight = Math.min(dp(475), Math.max(dp(260), screenH - dp(56)));
-        cardWidth = Math.max(dp(116), Math.min(dp(168), (dialogWidth - dp(64)) / COLUMNS - dp(16)));
+        cardWidth = Math.max(dp(96), Math.min(dp(124), (dialogWidth - dp(64)) / COLUMNS - dp(12)));
         cardHeight = Math.round(cardWidth * 95f / 168f);
 
         backdrop = new FrameLayout(activity) {
@@ -325,9 +326,9 @@ final class FolderDialog {
 
     private int heightFor(int count) {
         int rows = Math.max(1, (count + COLUMNS - 1) / COLUMNS);
-        int rowHeight = cardHeight + dp(44);
-        int want = dp(126) + rows * rowHeight;
-        return Math.min(maxDialogHeight, Math.max(dp(250), want));
+        int rowHeight = cardHeight + dp(38);
+        int want = dp(122) + rows * rowHeight;
+        return Math.min(maxDialogHeight, Math.max(dp(228), want));
     }
 
     private void stopHighlight() {
@@ -374,7 +375,7 @@ final class FolderDialog {
             lp.height = h;
             highlight.setLayoutParams(lp);
         }
-        highlight.setRadius(dp(14) * scale);
+        highlight.setRadius(dp(CARD_RADIUS_DP) * scale);
         highlight.setAccent(reordering ? REORDER_ACCENT : accent);
         float x = highlightWorkRect.exactCenterX() - w / 2f;
         float y = highlightWorkRect.exactCenterY() - h / 2f - liftPx;
@@ -454,7 +455,7 @@ final class FolderDialog {
                     && movingPkg.equals(members.get(selectedPosition).pkg);
             scale = cardScaleFor(true, carried);
             liftPx = cardLiftDpFor(true, carried) * density;
-            radiusPx = dp(14) * scale;
+            radiusPx = dp(CARD_RADIUS_DP) * scale;
         }
         int w = Math.round(highlightWorkRect.width() * scale) + 2 * pad;
         int h = Math.round(highlightWorkRect.height() * scale) + 2 * pad;
@@ -797,7 +798,7 @@ final class FolderDialog {
         list.setOverScrollMode(View.OVER_SCROLL_NEVER);
         list.setClipChildren(false);
         list.setClipToPadding(false);
-        list.setPadding(dp(16), dp(16), dp(16), dp(24));
+        list.setPadding(dp(14), dp(14), dp(14), dp(22));
         memberAdapter = new MemberAdapter();
         memberAdapter.setHasStableIds(true);
         list.setAdapter(memberAdapter);
@@ -806,7 +807,7 @@ final class FolderDialog {
         float focusScale = cardFocusScale();
         highlight = new GlassView(activity, null);
         highlight.setLightSurface(ExpressiveGlass.isLightGlass());
-        highlight.setRadius(dp(14) * focusScale);
+        highlight.setRadius(dp(CARD_RADIUS_DP) * focusScale);
         highlight.setLiquidEnabled(animations && !reducedMotion);
         highlight.setAlpha(0f);
         highlight.setFocusable(false);
@@ -1139,7 +1140,7 @@ final class FolderDialog {
             item.setFocusableInTouchMode(true);
             item.setClickable(true);
             RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.setMargins(dp(8), dp(6), dp(8), dp(8));
+            params.setMargins(dp(6), dp(5), dp(6), dp(7));
             item.setLayoutParams(params);
 
             FrameLayout card = new FrameLayout(activity);
@@ -1147,7 +1148,7 @@ final class FolderDialog {
             card.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(14)));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(CARD_RADIUS_DP)));
                 }
             });
             card.setClipToOutline(true);
@@ -1167,16 +1168,16 @@ final class FolderDialog {
             icon.setId(R.id.icon);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             ExpressiveGlass.markPreserveImage(icon);
-            FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER);
+            FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER);
             card.addView(icon, iconLp);
 
-            TextView name = makeText("", 13, ExpressiveGlass.adaptiveSecondaryTextColor());
+            TextView name = makeText("", 12, ExpressiveGlass.adaptiveSecondaryTextColor());
             name.setId(R.id.title);
             name.setGravity(Gravity.CENTER);
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(cardWidth, dp(22));
-            nameLp.topMargin = dp(6);
+            LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(cardWidth, dp(20));
+            nameLp.topMargin = dp(5);
             item.addView(name, nameLp);
 
             return new MemberHolder(item, card, sheen, banner, icon, name);

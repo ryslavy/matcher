@@ -16,6 +16,9 @@ import android.graphics.drawable.StateListDrawable;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.PlaybackState;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -450,18 +453,9 @@ public final class QuickSettingsActivity extends Activity {
         if (showWifi) {
             ImageView btnWifiCc = makeMiniMediaBtn(R.drawable.ic_wifi);
             btnWifiCc.setContentDescription(getString(R.string.wifi));
+            applyHeaderWifiStatus(btnWifiCc, cfg);
             btnWifiCc.setOnClickListener(v -> launchAndClose(SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS)));
             headerShortcuts.add(btnWifiCc);
-        }
-        if (showLibrary) {
-            ImageView btnLibrary = makeMiniMediaBtn(R.drawable.ic_apps_pill);
-            btnLibrary.setContentDescription(getString(R.string.app_library));
-            btnLibrary.setOnClickListener(v -> {
-                handingOff = true;
-                MainActivity.setOverlayOpen(true);
-                OverlayActivity.launch(this, OverlayActivity.MODE_LIBRARY, true);
-            });
-            headerShortcuts.add(btnLibrary);
         }
         if (showDiscover) {
             ImageView btnDiscover = makeMiniMediaBtn(R.drawable.ic_discover);
@@ -483,6 +477,16 @@ public final class QuickSettingsActivity extends Activity {
             });
             headerShortcuts.add(btnRecents);
         }
+        if (showLibrary) {
+            ImageView btnLibrary = makeMiniMediaBtn(R.drawable.ic_apps_pill);
+            btnLibrary.setContentDescription(getString(R.string.app_library));
+            btnLibrary.setOnClickListener(v -> {
+                handingOff = true;
+                MainActivity.setOverlayOpen(true);
+                OverlayActivity.launch(this, OverlayActivity.MODE_LIBRARY, true);
+            });
+            headerShortcuts.add(btnLibrary);
+        }
         for (int i = 0; i < headerShortcuts.size(); i++) {
             LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(36), dp(36));
             if (i < headerShortcuts.size() - 1) sLp.rightMargin = dp(8);
@@ -495,6 +499,49 @@ public final class QuickSettingsActivity extends Activity {
         LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(-1, -2);
         hLp.bottomMargin = dp(10);
         parent.addView(header, hLp);
+    }
+
+    /** Mirrors Home's Wi-Fi/Ethernet icon and green/orange/red status tint onto Control Center's Wi-Fi shortcut. */
+    private void applyHeaderWifiStatus(ImageView btnWifiCc, Config cfg) {
+        boolean online = false;
+        boolean validated = false;
+        boolean ethernet = false;
+        try {
+            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+            Network active = cm != null ? cm.getActiveNetwork() : null;
+            NetworkCapabilities caps = (cm != null && active != null) ? cm.getNetworkCapabilities(active) : null;
+            if (caps != null) {
+                ethernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+                online = ethernet
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+                validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            }
+        } catch (RuntimeException ignored) {
+        }
+        btnWifiCc.setImageResource(ethernet ? R.drawable.ic_ethernet : R.drawable.ic_wifi);
+        if (!cfg.wifiStatusColor) return;
+        ColorStateList tint;
+        int accent;
+        if (ExpressiveGlass.isLightGlass()) {
+            if (cfg.wifiStatusWarnings) {
+                tint = ColorStateList.valueOf(!online ? 0xFFDC2626 : validated ? 0xFF15803D : 0xFFB45309);
+            } else {
+                tint = online ? ColorStateList.valueOf(0xFF15803D) : ExpressiveGlass.adaptivePillTextColors();
+            }
+        } else {
+            if (cfg.wifiStatusWarnings) {
+                tint = getColorStateList(!online ? R.color.pill_icon_offline
+                        : validated ? R.color.pill_icon_online : R.color.pill_icon_no_internet);
+            } else {
+                tint = online ? getColorStateList(R.color.pill_icon_online) : getColorStateList(R.color.pill_text);
+            }
+        }
+        accent = !online ? (cfg.wifiStatusWarnings ? 0xFFFF453A : 0)
+                : (validated || !cfg.wifiStatusWarnings ? 0xFF34C759 : 0xFFFF9F0A);
+        btnWifiCc.setImageTintList(tint);
+        ExpressiveGlass.markPreserveImage(btnWifiCc);
+        FocusRingController.configure(btnWifiCc, 1.12f, 1.5f, -1f, accent);
     }
 
     private void buildMediaStrip(LinearLayout parent) {

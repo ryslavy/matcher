@@ -39,7 +39,11 @@ Výchozí mapa pro **Xiaomi TV Box S 3rd Gen** (upravíš v [`my-theme/config.js
 
 ## 2. Hlavní funkce na TV
 
-### Vzhled, 7 stylů skla, Ostré hrany, živé Aerial pozadí a 60 FPS engine (`v1.2.0` – `v1.2.7`)
+### Vzhled, 7 stylů skla, Typografie, 6sloupcové mřížky a 60 FPS engine (`v1.2.0` – `v1.3.3`)
+- **Novinky `v1.3.3`:** Jednotná **6sloupcová mřížka 16:9 bannerů** jak ve **Složkách**, tak v přepracované **Knihovně aplikací** (včetně elegantní tmavé gradient karty pro aplikace bez TV banneru); sjednocené pořadí horních ikon **`Vstupy → Wi-Fi → Objevovat → Nedávné → Knihovna`** na Domů i v Ovládacím centru včetně živého zeleného/oranžového/červeného stavu Wi-Fi v Ovládacím centru; oprava ztráty rozmazání pozadí při nastavení `Tapeta = Žádná`; a oprava učení tlačítek TCL dálkových ovladačů sdílejících `KEY_UNKNOWN` (`scanCode 240`, PR #7 od `@artlp`).
+- **Novinky `v1.3.2`:** Individuální nastavení umístění horních ikon (**Domů / Ovládací centrum / Obojí / Skryto**) i tvaru každé z 6 pilulek na Domů (**Kulatá** vs **Široká s textem**) s automatickou ochranou proti přetečení horní lišty; automatická synchronizace města z doplňku **Počasí** (`WeatherLocationProvider`) + vyhledávání města přímo na TV přes Open-Meteo; a oprava rozmazání pozadí po návratu z náhledu Světového času.
+- **Novinky `v1.3.0` – `v1.3.1`:** Přibalený variabilní font **Inter** (`opsz` + `wght`), živý TV výběr písma rozhraní s náhledem (*Nastavení → Vzhled → Písmo rozhraní*) a **35 MB** streamovaný upload vlastních `.ttf`/`.otf` fontů přes mobilní QR (BYOF) s automatickou podporou `opsz` osy (např. `SF-Pro.ttf`).
+- **Novinky `v1.2.8` – `v1.2.9`:** Sync na CleanYourTV `v3.7.0`, rozšíření na **36 jazyků** (`ja`, `el`, `sl`, `315/315` sad doplňků), živá záře Netflix/YouTube (`32×32` `vividColor`), horizontálně posuvný přetékající Dock až pro **16 aplikací**, plně interaktivní automatický systémový spořič (`ClockDream`), kompletní podpora myši / air-mouse, **6 stylů GPU 60 FPS animací oken** a Android 14 samoléčení `HomeKeyService` po aktualizaci.
 - **Novinky `v1.2.7`:** Nový 9. oficiální doplněk **Rádio** (`com.ryslavy.matcher.radio` — čistý BYOS internetový přehrávač bez přednahraných stanic, QR webový editor z mobilu s importem/exportem CSV/M3U/PLS/ASX, volitelné vyhledávání Radio Browser, přehrávání na pozadí s živými ICY názvy skladeb a `MediaSession`, 33 jazyků); **60 FPS GPU zrychlení `GlassKit`** napříč všemi 9 doplňky (`GLOW_CACHE` bez živých `BlurMaskFilter`ů + GPU `RenderNode` FBO cache pro AGSL panel + oprava D-pad fokusu na backdropu); **skutečná prostorová barevná záře i na horních pilulkách** (1:1 s dockem přes `BitmapShader`); a oprava přejmenování/skrytí aplikací v QR web editoru (propisování i do Knihovny aplikací a karet modulů + tlačítka *+ Add to Rename / + Add to Hidden* + okamžitý reload).
 - **Novinky `v1.2.6`:** Okamžitá živá aktualizace tapety do všech otevřených oken, Media Mini-Playeru, složek, Nastavení i otevřených doplňků bez nutnosti zavřít a znovu otevřít; rozšířené slidery *Kvality živé refrakce* až po **`Nativní (1920×1080)`** a **`60 Hz`** s rychlým nativním Skia vzorkováním (nulové full-res Java `int[]` kopie) a přímým propojením i se spořičem (vč. automatického fallbacku na fotku z Home / Picsum / Immich, když video neběží); plus oprava ověřování podpisu APK v updateru pro Android TV 9 (Xiaomi Mi Box S) a jednotné **v1+v2+v3** podepisování všech 9 APK.
 - **Novinky `v1.2.5`:** Živé 4K/1080p **Aerial video jako tapeta na Home** s živou refrakcí v reálném čase, **4 slidery Kvality živé refrakce** (rozlišení `240×135`–`Nativní` + nezávislé Hz až do `60 Hz`), globální přepínač **Ostré hrany (`0 dp`)** napříč celým launcherem i všemi 8 doplňky (vč. wobbly rámečku), přepínač **Mléčné vyplnění**, sjednocené **Krytí skla (30–100 %)** a odstraněný diagonální odlesk i u mini lišt Jasu a Časovače spánku, podpora **výchozího systémového spořiče Android TV (`DreamService`)** a automatická detekce pozemního tuneru **Anténa / TNT** ve Vstupech.
@@ -80,18 +84,19 @@ Výchozí mapa pro **Xiaomi TV Box S 3rd Gen** (upravíš v [`my-theme/config.js
 
 ---
 
-## 3. Modulární doplňky (8 výchozích + 40+ dalších v upstreamu)
+## 3. Modulární doplňky (9 výchozích + 40+ dalších v upstreamu)
 
-Výchozí sada 8 doplňků má **100% přeložené rozhraní ve všech 32 jazycích** (včetně češtiny, slovenštiny, polštiny, maďarštiny a angličtiny — v `v1.2.1` doplněny i všechny zbývající texty pro *Jas*, *Noční zvuk* a *Bluetooth připojení*) a sdílí [`GlassKit.java`](../patches/addons/brightness/app/src/main/java/io/github/maxhayim/brightness/GlassKit.java) (Liquid Glass 2.0 + 7 stylů skla vč. *Čistého tekutého skla* + Material 3 Expressive blur + přepínač optiky a rozostření vnořených menu + živý focus ring):
+Výchozí sada 9 doplňků má **100% přeložené rozhraní ve všech 36 jazycích** (včetně češtiny, slovenštiny, polštiny, maďarštiny, japonštiny, řečtiny, slovinštiny a angličtiny) a sdílí GPU-akcelerovaný [`GlassKit.java`](../patches/addons/brightness/app/src/main/java/io/github/maxhayim/brightness/GlassKit.java) (Liquid Glass 2.0 + 7 stylů skla vč. *Čistého tekutého skla* + Material 3 Expressive blur + `GLOW_CACHE` focus ring):
 
 1. **Jas (`Brightness`)** — ztlumení pod minimum TV + teplý noční filtr + rychlá lišta.
 2. **Časovač spánku (`Sleep Timer`)** — uspání za 15–120 min, týdenní rozvrh a výjimky, HDMI-CEC + rychlá lišta.
 3. **Sluchátka (`Headphones`)** — stav baterie a automatická pauza + ztlumení TV při odpojení sluchátek.
 4. **Bluetooth připojení (`Bluetooth Connect`)** — rychlé připojení/odpojení spárovaných BT zařízení.
 5. **Noční zvuk (`Quiet Hours`)** — noční strop hlasitosti.
-6. **Počasí (`Weather`)** — 3denní předpověď a kvalita ovzduší (Open-Meteo).
+6. **Počasí (`Weather`)** — 3denní předpověď a kvalita ovzduší (Open-Meteo) + automatická synchronizace města s launcherem.
 7. **Světový čas (`World Clock`)** — až 6 světových měst + volitelný spořič.
 8. **Kapacita a paměť (`Capacity Stats`)** — živý přehled RAM a úložiště.
+9. **Rádio (`Radio`)** — čistý BYOS internetový přehrávač rádií (QR editor CSV/M3U/PLS/ASX, Radio Browser, ICY metadata & `MediaSession`).
 
 > **Libovolné přidávání a odebírání doplňků:** Doplňky jsou 100% volitelné. Můžeš instalaci add-onů přeskočit parametrem `-SkipAddons`, nepotřebné karty skrýt v *Nastavení → Karty modulů* či odinstalovat, nebo si vybrat **kterýkoliv ze 40+ doplňků v upstreamu** ([`Gathin23/cleanyourtv/tree/main/addons`](https://github.com/Gathin23/cleanyourtv/tree/main/addons) — např. `ad-blocking` pro Pi-hole/AdGuard Home, `tv-hub` pro IPTV/M3U, `frigate-glance`, `game-day`, `remote-access`, `scoreboard`, `files-card`, `floating-clock`, `winter-cabin`, `koi-pond`, `neon-dream` aj.). Nově přidané doplňky lze pomocí `GlassKit.java` snadno vizuálně sladit s Liquid Glass 2.0 vzhledem Matcheru (přesný postup pro lidi i AI agenty je v [`SKILL.md`](../SKILL.md#playbook-4--adding-visually-matching-glasskit-or-removing-modular-add-ons)).
 

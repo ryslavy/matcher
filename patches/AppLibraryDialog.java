@@ -54,11 +54,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 
-/** On-demand installed-app picker in a multi-row frosted-glass grid. */
+/** On-demand installed-app picker in a 6-column 16:9 frosted-glass banner grid matching Home & Folders. */
 final class AppLibraryDialog {
     private static final int COLUMNS = 6;
-    private static final int CARD_HEIGHT_DP = 116;
-    private static final int DIALOG_HEIGHT_DP = 470;
+    private static final int CARD_RADIUS_DP = 11;
+    private static final int DIALOG_HEIGHT_DP = 475;
     static final String ORDER_PREFS = "library_order";
     static final String ORDER_KEY = "packages";
     private static final int REORDER_ACCENT = 0xFF38BDF8;
@@ -103,14 +103,16 @@ final class AppLibraryDialog {
 
     private static final class CachedIcon {
         final long updated;
+        final boolean isBanner;
         @Nullable
         final Drawable.ConstantState state;
         @Nullable
         final Drawable fallback;
         final int accent;
 
-        CachedIcon(long updated, Drawable drawable, int accent) {
+        CachedIcon(long updated, boolean isBanner, Drawable drawable, int accent) {
             this.updated = updated;
+            this.isBanner = isBanner;
             this.state = drawable.getConstantState();
             this.fallback = this.state == null ? drawable : null;
             this.accent = accent;
@@ -126,8 +128,8 @@ final class AppLibraryDialog {
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    /** ImageViews waiting for an in-flight icon decode (UI thread only), cleared on close. */
-    private final Map<String, List<ImageView>> iconWaiters = new HashMap<>();
+    /** Rows waiting for an in-flight banner/icon decode (UI thread only), cleared on close. */
+    private final Map<String, List<Row>> iconWaiters = new HashMap<>();
     private final Runnable dismissed;
     private boolean closed;
     private boolean dismissing;
@@ -144,9 +146,6 @@ final class AppLibraryDialog {
     private final LinearLayout panel;
     private final int stagePad;
     private final Rect highlightWorkRect = new Rect();
-    private final Drawable.ConstantState cardBgHomeState;
-    private final Drawable.ConstantState cardBgRestState;
-    private final Drawable.ConstantState cardBgCarriedState;
     private final Drawable.ConstantState recentDotState;
     private final boolean reducedMotion;
     private final boolean selectionMode;
@@ -164,7 +163,9 @@ final class AppLibraryDialog {
     private long nextStableId = 1L;
     private String selectedPackage;
     private int selectedPosition;
+    private int lastFocusedCardPos = -1;
     private int selectedOffset;
+    private Map<String, String> appBanners = new HashMap<>();
     private final Map<String, Long> installTimes = new HashMap<>();
     private final Map<String, Long> updatedTimes = new HashMap<>();
     private final Map<String, String> labels = new HashMap<>();
@@ -206,6 +207,22 @@ final class AppLibraryDialog {
         highlightedIsPill = false;
     }
 
+    private float cardFocusScale() {
+        return animations && !reducedMotion ? 1.06f : 1f;
+    }
+
+    private float cardScaleFor(boolean focused, boolean carried) {
+        if (!animations || reducedMotion) return 1f;
+        if (carried) return 1.09f;
+        return focused ? 1.06f : 1f;
+    }
+
+    private float cardLiftDpFor(boolean focused, boolean carried) {
+        if (!animations || reducedMotion) return 0f;
+        if (carried) return 5f;
+        return focused ? 3f : 0f;
+    }
+
     private void highlight(View card, String pkg, boolean animate) {
         moveHighlight(card, false, pkg, animate);
     }
@@ -218,7 +235,7 @@ final class AppLibraryDialog {
         if (highlight == null || target == null || !target.isAttachedToWindow()) return;
         if (target.getWidth() <= 0 || target.getHeight() <= 0) {
             target.post(() -> {
-                if (!closed && target.hasFocus()) moveHighlight(target, isPill, pkg, animate);
+                if (!closed && target.isAttachedToWindow()) moveHighlight(target, isPill, pkg, animate);
             });
             return;
         }
@@ -228,8 +245,9 @@ final class AppLibraryDialog {
         highlightedPkg = pkg;
 
         float pad = GlassView.insetPx(density);
-        float scale = isPill ? ((animations && !reducedMotion) ? 1.07f : 1f) : 1f;
-        float liftPx = isPill ? ((animations && !reducedMotion) ? 1.5f * density : 0f) : 0f;
+        boolean carried = !isPill && reordering && movingPkg != null && movingPkg.equals(pkg);
+        float scale = isPill ? ((animations && !reducedMotion) ? 1.07f : 1f) : cardScaleFor(true, carried);
+        float liftPx = isPill ? ((animations && !reducedMotion) ? 1.5f * density : 0f) : cardLiftDpFor(true, carried) * density;
         float targetW = highlightWorkRect.width() * scale;
         float targetH = highlightWorkRect.height() * scale;
         int gw = Math.round(targetW + 2f * pad);
@@ -240,7 +258,7 @@ final class AppLibraryDialog {
             lp.height = gh;
             highlight.setLayoutParams(lp);
         }
-        highlight.setRadius(isPill ? Math.min(targetW, targetH) * 0.5f : dp(18));
+        highlight.setRadius(isPill ? Math.min(targetW, targetH) * 0.5f : dp(CARD_RADIUS_DP) * scale);
         if (isPill) {
             highlight.setAccent(reordering ? REORDER_ACCENT : 0);
         } else {
@@ -272,8 +290,9 @@ final class AppLibraryDialog {
         if (!FocusRingController.locateInHost(panelStage, target, highlightWorkRect)) return;
 
         float pad = GlassView.insetPx(density);
-        float scale = highlightedIsPill ? ((animations && !reducedMotion) ? 1.07f : 1f) : 1f;
-        float liftPx = highlightedIsPill ? ((animations && !reducedMotion) ? 1.5f * density : 0f) : 0f;
+        boolean carried = !highlightedIsPill && reordering && movingPkg != null && movingPkg.equals(highlightedPkg);
+        float scale = highlightedIsPill ? ((animations && !reducedMotion) ? 1.07f : 1f) : cardScaleFor(true, carried);
+        float liftPx = highlightedIsPill ? ((animations && !reducedMotion) ? 1.5f * density : 0f) : cardLiftDpFor(true, carried) * density;
         float targetW = highlightWorkRect.width() * scale;
         float targetH = highlightWorkRect.height() * scale;
         int gw = Math.round(targetW + 2f * pad);
@@ -284,7 +303,7 @@ final class AppLibraryDialog {
             lp.height = gh;
             highlight.setLayoutParams(lp);
         }
-        highlight.setRadius(highlightedIsPill ? Math.min(targetW, targetH) * 0.5f : dp(18));
+        highlight.setRadius(highlightedIsPill ? Math.min(targetW, targetH) * 0.5f : dp(CARD_RADIUS_DP) * scale);
         float x = highlightWorkRect.exactCenterX() - gw / 2f;
         float y = highlightWorkRect.exactCenterY() - gh / 2f - liftPx;
         if (springX != null && springX.isRunning()) {
@@ -347,11 +366,6 @@ final class AppLibraryDialog {
         this.excludedApps = excludedApps;
         density = activity.getResources().getDisplayMetrics().density;
         stagePad = FocusRingController.wrapInsetPx(density);
-        cardBgHomeState = ExpressiveGlass.makeAdaptiveCardBg(density, 18f, true).getConstantState();
-        cardBgRestState = ExpressiveGlass.makeAdaptiveCardBg(density, 18f, false).getConstantState();
-        cardBgCarriedState = surface(
-                ExpressiveGlass.isLightGlass() ? 0x2E0284C7 : 0x3438BDF8, 18,
-                ExpressiveGlass.isLightGlass() ? 0xCC0369A1 : 0xCC38BDF8).getConstantState();
         recentDotState = surface(0xFF70D9A0, 8).getConstantState();
 
         panelStage = new FrameLayout(activity) {
@@ -390,7 +404,7 @@ final class AppLibraryDialog {
         panel = new LinearLayout(activity);
         panel.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(12), dp(16), 0);
+        panel.setPadding(dp(18), dp(12), dp(18), 0);
         panel.setClipChildren(false);
         panel.setClipToPadding(false);
         ExpressiveGlass.applyPanelSurface(panel, density, 26f, false, false);
@@ -404,12 +418,12 @@ final class AppLibraryDialog {
         android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         int screenW = decor.getWidth() > 0 ? decor.getWidth() : dm.widthPixels;
         int screenH = decor.getHeight() > 0 ? decor.getHeight() : dm.heightPixels;
-        catalogWidth = Math.min(dp(820), Math.max(dp(200), screenW - dp(64)));
+        catalogWidth = Math.min(dp(860), Math.max(dp(320), screenW - dp(56)));
         catalogHeight = Math.min(dp(DIALOG_HEIGHT_DP), Math.max(dp(280), screenH - dp(56)));
         currentWidth = catalogWidth;
         currentHeight = catalogHeight;
-        cardWidth = Math.max(dp(92), Math.min(dp(116), (catalogWidth - dp(60)) / COLUMNS - dp(10)));
-        cardHeight = dp(CARD_HEIGHT_DP);
+        cardWidth = Math.max(dp(96), Math.min(dp(124), (catalogWidth - dp(64)) / COLUMNS - dp(12)));
+        cardHeight = Math.round(cardWidth * 95f / 168f);
         popup = new PopupWindow(panelStage, catalogWidth + 2 * stagePad, catalogHeight + 2 * stagePad, true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
@@ -577,7 +591,9 @@ final class AppLibraryDialog {
                     if (!pkg.equals(self) && !LibraryApps.excludedFromCatalog(excludedApps, pkg) && !unique.containsKey(pkg)) unique.put(pkg, info);
                 }
             }
-            Map<String, String> customLabels = Config.load(activity).appLabels;
+            Config cfgLoaded = Config.load(activity);
+            Map<String, String> customLabels = cfgLoaded.appLabels;
+            Map<String, String> customBanners = cfgLoaded.appBanners;
             Map<String, String> names = new HashMap<>();
             Map<String, Long> installed = new HashMap<>();
             Map<String, Long> updatedMap = new HashMap<>();
@@ -615,6 +631,8 @@ final class AppLibraryDialog {
                 }
                 labels.clear();
                 labels.putAll(names);
+                appBanners.clear();
+                if (customBanners != null) appBanners.putAll(customBanners);
                 fill(new ArrayList<>(unique.values()), savedOrder);
                 if (loads.takeReveal()) reveal();
             });
@@ -745,8 +763,8 @@ final class AppLibraryDialog {
                 if (closed || catalog == null) return;
                 refreshReorderVisuals();
                 RecyclerView.ViewHolder vh = catalog.findViewHolderForAdapterPosition(target);
-                if (vh != null && target < apps.size()) {
-                    highlight(vh.itemView, apps.get(target).activityInfo.packageName, fromHeader);
+                if (vh instanceof Row && target < apps.size()) {
+                    highlight(((Row) vh).card, apps.get(target).activityInfo.packageName, fromHeader);
                 }
             });
         }
@@ -760,7 +778,7 @@ final class AppLibraryDialog {
         refreshReorderVisuals();
         if (catalog != null) {
             RecyclerView.ViewHolder vh = catalog.findViewHolderForAdapterPosition(pos);
-            if (vh != null) highlight(vh.itemView, movingPkg, false);
+            if (vh instanceof Row) highlight(((Row) vh).card, movingPkg, false);
         }
     }
 
@@ -771,7 +789,7 @@ final class AppLibraryDialog {
         refreshReorderVisuals();
         if (catalog != null && selectedPosition >= 0 && selectedPosition < apps.size()) {
             RecyclerView.ViewHolder vh = catalog.findViewHolderForAdapterPosition(selectedPosition);
-            if (vh != null) highlight(vh.itemView, apps.get(selectedPosition).activityInfo.packageName, false);
+            if (vh instanceof Row) highlight(((Row) vh).card, apps.get(selectedPosition).activityInfo.packageName, false);
         }
     }
 
@@ -789,8 +807,8 @@ final class AppLibraryDialog {
         if (highlight != null && !highlightedIsPill && catalog != null
                 && selectedPosition >= 0 && selectedPosition < apps.size()) {
             RecyclerView.ViewHolder vh = catalog.findViewHolderForAdapterPosition(selectedPosition);
-            if (vh != null) {
-                highlight(vh.itemView, apps.get(selectedPosition).activityInfo.packageName, false);
+            if (vh instanceof Row) {
+                highlight(((Row) vh).card, apps.get(selectedPosition).activityInfo.packageName, false);
             }
         } else if (highlight != null && highlightedIsPill && btnReorder != null && btnReorder.hasFocus()) {
             highlightPill(btnReorder);
@@ -799,17 +817,8 @@ final class AppLibraryDialog {
 
     private float cardAlpha(int pos) {
         if (!reordering) return 1f;
-        if (movingPkg == null) return 0.84f;
-        return (pos >= 0 && pos < apps.size() && movingPkg.equals(apps.get(pos).activityInfo.packageName)) ? 1f : 0.48f;
-    }
-
-    private Drawable cardBgFor(boolean home, boolean carried) {
-        if (carried) {
-            return cardBgCarriedState != null ? cardBgCarriedState.newDrawable()
-                    : surface(0x3438BDF8, 18, 0xCC38BDF8);
-        }
-        Drawable.ConstantState bgState = home ? cardBgHomeState : cardBgRestState;
-        return bgState != null ? bgState.newDrawable() : surface(home ? 0x22FFFFFF : 0x14FFFFFF, 18);
+        if (movingPkg == null) return 0.78f;
+        return (pos >= 0 && pos < apps.size() && movingPkg.equals(apps.get(pos).activityInfo.packageName)) ? 1f : 0.44f;
     }
 
     private void refreshReorderVisuals() {
@@ -825,15 +834,16 @@ final class AppLibraryDialog {
             boolean focused = child.hasFocus();
             boolean carried = reordering && movingPkg != null && movingPkg.equals(pkg);
             child.setAlpha(cardAlpha(pos));
-            child.setBackground(cardBgFor(onHome.test(pkg), carried));
-            float targetScale = carried ? 1.18f : (focused ? 1.12f : 1f);
-            float targetLift = carried ? 4f : (focused ? 2f : 0f);
-            if (animations) {
-                Motion.animateFocus(row.icon, focused || carried, targetScale, targetLift, density, reducedMotion || !animations);
+            float targetScale = cardScaleFor(focused, carried);
+            float targetY = -cardLiftDpFor(focused, carried) * density;
+            if (animations && !reducedMotion) {
+                row.card.animate().cancel();
+                row.card.animate().scaleX(targetScale).scaleY(targetScale).translationY(targetY)
+                        .setDuration(140L).setInterpolator(Motion.easeOutExpo()).start();
             } else {
-                row.icon.setScaleX(1f);
-                row.icon.setScaleY(1f);
-                row.icon.setTranslationY(0f);
+                row.card.setScaleX(targetScale);
+                row.card.setScaleY(targetScale);
+                row.card.setTranslationY(targetY);
             }
         }
     }
@@ -876,10 +886,11 @@ final class AppLibraryDialog {
                 return;
             }
             RecyclerView.ViewHolder vh = catalog.findViewHolderForAdapterPosition(target);
-            if (vh != null) {
-                if (!vh.itemView.hasFocus()) vh.itemView.requestFocus();
+            if (vh instanceof Row) {
+                Row row = (Row) vh;
+                if (!row.itemView.hasFocus()) row.itemView.requestFocus();
                 refreshReorderVisuals();
-                highlight(vh.itemView, movingPkg, true);
+                highlight(row.card, movingPkg, true);
             }
         });
     }
@@ -902,37 +913,45 @@ final class AppLibraryDialog {
         catch (RuntimeException unavailable) { return pkg; }
     }
 
-    /** The app's icon from the shared cache, or loaded on ICON_LOADER and delivered to every matching tile. */
-    private void bindIcon(ImageView icon, ResolveInfo app) {
+    /** The app's 16:9 TV banner (or icon fallback) from the shared cache, decoded off-thread on ICON_LOADER. */
+    private void bindArt(Row holder, ResolveInfo app) {
         String pkg = app.activityInfo.packageName;
         long updated = updatedTimes.getOrDefault(pkg, 0L);
-        icon.setTag(pkg);
-        icon.setAlpha(1f);
+        holder.card.setTag(pkg);
         CachedIcon cached = ICON_CACHE.get(pkg);
         if (cached != null && cached.updated == updated) {
-            icon.setImageDrawable(cached.create(activity));
+            applyArt(holder, cached);
             return;
         }
-        icon.setImageDrawable(null);
-        List<ImageView> waiters = iconWaiters.get(pkg);
+        holder.card.setBackground(holder.fallbackBg);
+        holder.banner.setImageDrawable(null);
+        holder.banner.setVisibility(View.GONE);
+        holder.icon.setImageDrawable(null);
+        holder.icon.setVisibility(View.GONE);
+        List<Row> waiters = iconWaiters.get(pkg);
         if (waiters != null) {
-            if (!waiters.contains(icon)) waiters.add(icon);
+            if (!waiters.contains(holder)) waiters.add(holder);
             return;
         }
         waiters = new ArrayList<>(2);
-        waiters.add(icon);
+        waiters.add(holder);
         iconWaiters.put(pkg, waiters);
-        PackageManager pm = activity.getApplicationContext().getPackageManager();
+        Context appCtx = activity.getApplicationContext();
+        PackageManager pm = appCtx.getPackageManager();
+        String bundledName = appBanners.get(pkg);
         ICON_LOADER.execute(() -> {
             if (closed) return;
-            Drawable loaded = loadDrawable(pm, app, pkg);
+            Drawable banner = AppAdapter.bundledBanner(appCtx, bundledName);
+            if (banner == null) banner = AppAdapter.loadBanner(appCtx, pm, app);
+            boolean isBanner = banner != null;
+            Drawable loaded = isBanner ? banner : loadDrawable(pm, app, pkg);
             int accent = loaded != null ? AppAdapter.vividColor(loaded) : 0;
             main.post(() -> {
-                List<ImageView> pending = iconWaiters.remove(pkg);
-                CachedIcon entry = loaded != null ? new CachedIcon(updated, loaded, accent) : null;
+                List<Row> pending = iconWaiters.remove(pkg);
+                CachedIcon entry = loaded != null ? new CachedIcon(updated, isBanner, loaded, accent) : null;
                 if (entry != null) ICON_CACHE.put(pkg, entry);
                 if (closed) return;
-                deliverIcon(pkg, entry, pending);
+                deliverArt(pkg, entry, pending);
             });
         });
     }
@@ -958,17 +977,20 @@ final class AppLibraryDialog {
         return loaded;
     }
 
-    private void deliverIcon(String pkg, @Nullable CachedIcon entry, @Nullable List<ImageView> pending) {
+    private void deliverArt(String pkg, @Nullable CachedIcon entry, @Nullable List<Row> pending) {
         if (pending != null) {
-            for (ImageView iv : pending) {
-                if (pkg.equals(iv.getTag())) applyIcon(iv, entry);
+            for (Row row : pending) {
+                if (pkg.equals(row.card.getTag())) applyArt(row, entry);
             }
         }
         if (catalog == null) return;
         for (int i = 0; i < catalog.getChildCount(); i++) {
-            ImageView iv = catalog.getChildAt(i).findViewById(R.id.icon);
-            if (iv != null && pkg.equals(iv.getTag()) && (pending == null || !pending.contains(iv))) {
-                applyIcon(iv, entry);
+            RecyclerView.ViewHolder vh = catalog.getChildViewHolder(catalog.getChildAt(i));
+            if (vh instanceof Row) {
+                Row row = (Row) vh;
+                if (pkg.equals(row.card.getTag()) && (pending == null || !pending.contains(row))) {
+                    applyArt(row, entry);
+                }
             }
         }
         if (highlight != null && !highlightedIsPill && pkg.equals(selectedPackage)) {
@@ -976,10 +998,21 @@ final class AppLibraryDialog {
         }
     }
 
-    private void applyIcon(ImageView iv, @Nullable CachedIcon entry) {
-        Drawable shown = entry != null ? entry.create(activity) : activity.getDrawable(R.drawable.ic_apps);
-        iv.setImageDrawable(shown);
-        iv.setAlpha(1f);
+    private void applyArt(Row holder, @Nullable CachedIcon entry) {
+        if (entry != null && entry.isBanner) {
+            holder.card.setBackground(null);
+            holder.banner.setImageDrawable(entry.create(activity));
+            holder.banner.setVisibility(View.VISIBLE);
+            holder.icon.setImageDrawable(null);
+            holder.icon.setVisibility(View.GONE);
+        } else {
+            holder.card.setBackground(holder.fallbackBg);
+            holder.banner.setImageDrawable(null);
+            holder.banner.setVisibility(View.GONE);
+            Drawable shown = entry != null ? entry.create(activity) : activity.getDrawable(R.drawable.ic_apps);
+            holder.icon.setImageDrawable(shown);
+            holder.icon.setVisibility(View.VISIBLE);
+        }
     }
 
     private void heading(String text) {
@@ -1004,7 +1037,7 @@ final class AppLibraryDialog {
         if (highlight != null && highlight.getParent() == panelStage) {
             panelStage.removeView(highlight);
         }
-        resize(catalogWidth, apps.size() <= COLUMNS ? Math.min(dp(250), catalogHeight) : catalogHeight);
+        resize(catalogWidth, apps.size() <= COLUMNS ? Math.min(dp(228), catalogHeight) : catalogHeight);
         panel.removeAllViews();
         LinearLayout header = new LinearLayout(activity);
         header.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
@@ -1087,20 +1120,23 @@ final class AppLibraryDialog {
         list.setOverScrollMode(View.OVER_SCROLL_NEVER);
         list.setClipChildren(false);
         list.setClipToPadding(false);
-        list.setPadding(dp(14), dp(12), dp(14), dp(20));
+        list.setPadding(dp(14), dp(14), dp(14), dp(22));
         catalogAdapter = new Catalog();
         catalogAdapter.setHasStableIds(true);
         list.setAdapter(catalogAdapter);
         shelf.addView(list, new FrameLayout.LayoutParams(-1, -1));
+        float focusScale = cardFocusScale();
         highlight = new GlassView(activity, null);
         highlight.setLightSurface(ExpressiveGlass.isLightGlass());
-        highlight.setRadius(dp(18));
+        highlight.setRadius(dp(CARD_RADIUS_DP) * focusScale);
         highlight.setLiquidEnabled(animations && !reducedMotion);
         highlight.setAlpha(0f);
         highlight.setFocusable(false);
         highlight.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         int pad = Math.round(GlassView.insetPx(density));
-        panelStage.addView(highlight, new FrameLayout.LayoutParams(cardWidth + 2 * pad, cardHeight + 2 * pad));
+        panelStage.addView(highlight, new FrameLayout.LayoutParams(
+                Math.round(cardWidth * focusScale) + 2 * pad,
+                Math.round(cardHeight * focusScale) + 2 * pad));
         springX = new SpringAnimation(highlight, SpringAnimation.TRANSLATION_X);
         springY = new SpringAnimation(highlight, SpringAnimation.TRANSLATION_Y);
         for (SpringAnimation s : new SpringAnimation[]{springX, springY}) {
@@ -1407,47 +1443,72 @@ final class AppLibraryDialog {
 
     private final class Catalog extends RecyclerView.Adapter<Row> {
         @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-            FrameLayout row = new FrameLayout(activity);
-            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cardHeight);
-            params.setMargins(dp(5), dp(5), dp(5), dp(5));
-            row.setLayoutParams(params);
-            row.setPadding(dp(8), dp(8), dp(8), dp(8));
-            row.setFocusableInTouchMode(true);
-            row.setClickable(true);
-            row.setClipChildren(false);
-            row.setClipToPadding(false);
-            LinearLayout content = new LinearLayout(activity);
-            content.setOrientation(LinearLayout.VERTICAL);
-            content.setGravity(Gravity.CENTER_HORIZONTAL);
-            content.setPadding(0, dp(4), 0, 0);
-            content.setClipChildren(false);
-            content.setClipToPadding(false);
-            row.addView(content, new FrameLayout.LayoutParams(-1, -1));
+            LinearLayout item = new LinearLayout(activity);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            item.setClipChildren(false);
+            item.setClipToPadding(false);
+            item.setFocusable(true);
+            item.setFocusableInTouchMode(true);
+            item.setClickable(true);
+            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMargins(dp(6), dp(5), dp(6), dp(7));
+            item.setLayoutParams(params);
+
+            FrameLayout card = new FrameLayout(activity);
+            card.setId(R.id.card);
+            card.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ExpressiveGlass.effectiveRadiusPx(dp(CARD_RADIUS_DP)));
+                }
+            });
+            card.setClipToOutline(true);
+            ExpressiveGlass.disableOutlineShadow(card);
+            card.setCameraDistance(8000f * density);
+            TileSheenDrawable sheen = (animations && !reducedMotion) ? new TileSheenDrawable() : null;
+            if (sheen != null) card.setForeground(sheen);
+            item.addView(card, new LinearLayout.LayoutParams(cardWidth, cardHeight));
+
+            ImageView banner = new ImageView(activity);
+            banner.setId(R.id.banner);
+            banner.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            ExpressiveGlass.markPreserveImage(banner);
+            card.addView(banner, new FrameLayout.LayoutParams(-1, -1));
+
             ImageView icon = new ImageView(activity);
             icon.setId(R.id.icon);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             ExpressiveGlass.markPreserveImage(icon);
-            content.addView(icon, new LinearLayout.LayoutParams(dp(52), dp(52)));
-            TextView name = text("", 13, ExpressiveGlass.adaptivePrimaryTextColor());
-            name.setId(R.id.title);
-            name.setGravity(Gravity.CENTER);
-            name.setMaxLines(2);
-            LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, dp(36));
-            nameParams.topMargin = dp(6);
-            content.addView(name, nameParams);
+            card.addView(icon, new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER));
+
             View check = new View(activity);
             check.setId(R.id.dot);
             FrameLayout.LayoutParams badge = new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.TOP | Gravity.END);
-            badge.setMargins(0, dp(1), dp(1), 0);
-            row.addView(check, badge);
-            return new Row(row, icon, name, check);
+            badge.setMargins(0, dp(5), dp(5), 0);
+            card.addView(check, badge);
+
+            TextView name = text("", 12, ExpressiveGlass.adaptiveSecondaryTextColor());
+            name.setId(R.id.title);
+            name.setGravity(Gravity.CENTER);
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(cardWidth, dp(20));
+            nameParams.topMargin = dp(5);
+            item.addView(name, nameParams);
+
+            return new Row(item, card, sheen, banner, icon, name, check);
         }
+
         @Override public void onViewRecycled(@NonNull Row holder) {
-            holder.icon.animate().cancel();
-            holder.icon.setScaleX(1f);
-            holder.icon.setScaleY(1f);
-            holder.icon.setTranslationY(0f);
-            holder.icon.setAlpha(1f);
+            holder.card.animate().cancel();
+            holder.card.setScaleX(1f);
+            holder.card.setScaleY(1f);
+            holder.card.setTranslationY(0f);
+            holder.card.setTranslationZ(0f);
+            holder.card.setRotationX(0f);
+            holder.card.setRotationY(0f);
+            if (holder.sheen != null) holder.sheen.reset();
             super.onViewRecycled(holder);
         }
 
@@ -1464,29 +1525,29 @@ final class AppLibraryDialog {
         @Override public void onBindViewHolder(@NonNull Row holder, int position) {
             ResolveInfo app = apps.get(position);
             String pkg = app.activityInfo.packageName;
-            ImageView iconView = holder.icon;
-            iconView.animate().cancel();
-            iconView.setAlpha(1f);
             boolean focusedNow = holder.itemView.hasFocus();
             boolean carriedNow = reordering && movingPkg != null && movingPkg.equals(pkg);
-            float iconS = animations && !reducedMotion
-                    ? (carriedNow ? 1.18f : (focusedNow ? 1.12f : 1f)) : 1f;
-            iconView.setScaleX(iconS);
-            iconView.setScaleY(iconS);
-            iconView.setTranslationY(animations && !reducedMotion
-                    ? (carriedNow ? -dp(4) : (focusedNow ? -dp(2) : 0f)) : 0f);
-            bindIcon(iconView, app);
+            float s = cardScaleFor(focusedNow, carriedNow);
+            holder.itemView.setAlpha(cardAlpha(position));
+            holder.card.animate().cancel();
+            holder.card.setScaleX(s);
+            holder.card.setScaleY(s);
+            holder.card.setTranslationY(-cardLiftDpFor(focusedNow, carriedNow) * density);
+            holder.card.setRotationX(0f);
+            holder.card.setRotationY(0f);
+            if (holder.sheen != null) holder.sheen.reset();
+            bindArt(holder, app);
             TextView name = holder.name;
             String appLabel = label(app);
             name.setText(appLabel);
-            name.setEllipsize(TextUtils.TruncateAt.END);
+            name.setTextColor(focusedNow
+                    ? ExpressiveGlass.adaptivePrimaryTextColor()
+                    : ExpressiveGlass.adaptiveSecondaryTextColor());
             boolean home = onHome.test(pkg);
             boolean recent = !selectionMode && LibraryApps.recent(installTimes.getOrDefault(pkg, 0L), catalogTime);
             String badgeState = home ? activity.getString(R.string.library_on_home)
                     : recent ? activity.getString(R.string.library_recent) : null;
             holder.itemView.setContentDescription(badgeState != null ? appLabel + ", " + badgeState : appLabel);
-            holder.itemView.setAlpha(cardAlpha(position));
-            holder.itemView.setBackground(cardBgFor(home, carriedNow));
             View check = holder.check;
             if (home || recent) {
                 int badgeSize = dp(home ? 16 : 8);
@@ -1525,28 +1586,58 @@ final class AppLibraryDialog {
                     else dropCard();
                     return true;
                 }
-                showActions(apps.get(pos), v);
+                showActions(apps.get(pos), holder.card);
                 return true;
             });
             holder.itemView.setOnFocusChangeListener((v, focused) -> {
                 int pos = holder.getBindingAdapterPosition();
                 String curPkg = (pos >= 0 && pos < apps.size()) ? apps.get(pos).activityInfo.packageName : pkg;
                 boolean carried = reordering && movingPkg != null && movingPkg.equals(curPkg);
-                iconView.setAlpha(1f);
-                if (animations) {
-                    Motion.animateFocus(iconView, focused || carried,
-                            carried ? 1.18f : 1.12f, carried ? 4f : 2f, density, reducedMotion || !animations);
+                if (animations && !reducedMotion) {
+                    holder.card.animate().cancel();
+                    float targetS = cardScaleFor(focused, carried);
+                    float targetLiftY = -cardLiftDpFor(focused, carried) * density;
+                    int dCol = (lastFocusedCardPos >= 0 && pos >= 0) ? (pos % COLUMNS) - (lastFocusedCardPos % COLUMNS) : 1;
+                    int dRow = (lastFocusedCardPos >= 0 && pos >= 0) ? (pos / COLUMNS) - (lastFocusedCardPos / COLUMNS) : 0;
+                    int dir = dCol < 0 ? -1 : 1;
+                    if (focused) {
+                        if (dRow != 0 && dCol == 0) {
+                            holder.card.setRotationY(0f);
+                            holder.card.setRotationX(dRow > 0 ? -2.4f : 2.4f);
+                        } else {
+                            holder.card.setRotationY(-2.4f * dir);
+                            holder.card.setRotationX(1.0f);
+                        }
+                        if (holder.sheen != null) holder.sheen.onFocusChanged(true, true, dir);
+                    } else if (holder.sheen != null) {
+                        holder.sheen.onFocusChanged(false, true, dir);
+                    }
+                    holder.card.animate()
+                            .setStartDelay(0L)
+                            .scaleX(targetS).scaleY(targetS)
+                            .rotationX(0f).rotationY(0f)
+                            .translationY(targetLiftY)
+                            .setDuration(focused ? 230L : 165L)
+                            .setInterpolator(focused ? Motion.tileFocus() : Motion.easeOutExpo())
+                            .start();
                 }
                 if (focused) {
                     selectedPackage = curPkg;
+                    if (pos != RecyclerView.NO_POSITION) {
+                        selectedPosition = pos;
+                        lastFocusedCardPos = pos;
+                    }
+                    if (reordering && movingPkg == null) refreshReorderVisuals();
+                    holder.name.setTextColor(ExpressiveGlass.adaptivePrimaryTextColor());
                     if (!reordering) instructions.setText(hint(onHome.test(curPkg)));
                     v.post(() -> {
                         int pNow = holder.getBindingAdapterPosition();
                         String pPkg = (pNow >= 0 && pNow < apps.size())
                                 ? apps.get(pNow).activityInfo.packageName : curPkg;
-                        if (v.hasFocus() && catalog != null) highlight(v, pPkg, true);
+                        if (v.hasFocus() && catalog != null) highlight(holder.card, pPkg, true);
                     });
-                    if (pos != RecyclerView.NO_POSITION) selectedPosition = pos;
+                } else {
+                    holder.name.setTextColor(ExpressiveGlass.adaptiveSecondaryTextColor());
                 }
             });
             holder.itemView.setOnKeyListener((v, key, event) -> {
@@ -1554,7 +1645,7 @@ final class AppLibraryDialog {
                 int index = holder.getBindingAdapterPosition();
                 if (index == RecyclerView.NO_POSITION || index >= apps.size()) return false;
                 if (key == KeyEvent.KEYCODE_MENU && !selectionMode && !reordering) {
-                    showActions(apps.get(index), v);
+                    showActions(apps.get(index), holder.card);
                     return true;
                 }
                 if (reordering && movingPkg != null) {
@@ -1589,12 +1680,23 @@ final class AppLibraryDialog {
     }
 
     private static final class Row extends RecyclerView.ViewHolder {
+        final FrameLayout card;
+        @Nullable
+        final TileSheenDrawable sheen;
+        final GradientDrawable fallbackBg;
+        final ImageView banner;
         final ImageView icon;
         final TextView name;
         final View check;
 
-        Row(View view, ImageView icon, TextView name, View check) {
+        Row(View view, FrameLayout card, @Nullable TileSheenDrawable sheen,
+            ImageView banner, ImageView icon, TextView name, View check) {
             super(view);
+            this.card = card;
+            this.sheen = sheen;
+            this.fallbackBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xFF232B3A, 0xFF141923});
+            this.banner = banner;
             this.icon = icon;
             this.name = name;
             this.check = check;

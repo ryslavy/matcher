@@ -1959,6 +1959,14 @@ final class LauncherFeatureSettings {
                     notifyIconsChanged.run();
                 }, FeaturePrefs.KEY_PILL_STYLE_WIFI, 6);
 
+        adder.addIconRow(R.string.discover_continue_watching,
+                () -> FeaturePrefs.iconPlacementDiscover(activity),
+                () -> {
+                    String next = FeaturePrefs.nextIconPlacement(FeaturePrefs.iconPlacementDiscover(activity));
+                    FeaturePrefs.setIconPlacement(activity, FeaturePrefs.KEY_ICON_PLACE_DISCOVER, next);
+                    notifyIconsChanged.run();
+                }, FeaturePrefs.KEY_PILL_STYLE_DISCOVER, 6);
+
         adder.addIconRow(R.string.recents_title,
                 () -> FeaturePrefs.iconPlacementRecents(activity),
                 () -> {
@@ -1975,14 +1983,6 @@ final class LauncherFeatureSettings {
                     FeaturePrefs.setIconPlacement(activity, FeaturePrefs.KEY_ICON_PLACE_LIBRARY, next);
                     notifyIconsChanged.run();
                 }, FeaturePrefs.KEY_PILL_STYLE_LIBRARY, 6);
-
-        adder.addIconRow(R.string.discover_continue_watching,
-                () -> FeaturePrefs.iconPlacementDiscover(activity),
-                () -> {
-                    String next = FeaturePrefs.nextIconPlacement(FeaturePrefs.iconPlacementDiscover(activity));
-                    FeaturePrefs.setIconPlacement(activity, FeaturePrefs.KEY_ICON_PLACE_DISCOVER, next);
-                    notifyIconsChanged.run();
-                }, FeaturePrefs.KEY_PILL_STYLE_DISCOVER, 6);
 
         adder.addIconRow(R.string.settings, null, null, FeaturePrefs.KEY_PILL_STYLE_SETTINGS, 6);
 

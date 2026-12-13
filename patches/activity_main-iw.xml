@@ -399,18 +399,18 @@
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
+                    android:id="@+id/btnRecents"
+                    style="@style/TopButtonIcon"
+                    android:contentDescription="@string/recents_title"
+                    android:drawableStart="@drawable/ic_recents"
+                    android:nextFocusDown="@+id/grid" />
+
+                <TextView
                     android:id="@+id/btnDiscover"
                     style="@style/TopButtonIcon"
                     android:visibility="gone"
                     android:contentDescription="@string/discover_title"
                     android:drawableStart="@drawable/ic_discover"
-                    android:nextFocusDown="@+id/grid" />
-
-                <TextView
-                    android:id="@+id/btnRecents"
-                    style="@style/TopButtonIcon"
-                    android:contentDescription="@string/recents_title"
-                    android:drawableStart="@drawable/ic_recents"
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView

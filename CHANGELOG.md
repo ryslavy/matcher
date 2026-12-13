@@ -4,6 +4,30 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.3.3` — Unified 6-Column 16:9 App Library & Folders, Consistent Home/Control Center Icons, Wallpaper-None Blur Fix & TCL Remote Key Learning
+
+### Highlights
+- **TCL Remote App Button Learning Fix — PR #7 by `@artlp` (`RemoteKeys`, `RemoteKeysTest`):**
+  - Added `RemoteKeys.sharedScan(keyCode, scanCode)` so Bluetooth remotes whose vendor app buttons all report Linux `KEY_UNKNOWN` (`scanCode == 240`, e.g. TCL `BT_RC833A_B5`) are learned and labeled by their distinct Android keycode instead of colliding on `scan:240` (while preserving scancode disambiguation for Sony BRAVIA and other remotes).
+- **Unified 6-Column 16:9 Tile Grid in App Library & Folders — Issues #4 & #6 by `@webipsum` (`AppLibraryDialog`, `FolderDialog`, `AppAdapter`):**
+  - Upgraded **App Library** to render uniform **16:9 TV banner cards** (matching Home & Folders, with centered icon fallback on a sleek gradient card for non-banner apps, label underneath, `TileSheenDrawable`, 3D tilt, and wobbly `GlassView` focus ring) at **6 apps per row**.
+  - Upgraded **Folders** from 4 to **6 apps per row** with identical `120×68 dp` 16:9 card proportions so Folders and App Library share one cohesive visual design language.
+- **Standardized Home & Control Center Icon Order + Status-Colored Wi-Fi — Issue #3 by `@webipsum` (`activity_main.xml`, `activity_main-iw.xml`, `QuickSettingsActivity`, `LauncherFeatureSettings`):**
+  - Aligned left-to-right shortcut order across Home, Control Center, and Settings to **`Inputs → Wi-Fi → Discover → Recents → App library`** *(followed by Settings on Home; RTL-mirrored in `activity_main-iw.xml`)*.
+  - Added live Wi-Fi / Ethernet icon and online green / no-internet orange / offline red status tinting to the Control Center Wi-Fi button, matching Home.
+- **Wallpaper = "None" Backdrop Blur Fix — Issue #5 by `@webipsum` (`MainActivity`):**
+  - Fixed Home's backdrop blur disappearing when Wallpaper is set to **None** (both immediately when selecting *None* in Settings and when returning from fullscreen add-on previews such as World Clock) by collapsing the empty veil and applying the GPU `RenderEffect` cleanly onto `root` without racing `PixelCopy`.
+
+### Feature → Files Map (`v1.3.3`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **TCL `KEY_UNKNOWN` (scan 240) Key Learning (PR #7)** | `RemoteKeys.java`, `RemoteKeysTest.java` | No |
+| **Wallpaper = "None" Backdrop Blur Fix (#5)** | `MainActivity.java` | No |
+| **Unified Icon Order & Control Center Wi-Fi Status Tint (#3)** | `activity_main.xml`, `activity_main-iw.xml`, `QuickSettingsActivity.java`, `LauncherFeatureSettings.java` | No |
+| **6-Column 16:9 Folders & App Library Redesign (#4, #6)** | `FolderDialog.java`, `AppLibraryDialog.java`, `AppAdapter.java` | No |
+
+---
+
 ## `v1.3.2` — Customizable Home & Control Center Icons, Round/Wide Pill Styles, Weather Add-on Location Sync & World Clock Blur Fix
 
 ### Highlights

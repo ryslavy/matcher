@@ -406,4 +406,15 @@ public class RemoteKeysTest {
         remote.presses.up("1:190:0", 4600, 4000, false, "tap", "dbl", "hold", "home", remote.opened::add);
         assertEquals(Arrays.asList("hold"), remote.opened);
     }
+
+    @Test
+    public void tclAppButtonsSharingKeyUnknownScanAreLearnedByKeycode() {
+        // TCL BT remote: YouTube is keycode 190 and button 4 keycode 4057, both scancode 240 (KEY_UNKNOWN).
+        assertTrue(RemoteKeys.sharedScan(190, 240));
+        assertTrue(RemoteKeys.sharedScan(4057, 240));
+        // No keycode at all: the scancode is all there is, so it is kept.
+        assertFalse(RemoteKeys.sharedScan(0, 240));
+        // Sony: keycode 196 shared, scancodes 485/490 tell the buttons apart.
+        assertFalse(RemoteKeys.sharedScan(196, 490));
+    }
 }

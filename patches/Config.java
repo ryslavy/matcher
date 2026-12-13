@@ -824,7 +824,7 @@ final class Config {
         String uiFontOverride = FeaturePrefs.uiFontOverride(ctx);
         if (!uiFontOverride.isEmpty()) uiFont = uiFontOverride;
         long customFontStamp = UiFont.customFontStamp(dir);
-        String topBarIconsSig = FeaturePrefs.topBarIconsSignature(ctx, showInputsPill, showNetworkPill, libraryButton && library);
+        String topBarIconsSig = FeaturePrefs.topBarIconsSignature(ctx, showInputsPill, showNetworkPill, vpnPill, libraryButton && library);
 
         Config built = new Config(dock, fillDock, hidden, libraryApps, libraryExcludedApps, liveTv, liveTvAction, liveTvInputId, packageMap(launchActions), packageMap(appLabels),
                 packageMap(appBanners), panelService, panelAction, panelExtra, coocaaSources, inputAction, inputSources, inputUriScheme, Math.max(1, columns),

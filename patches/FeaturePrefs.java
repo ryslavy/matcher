@@ -122,12 +122,14 @@ final class FeaturePrefs {
     static final String KEY_TOP_PILL_STYLE = "top_pill_style";
     static final String KEY_PILL_STYLE_INPUTS = "pill_style_inputs";
     static final String KEY_PILL_STYLE_WIFI = "pill_style_wifi";
+    static final String KEY_PILL_STYLE_VPN = "pill_style_vpn";
     static final String KEY_PILL_STYLE_RECENTS = "pill_style_recents";
     static final String KEY_PILL_STYLE_DISCOVER = "pill_style_discover";
     static final String KEY_PILL_STYLE_LIBRARY = "pill_style_library";
     static final String KEY_PILL_STYLE_SETTINGS = "pill_style_settings";
     static final String KEY_ICON_PLACE_INPUTS = "icon_place_inputs";
     static final String KEY_ICON_PLACE_WIFI = "icon_place_wifi";
+    static final String KEY_ICON_PLACE_VPN = "icon_place_vpn";
     static final String KEY_ICON_PLACE_RECENTS = "icon_place_recents";
     static final String KEY_ICON_PLACE_LIBRARY = "icon_place_library";
     static final String KEY_ICON_PLACE_DISCOVER = "icon_place_discover";
@@ -427,9 +429,19 @@ final class FeaturePrefs {
         return ICON_PLACE_CC.equals(placement) || ICON_PLACE_BOTH.equals(placement);
     }
 
-    /** Wraps Control Center's header shortcut strip onto its own row when 4–5 icons (or 3+ with VPN) would crowd the clock. */
+    /** Wraps Control Center's header shortcut buttons into a 2-row right-side grid when 4+ shortcuts (or 3+ with VPN badge) are present. */
     static boolean shouldWrapControlCenterShortcuts(int shortcutCount, boolean vpnActive) {
         return shortcutCount >= 4 || (vpnActive && shortcutCount >= 3);
+    }
+
+    /**
+     * Variant B compact 2-row grid split for Control Center's top-right header beside the clock:
+     * 1-3 icons stay in 1 inline row; 4 -> 2+2; 5 -> 2+3 (pyramid beside clock); 6 -> 3+3.
+     */
+    static int controlCenterTopRowCount(int total) {
+        if (total <= 3) return Math.max(0, total);
+        if (total <= 5) return 2;
+        return (total + 1) / 2;
     }
 
     static String iconPlacementInputs(Context ctx, boolean themeShowInputs) {
@@ -440,6 +452,21 @@ final class FeaturePrefs {
     static String iconPlacementWifi(Context ctx, boolean themeShowWifi) {
         String fallback = themeShowWifi ? ICON_PLACE_HOME : ICON_PLACE_HIDDEN;
         return normalizeIconPlacement(prefs(ctx).getString(KEY_ICON_PLACE_WIFI, ""), fallback);
+    }
+
+    static String iconPlacementVpn(Context ctx, boolean themeShowVpn) {
+        String fallback = themeShowVpn ? ICON_PLACE_BOTH : ICON_PLACE_HIDDEN;
+        return normalizeIconPlacement(prefs(ctx).getString(KEY_ICON_PLACE_VPN, ""), fallback);
+    }
+
+    static boolean hasExplicitVpnPlacement(Context ctx) {
+        String raw = prefs(ctx).getString(KEY_ICON_PLACE_VPN, "");
+        return raw != null && !raw.trim().isEmpty();
+    }
+
+    static boolean isVpnExplicitlyHidden(Context ctx) {
+        String raw = prefs(ctx).getString(KEY_ICON_PLACE_VPN, "");
+        return raw != null && ICON_PLACE_HIDDEN.equalsIgnoreCase(raw.trim());
     }
 
     static String iconPlacementRecents(Context ctx) {
@@ -697,12 +724,14 @@ final class FeaturePrefs {
                 .remove(KEY_TOP_PILL_STYLE)
                 .remove(KEY_PILL_STYLE_INPUTS)
                 .remove(KEY_PILL_STYLE_WIFI)
+                .remove(KEY_PILL_STYLE_VPN)
                 .remove(KEY_PILL_STYLE_RECENTS)
                 .remove(KEY_PILL_STYLE_DISCOVER)
                 .remove(KEY_PILL_STYLE_LIBRARY)
                 .remove(KEY_PILL_STYLE_SETTINGS)
                 .remove(KEY_ICON_PLACE_INPUTS)
                 .remove(KEY_ICON_PLACE_WIFI)
+                .remove(KEY_ICON_PLACE_VPN)
                 .remove(KEY_ICON_PLACE_RECENTS)
                 .remove(KEY_ICON_PLACE_LIBRARY)
                 .remove(KEY_ICON_PLACE_DISCOVER)
@@ -711,15 +740,17 @@ final class FeaturePrefs {
         bumpRevision(ctx);
     }
 
-    static String topBarIconsSignature(Context ctx, boolean showInputs, boolean showWifi, boolean showLibraryHome) {
+    static String topBarIconsSignature(Context ctx, boolean showInputs, boolean showWifi, boolean showVpn, boolean showLibraryHome) {
         return pillStyle(ctx, KEY_PILL_STYLE_INPUTS) + ","
                 + pillStyle(ctx, KEY_PILL_STYLE_WIFI) + ","
+                + pillStyle(ctx, KEY_PILL_STYLE_VPN) + ","
                 + pillStyle(ctx, KEY_PILL_STYLE_RECENTS) + ","
                 + pillStyle(ctx, KEY_PILL_STYLE_DISCOVER) + ","
                 + pillStyle(ctx, KEY_PILL_STYLE_LIBRARY) + ","
                 + pillStyle(ctx, KEY_PILL_STYLE_SETTINGS) + "|"
                 + iconPlacementInputs(ctx, showInputs) + "|"
                 + iconPlacementWifi(ctx, showWifi) + "|"
+                + iconPlacementVpn(ctx, showVpn) + "|"
                 + iconPlacementRecents(ctx) + "|"
                 + iconPlacementLibrary(ctx, showLibraryHome) + "|"
                 + iconPlacementDiscover(ctx);

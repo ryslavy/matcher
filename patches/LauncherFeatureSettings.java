@@ -2029,6 +2029,15 @@ final class LauncherFeatureSettings {
                     notifyIconsChanged.run();
                 }, FeaturePrefs.KEY_PILL_STYLE_WIFI, 6);
 
+        adder.addIconRow(R.string.vpn,
+                () -> FeaturePrefs.iconPlacementVpn(activity, cfg.vpnPill),
+                () -> {
+                    String next = FeaturePrefs.nextIconPlacement(
+                            FeaturePrefs.iconPlacementVpn(activity, cfg.vpnPill));
+                    FeaturePrefs.setIconPlacement(activity, FeaturePrefs.KEY_ICON_PLACE_VPN, next);
+                    notifyIconsChanged.run();
+                }, FeaturePrefs.KEY_PILL_STYLE_VPN, 6);
+
         adder.addIconRow(R.string.discover_continue_watching,
                 () -> FeaturePrefs.iconPlacementDiscover(activity),
                 () -> {

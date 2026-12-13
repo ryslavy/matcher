@@ -382,6 +382,7 @@ public final class QuickSettingsActivity extends Activity {
         boolean showRecents = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementRecents(this));
         boolean showInputs = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementInputs(this, cfg.showInputsPill));
         boolean showWifi = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementWifi(this, cfg.showNetworkPill));
+        boolean showVpnIcon = FeaturePrefs.showInControlCenter(FeaturePrefs.iconPlacementVpn(this, cfg.vpnPill));
         LinearLayout headerBlock = new LinearLayout(this);
         headerBlock.setOrientation(LinearLayout.VERTICAL);
         headerBlock.setClipChildren(false);
@@ -430,22 +431,17 @@ public final class QuickSettingsActivity extends Activity {
         header.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
 
         boolean vpnActive = AmbientWeather.isVpnActive(this);
-        LinearLayout rightGroup = new LinearLayout(this);
-        rightGroup.setOrientation(LinearLayout.HORIZONTAL);
-        rightGroup.setGravity(Gravity.CENTER_VERTICAL);
-        rightGroup.setClipChildren(false);
-        rightGroup.setClipToPadding(false);
-        if (vpnActive) {
+        boolean showAutoVpnBadge = vpnActive && !showVpnIcon && !FeaturePrefs.isVpnExplicitlyHidden(this);
+        TextView autoVpnBadge = null;
+        if (showAutoVpnBadge) {
             boolean light = ExpressiveGlass.isLightGlass();
-            TextView vpn = makeText(getString(R.string.ambient_vpn_badge), 11f, light ? 0xFF15803D : 0xFF8DE6A8);
-            vpn.setPadding(dp(9), dp(4), dp(9), dp(4));
+            autoVpnBadge = makeText(getString(R.string.ambient_vpn_badge), 11f, light ? 0xFF15803D : 0xFF8DE6A8);
+            autoVpnBadge.setPadding(dp(8), dp(4), dp(8), dp(4));
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(light ? 0x2415803D : 0x281B4D2E);
             bg.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(11)));
             bg.setStroke(Math.max(1, dp(1)), light ? 0x8815803D : 0x6634C759);
-            vpn.setBackground(bg);
-            LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(-2, -2);
-            rightGroup.addView(vpn, vLp);
+            autoVpnBadge.setBackground(bg);
         }
         List<View> headerShortcuts = new ArrayList<>();
         if (showInputs) {
@@ -462,6 +458,19 @@ public final class QuickSettingsActivity extends Activity {
             applyHeaderWifiStatus(btnWifiCc, cfg, true);
             btnWifiCc.setOnClickListener(v -> launchAndClose(SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS)));
             headerShortcuts.add(btnWifiCc);
+        }
+        if (showVpnIcon) {
+            ImageView btnVpnCc = makeMiniMediaBtn(VpnBadge.iconOnlyLock(vpnActive));
+            btnVpnCc.setContentDescription(getString(vpnActive ? R.string.vpn : R.string.vpn_off));
+            if (vpnActive) {
+                int vpnTint = ExpressiveGlass.isLightGlass()
+                        ? ExpressiveGlass.adaptColorForLight(VpnBadge.GREEN) : VpnBadge.GREEN;
+                btnVpnCc.setImageTintList(ColorStateList.valueOf(vpnTint));
+                ExpressiveGlass.markPreserveImage(btnVpnCc);
+                FocusRingController.configure(btnVpnCc, 1.12f, 1.5f, -1f, VpnBadge.GREEN);
+            }
+            btnVpnCc.setOnClickListener(v -> openVpnFromControlCenter(cfg));
+            headerShortcuts.add(btnVpnCc);
         }
         if (showDiscover) {
             ImageView btnDiscover = makeMiniMediaBtn(R.drawable.ic_discover);
@@ -494,43 +503,85 @@ public final class QuickSettingsActivity extends Activity {
             headerShortcuts.add(btnLibrary);
         }
 
-        // Safeguard Control Center's 360dp width: keep up to 3 shortcuts inline beside clock/date (2 with VPN badge);
-        // when 4-5 shortcuts are enabled in Control Center, place them in a dedicated balanced strip below the clock
-        // so the 32sp clock & full date never wrap or clip.
-        boolean useDedicatedStrip = FeaturePrefs.shouldWrapControlCenterShortcuts(headerShortcuts.size(), vpnActive);
-        if (!useDedicatedStrip) {
-            for (int i = 0; i < headerShortcuts.size(); i++) {
-                LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-                if (i == 0 && vpnActive) sLp.leftMargin = dp(8);
-                if (i < headerShortcuts.size() - 1) sLp.rightMargin = dp(8);
-                rightGroup.addView(headerShortcuts.get(i), sLp);
-            }
+        // Variant B right-side header layout: 1-3 shortcuts sit in 1 clean inline row beside the clock;
+        // 4-6 shortcuts stack into 2 balanced right-aligned rows beside the clock (2+2, 2+3, or 3+3),
+        // filling the top-right corner cleanly while saving ~48 dp of vertical space!
+        LinearLayout rightCol = new LinearLayout(this);
+        rightCol.setOrientation(LinearLayout.VERTICAL);
+        rightCol.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        rightCol.setClipChildren(false);
+        rightCol.setClipToPadding(false);
+
+        int total = headerShortcuts.size();
+        boolean twoRows = total >= 4 || (showAutoVpnBadge && total >= 3);
+        int topCount = twoRows
+                ? (total <= 3 ? 1 : FeaturePrefs.controlCenterTopRowCount(total))
+                : total;
+        int btnSize = twoRows ? dp(34) : dp(36);
+        int hGap = twoRows ? dp(7) : dp(8);
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        topRow.setClipChildren(false);
+        topRow.setClipToPadding(false);
+        if (autoVpnBadge != null) {
+            LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(-2, -2);
+            if (topCount > 0) vLp.rightMargin = hGap;
+            topRow.addView(autoVpnBadge, vLp);
         }
+        for (int i = 0; i < topCount; i++) {
+            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(btnSize, btnSize);
+            if (i < topCount - 1) sLp.rightMargin = hGap;
+            topRow.addView(headerShortcuts.get(i), sLp);
+        }
+        if (topRow.getChildCount() > 0) {
+            rightCol.addView(topRow, new LinearLayout.LayoutParams(-2, -2));
+        }
+
+        if (twoRows && topCount < total) {
+            LinearLayout botRow = new LinearLayout(this);
+            botRow.setOrientation(LinearLayout.HORIZONTAL);
+            botRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            botRow.setClipChildren(false);
+            botRow.setClipToPadding(false);
+            for (int i = topCount; i < total; i++) {
+                LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(btnSize, btnSize);
+                if (i < total - 1) sLp.rightMargin = hGap;
+                botRow.addView(headerShortcuts.get(i), sLp);
+            }
+            LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(-2, -2);
+            bLp.topMargin = dp(6);
+            rightCol.addView(botRow, bLp);
+        }
+
         header.setClipChildren(false);
         header.setClipToPadding(false);
-        header.addView(rightGroup, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams rcLp = new LinearLayout.LayoutParams(-2, -2);
+        rcLp.leftMargin = dp(8);
+        header.addView(rightCol, rcLp);
         headerBlock.addView(header, new LinearLayout.LayoutParams(-1, -2));
-
-        if (useDedicatedStrip && !headerShortcuts.isEmpty()) {
-            LinearLayout strip = new LinearLayout(this);
-            strip.setOrientation(LinearLayout.HORIZONTAL);
-            strip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            strip.setClipChildren(false);
-            strip.setClipToPadding(false);
-            int gap = headerShortcuts.size() >= 5 ? dp(10) : dp(12);
-            for (int i = 0; i < headerShortcuts.size(); i++) {
-                LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(38), dp(38));
-                if (i < headerShortcuts.size() - 1) sLp.rightMargin = gap;
-                strip.addView(headerShortcuts.get(i), sLp);
-            }
-            LinearLayout.LayoutParams stripLp = new LinearLayout.LayoutParams(-1, -2);
-            stripLp.topMargin = dp(10);
-            headerBlock.addView(strip, stripLp);
-        }
 
         LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(-1, -2);
         hLp.bottomMargin = dp(10);
         parent.addView(headerBlock, hLp);
+    }
+
+    private void openVpnFromControlCenter(Config cfg) {
+        if (cfg.vpnApp != null && !cfg.vpnApp.isEmpty()) {
+            Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(cfg.vpnApp);
+            if (i == null) i = getPackageManager().getLaunchIntentForPackage(cfg.vpnApp);
+            if (i != null) {
+                launchAndClose(i);
+                return;
+            }
+        }
+        Intent vpnIntent = SystemSettings.intent(this, Settings.ACTION_VPN_SETTINGS);
+        if (vpnIntent != null && vpnIntent.resolveActivity(getPackageManager()) != null) {
+            launchAndClose(vpnIntent);
+        } else {
+            launchAndClose(SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS));
+        }
     }
 
     /** Mirrors Home's Wi-Fi/Ethernet icon and green/orange/red status tint onto Control Center's Wi-Fi icon. */

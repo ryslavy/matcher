@@ -751,7 +751,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             date.setPadding(0, (int) (4 * density), 0, 0);
         }
         vpnApp = cfg.vpnApp;
-        vpnPill = cfg.vpnPill && !cfg.topMenu;
+        boolean userVpnOnHome = FeaturePrefs.showOnHome(FeaturePrefs.iconPlacementVpn(this, cfg.vpnPill));
+        vpnPill = userVpnOnHome && !cfg.topMenu;
         btnVpn = findViewById(R.id.btnVpn);
         moduleCards = cfg.moduleCards;
         hiddenApps = new HashSet<>(cfg.hiddenApps);
@@ -1266,11 +1267,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }
             }
         });
-        iconOnlyVpn = vpnPill && cfg.iconOnlyVpn;
-        if (iconOnlyVpn) {
-            vpnPlainBackground = null;
-            vpnPlainInk = btnVpn.getCompoundDrawableTintList();
-            makeIconOnly(btnVpn);
+        boolean wideVpn = FeaturePrefs.isPillWide(this, FeaturePrefs.KEY_PILL_STYLE_VPN, !cfg.iconOnlyVpn);
+        iconOnlyVpn = vpnPill && !wideVpn;
+        if (vpnPill) {
+            if (iconOnlyVpn) {
+                vpnPlainBackground = null;
+                vpnPlainInk = btnVpn.getCompoundDrawableTintList();
+                makeIconOnly(btnVpn);
+            } else {
+                registerWidePill(btnVpn, null);
+            }
         }
         updateTopBarTintForGlassStyle();
         btnSettings.setOnLongClickListener(v -> {
@@ -6618,8 +6624,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      */
     private void openVpnPill() {
         Intent i = vpnAppIntent();
-        if (i != null || !appLibraryEnabled) {
-            open(i != null ? i : systemIntent(Settings.ACTION_VPN_SETTINGS));
+        if (i != null) {
+            open(i);
+            return;
+        }
+        Intent vpnSettings = systemIntent(Settings.ACTION_VPN_SETTINGS);
+        if (vpnSettings != null && vpnSettings.resolveActivity(getPackageManager()) != null) {
+            open(vpnSettings);
+            return;
+        }
+        if (!appLibraryEnabled) {
+            open(systemIntent(Settings.ACTION_WIFI_SETTINGS));
             return;
         }
         onLibraryRequested();
@@ -6628,14 +6643,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** vpn_pill: the pill outlined in green with a lock while a VPN is up, outlined in red "VPN off" while it is not;
      *  solid with a white ring only while focused. */
     private void updateVpnPill(boolean vpn) {
-        int state = VpnBadge.pillState(vpn, vpnAppIntent() != null);
+        int state = FeaturePrefs.hasExplicitVpnPlacement(this)
+                ? (vpn ? VpnBadge.PILL_UP : VpnBadge.PILL_OFF)
+                : VpnBadge.pillState(vpn, vpnAppIntent() != null);
         if (state == VpnBadge.PILL_HIDDEN) {
             if (btnVpn.getVisibility() == View.GONE) return;
             boolean focused = btnVpn.hasFocus();
             btnVpn.setVisibility(View.GONE);
+            fitTopButtonsToHeader();
             if (focused) (btnWifi.getVisibility() == View.VISIBLE ? btnWifi : firstTopButton()).requestFocus();
             return;
         }
+        boolean wasHidden = btnVpn.getVisibility() != View.VISIBLE;
         if (state != vpnPillState) {
             vpnPillState = state;
             boolean up = state == VpnBadge.PILL_UP;
@@ -6654,16 +6673,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(VpnBadge.iconOnlyLock(up), 0, 0, 0);
                 btnVpn.setCompoundDrawableTintList(up ? ink : plainVpnInk);
                 btnVpn.setVisibility(View.VISIBLE);
+                if (wasHidden) fitTopButtonsToHeader();
                 return;
             }
             btnVpn.setText(up ? R.string.vpn : R.string.vpn_off);
             btnVpn.setTextColor(ink);
             btnVpn.setBackground(new FrostedPillDrawable(btnVpn, root, wallpaperPlayer, heroArt, ambient, this::pillAmbientColor,
                     density, 21f * density, up ? VpnBadge.GREEN : VpnBadge.RED));
-            btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(up ? R.drawable.ic_lock : 0, 0, 0, 0);
+            btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(VpnBadge.iconOnlyLock(up), 0, 0, 0);
             btnVpn.setCompoundDrawableTintList(ink);
+            fitTopButtonsToHeader();
         }
         btnVpn.setVisibility(View.VISIBLE);
+        if (wasHidden) fitTopButtonsToHeader();
     }
 
 

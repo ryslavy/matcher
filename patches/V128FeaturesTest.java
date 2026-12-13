@@ -461,6 +461,15 @@ public class V128FeaturesTest {
         assertTrue(FeaturePrefs.shouldWrapControlCenterShortcuts(5, false));
         assertFalse(FeaturePrefs.shouldWrapControlCenterShortcuts(2, true));
         assertTrue(FeaturePrefs.shouldWrapControlCenterShortcuts(3, true));
+
+        // Variant B compact 2-row right-side grid splits: 1-3 inline, 4 -> 2+2, 5 -> 2+3, 6 -> 3+3
+        assertEquals(0, FeaturePrefs.controlCenterTopRowCount(0));
+        assertEquals(1, FeaturePrefs.controlCenterTopRowCount(1));
+        assertEquals(2, FeaturePrefs.controlCenterTopRowCount(2));
+        assertEquals(3, FeaturePrefs.controlCenterTopRowCount(3));
+        assertEquals(2, FeaturePrefs.controlCenterTopRowCount(4));
+        assertEquals(2, FeaturePrefs.controlCenterTopRowCount(5));
+        assertEquals(3, FeaturePrefs.controlCenterTopRowCount(6));
     }
 
     @Test

@@ -744,4 +744,26 @@ public class V128FeaturesTest {
         assertFalse(FeaturePrefs.shouldScreensaverUseLocalVideo(FeaturePrefs.LOCAL_VIDEO_TARGET_HOME, true));
         assertFalse(FeaturePrefs.shouldScreensaverUseLocalVideo(FeaturePrefs.LOCAL_VIDEO_TARGET_OFF, true));
     }
+
+    @Test
+    public void picsumSavedFileNameAndExtensionDetectionAreSafeAndDeterministic() {
+        byte[] jpg = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0, 0, 0, 0, 0, 0, 0};
+        byte[] png = new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+        byte[] webp = new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'};
+
+        assertEquals(".jpg", PicsumWallpapers.extensionForMagic(jpg));
+        assertEquals(".png", PicsumWallpapers.extensionForMagic(png));
+        assertEquals(".webp", PicsumWallpapers.extensionForMagic(webp));
+        assertEquals(".jpg", PicsumWallpapers.extensionForMagic(null));
+
+        assertEquals("image/jpeg", PicsumWallpapers.mimeTypeForExtension(".jpg"));
+        assertEquals("image/png", PicsumWallpapers.mimeTypeForExtension(".png"));
+        assertEquals("image/webp", PicsumWallpapers.mimeTypeForExtension(".webp"));
+
+        assertEquals("picsum-1043.jpg", PicsumWallpapers.buildSavedFileName("1043", jpg, 1700000000000L));
+        assertEquals("picsum-42_hero.webp", PicsumWallpapers.buildSavedFileName("../42_hero/..", webp, 1700000000000L));
+        String fallback = PicsumWallpapers.buildSavedFileName("///", png, 1700000000000L);
+        assertTrue("Fallback uses timestamp and png ext: " + fallback,
+                fallback.startsWith("picsum-") && fallback.endsWith(".png") && fallback.length() >= 26);
+    }
 }

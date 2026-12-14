@@ -455,4 +455,9 @@
     <string name="fs_local_videos_target_both">Bosh ekran va saqlovchi</string>
     <string name="fs_local_videos_target_home">Faqat bosh ekran</string>
     <string name="fs_local_videos_target_screensaver">Faqat ekran saqlovchi</string>
+    <string name="wallpaper_picsum_save">Joriy veb-rasmni saqlash</string>
+    <string name="wallpaper_picsum_saved_badge">Saqlandi ✓</string>
+    <string name="wallpaper_picsum_saved_toast">Rasm Mahalliy rasmlarga saqlandi (%1$s)</string>
+    <string name="wallpaper_picsum_already_saved">Bu rasm allaqachon saqlangan</string>
+    <string name="wallpaper_picsum_save_error">Rasmni saqlab bo\'lmadi</string>
 </resources>

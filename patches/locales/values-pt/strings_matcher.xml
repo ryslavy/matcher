@@ -455,4 +455,9 @@
     <string name="fs_local_videos_target_both">Início e protetor</string>
     <string name="fs_local_videos_target_home">Somente Início</string>
     <string name="fs_local_videos_target_screensaver">Somente protetor de tela</string>
+    <string name="wallpaper_picsum_save">Salvar foto da web atual</string>
+    <string name="wallpaper_picsum_saved_badge">Salva ✓</string>
+    <string name="wallpaper_picsum_saved_toast">Foto salva em Fotos locais (%1$s)</string>
+    <string name="wallpaper_picsum_already_saved">Esta foto já está salva</string>
+    <string name="wallpaper_picsum_save_error">Não foi possível salvar a foto</string>
 </resources>

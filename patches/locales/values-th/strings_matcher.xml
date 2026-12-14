@@ -455,4 +455,9 @@
     <string name="fs_local_videos_target_both">หน้าหลักและพักหน้าจอ</string>
     <string name="fs_local_videos_target_home">เฉพาะหน้าหลัก</string>
     <string name="fs_local_videos_target_screensaver">เฉพาะพักหน้าจอ</string>
+    <string name="wallpaper_picsum_save">บันทึกรูปภาพเว็บปัจจุบัน</string>
+    <string name="wallpaper_picsum_saved_badge">บันทึกแล้ว ✓</string>
+    <string name="wallpaper_picsum_saved_toast">บันทึกรูปภาพลงในรูปภาพในเครื่องแล้ว (%1$s)</string>
+    <string name="wallpaper_picsum_already_saved">รูปภาพนี้ถูกบันทึกไว้แล้ว</string>
+    <string name="wallpaper_picsum_save_error">ไม่สามารถบันทึกรูปภาพได้</string>
 </resources>

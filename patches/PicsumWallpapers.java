@@ -1,21 +1,31 @@
 package com.gathin.tvhome;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -270,6 +280,189 @@ final class PicsumWallpapers {
         // WebP: RIFF....WEBP
         return b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
                 && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
+    }
+
+    enum SaveStatus {
+        SAVED,
+        ALREADY_SAVED,
+        NO_PHOTO,
+        ERROR
+    }
+
+    static final class SaveResult {
+        final SaveStatus status;
+        @Nullable final String fileName;
+        final boolean exportedToPictures;
+
+        SaveResult(SaveStatus status, @Nullable String fileName, boolean exportedToPictures) {
+            this.status = status;
+            this.fileName = fileName;
+            this.exportedToPictures = exportedToPictures;
+        }
+    }
+
+    private static final long MIN_FREE_SAVE_BYTES = 20L * 1024L * 1024L;
+
+    /** Pure-JVM helper: maps image magic bytes to a clean file extension. */
+    static String extensionForMagic(@Nullable byte[] b) {
+        if (b != null && b.length >= 12) {
+            if ((b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return ".png";
+            if (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                    && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return ".webp";
+        }
+        return ".jpg";
+    }
+
+    /** Pure-JVM helper: maps image extension to MIME type for MediaStore export. */
+    static String mimeTypeForExtension(@Nullable String ext) {
+        if (".png".equalsIgnoreCase(ext)) return "image/png";
+        if (".webp".equalsIgnoreCase(ext)) return "image/webp";
+        return "image/jpeg";
+    }
+
+    /** Pure-JVM helper: builds a deterministic, path-safe saved filename for the active Picsum photo. */
+    static String buildSavedFileName(@Nullable String picsumId, @Nullable byte[] header, long nowMs) {
+        String ext = extensionForMagic(header);
+        String cleanId = "";
+        if (picsumId != null) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < picsumId.length() && sb.length() < 32; i++) {
+                char c = picsumId.charAt(i);
+                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                        || c == '_' || c == '-') {
+                    sb.append(c);
+                }
+            }
+            cleanId = sb.toString();
+        }
+        if (!cleanId.isEmpty()) {
+            return "picsum-" + cleanId + ext;
+        }
+        SimpleDateFormat fmt = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US);
+        return "picsum-" + fmt.format(new Date(nowMs > 0L ? nowMs : System.currentTimeMillis())) + ext;
+    }
+
+    /** Fast check whether the currently displayed Picsum photo is already stored in Matcher's gallery. */
+    static boolean isCurrentPhotoAlreadySaved(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        File src = currentFile(app);
+        if (!src.isFile() || src.length() < MIN_IMAGE_BYTES) return false;
+        String id = lastPhotoId(app);
+        if (id.isEmpty()) return false;
+        File dir = LocalPhotoCatalog.appWallpapersDir(app);
+        if (dir == null || !dir.isDirectory()) return false;
+        byte[] hdr = readHeaderBytes(src);
+        File dst = new File(dir, buildSavedFileName(id, hdr, 0L));
+        return dst.isFile() && dst.length() == src.length();
+    }
+
+    /** Copies the currently displayed cached Picsum wallpaper into Local Photos (+ Pictures/Matcher on Android 10+). */
+    static void saveCurrentPhotoAsync(Context ctx, @Nullable Consumer<SaveResult> onDone) {
+        final Context app = ctx.getApplicationContext();
+        WORKER.execute(() -> {
+            SaveResult res = saveCurrentPhotoBlocking(app);
+            if (onDone != null) mainHandler().post(() -> onDone.accept(res));
+        });
+    }
+
+    static SaveResult saveCurrentPhotoBlocking(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        File src = currentFile(app);
+        if (!src.isFile() || src.length() < MIN_IMAGE_BYTES) {
+            return new SaveResult(SaveStatus.NO_PHOTO, null, false);
+        }
+        byte[] hdr = readHeaderBytes(src);
+        if (!isValidImageMagic(hdr)) {
+            return new SaveResult(SaveStatus.ERROR, null, false);
+        }
+        File dir = LocalPhotoCatalog.appWallpapersDir(app);
+        if (dir == null || (!dir.exists() && !dir.mkdirs())) {
+            return new SaveResult(SaveStatus.ERROR, null, false);
+        }
+        String fileName = buildSavedFileName(lastPhotoId(app), hdr, System.currentTimeMillis());
+        File dst = new File(dir, fileName);
+        if (dst.isFile() && dst.length() == src.length()) {
+            return new SaveResult(SaveStatus.ALREADY_SAVED, fileName, false);
+        }
+        long usable = dir.getUsableSpace();
+        if (usable > 0L && usable - src.length() < MIN_FREE_SAVE_BYTES) {
+            Log.w(TAG, "Low storage when saving Picsum wallpaper: usable=" + usable);
+            return new SaveResult(SaveStatus.ERROR, null, false);
+        }
+        File tmp = new File(dir, fileName + ".tmp");
+        try (InputStream in = new FileInputStream(src);
+             FileOutputStream fos = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+            fos.getFD().sync();
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            Log.w(TAG, "Failed saving Picsum photo to gallery", e);
+            return new SaveResult(SaveStatus.ERROR, null, false);
+        }
+        if (dst.exists()) //noinspection ResultOfMethodCallIgnored
+            dst.delete();
+        if (!tmp.renameTo(dst)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return new SaveResult(SaveStatus.ERROR, null, false);
+        }
+        boolean exported = exportToPublicPictures(app, dst, fileName, mimeTypeForExtension(extensionForMagic(hdr)));
+        return new SaveResult(SaveStatus.SAVED, fileName, exported);
+    }
+
+    @Nullable
+    private static byte[] readHeaderBytes(File f) {
+        byte[] hdr = new byte[12];
+        try (InputStream in = new FileInputStream(f)) {
+            int off = 0;
+            while (off < hdr.length) {
+                int n = in.read(hdr, off, hdr.length - off);
+                if (n < 0) break;
+                off += n;
+            }
+            return off >= 12 ? hdr : null;
+        } catch (IOException ignored) {
+            return null;
+        }
+    }
+
+    /** Zero-permission export to Pictures/Matcher on Android 10+ (deduplicated by LocalPhotoCatalog). */
+    private static boolean exportToPublicPictures(Context ctx, File src, String fileName, String mimeType) {
+        if (Build.VERSION.SDK_INT < 29) return false;
+        ContentResolver cr = ctx.getContentResolver();
+        Uri inserted = null;
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
+            cv.put(MediaStore.Images.Media.MIME_TYPE, mimeType);
+            cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Matcher");
+            cv.put(MediaStore.Images.Media.IS_PENDING, 1);
+            inserted = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (inserted == null) return false;
+            try (InputStream in = new FileInputStream(src);
+                 OutputStream out = cr.openOutputStream(inserted)) {
+                if (out == null) return false;
+                byte[] buf = new byte[16 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                out.flush();
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.Images.Media.IS_PENDING, 0);
+            cr.update(inserted, done, null, null);
+            return true;
+        } catch (Exception ignored) {
+            if (inserted != null) {
+                try {
+                    cr.delete(inserted, null, null);
+                } catch (Exception ignored2) {
+                }
+            }
+            return false;
+        }
     }
 
     /** Returns the last fetched Picsum photo ID if available (for subtle diagnostics/caption). */

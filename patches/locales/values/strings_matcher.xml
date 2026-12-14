@@ -460,4 +460,9 @@
     <string name="fs_local_videos_target_both">Home &amp; Screensaver</string>
     <string name="fs_local_videos_target_home">Home only</string>
     <string name="fs_local_videos_target_screensaver">Screensaver only</string>
+    <string name="wallpaper_picsum_save">Save current web photo</string>
+    <string name="wallpaper_picsum_saved_badge">Saved ✓</string>
+    <string name="wallpaper_picsum_saved_toast">Photo saved to Local photos (%1$s)</string>
+    <string name="wallpaper_picsum_already_saved">This photo is already saved</string>
+    <string name="wallpaper_picsum_save_error">Could not save photo</string>
 </resources>

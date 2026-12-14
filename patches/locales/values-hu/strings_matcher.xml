@@ -455,4 +455,9 @@
     <string name="fs_local_videos_target_both">Kezdőlap és képernyővédő</string>
     <string name="fs_local_videos_target_home">Csak kezdőlap</string>
     <string name="fs_local_videos_target_screensaver">Csak képernyővédő</string>
+    <string name="wallpaper_picsum_save">Aktuális webes fotó mentése</string>
+    <string name="wallpaper_picsum_saved_badge">Mentve ✓</string>
+    <string name="wallpaper_picsum_saved_toast">Fotó mentve a Helyi fotók közé (%1$s)</string>
+    <string name="wallpaper_picsum_already_saved">Ez a fotó már el van mentve</string>
+    <string name="wallpaper_picsum_save_error">A fotó mentése sikertelen</string>
 </resources>

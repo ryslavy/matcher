@@ -455,4 +455,9 @@
     <string name="fs_local_videos_target_both">Inicio y salvapantallas</string>
     <string name="fs_local_videos_target_home">Solo Inicio</string>
     <string name="fs_local_videos_target_screensaver">Solo salvapantallas</string>
+    <string name="wallpaper_picsum_save">Guardar foto web actual</string>
+    <string name="wallpaper_picsum_saved_badge">Guardada ✓</string>
+    <string name="wallpaper_picsum_saved_toast">Foto guardada en Fotos locales (%1$s)</string>
+    <string name="wallpaper_picsum_already_saved">Esta foto ya está guardada</string>
+    <string name="wallpaper_picsum_save_error">No se pudo guardar la foto</string>
 </resources>

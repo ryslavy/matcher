@@ -455,4 +455,9 @@
     <string name="fs_local_videos_target_both">Beranda &amp; Screensaver</string>
     <string name="fs_local_videos_target_home">Beranda saja</string>
     <string name="fs_local_videos_target_screensaver">Screensaver saja</string>
+    <string name="wallpaper_picsum_save">Simpan foto web saat ini</string>
+    <string name="wallpaper_picsum_saved_badge">Tersimpan ✓</string>
+    <string name="wallpaper_picsum_saved_toast">Foto disimpan ke Foto lokal (%1$s)</string>
+    <string name="wallpaper_picsum_already_saved">Foto ini sudah tersimpan</string>
+    <string name="wallpaper_picsum_save_error">Gagal menyimpan foto</string>
 </resources>

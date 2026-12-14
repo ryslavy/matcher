@@ -210,6 +210,8 @@ public final class QuickSettingsActivity extends Activity {
     @Nullable
     private View nextBackdropRow;
     @Nullable
+    private View savePicsumRow;
+    @Nullable
     private View btnSettingsPill;
     @Nullable
     private android.animation.ValueAnimator settingsDrawerAnim;
@@ -1150,20 +1152,42 @@ public final class QuickSettingsActivity extends Activity {
             }
             MainActivity.skipHomeBackdrop();
             if (mode == WallpaperPlayer.SKIP_PICSUM && nextBackdropRow != null) {
+                updateSavePicsumRowBadge(false);
                 TextView st = nextBackdropRow.findViewById(R.id.status);
                 if (st != null) {
                     st.setText(R.string.wallpaper_picsum_loading);
                     st.setVisibility(View.VISIBLE);
-                    MAIN.postDelayed(() -> {
+                    Runnable clearLoading = () -> {
                         if (!closing && !isFinishing() && !isDestroyed() && nextBackdropRow != null) {
                             TextView s2 = nextBackdropRow.findViewById(R.id.status);
                             if (s2 != null && !PicsumWallpapers.isInFlight()) {
                                 s2.setVisibility(View.GONE);
+                                refreshNextBackdropRow();
                             }
                         }
-                    }, 2200L);
+                    };
+                    MAIN.postDelayed(clearLoading, 1600L);
+                    MAIN.postDelayed(clearLoading, 3400L);
                 }
             }
+        });
+        savePicsumRow = addSettingsActionRow(settingsDrawer, R.drawable.ic_download, R.string.wallpaper_picsum_save, () -> {
+            if (savePicsumRow != null) {
+                Motion.pulseClick(savePicsumRow, savePicsumRow.isFocused() ? 1.022f : 1f, reducedMotion);
+            }
+            PicsumWallpapers.saveCurrentPhotoAsync(this, result -> {
+                if (closing || isFinishing() || isDestroyed()) return;
+                if (result.status == PicsumWallpapers.SaveStatus.SAVED) {
+                    updateSavePicsumRowBadge(true);
+                    Toast.makeText(this, getString(R.string.wallpaper_picsum_saved_toast, result.fileName),
+                            Toast.LENGTH_SHORT).show();
+                } else if (result.status == PicsumWallpapers.SaveStatus.ALREADY_SAVED) {
+                    updateSavePicsumRowBadge(true);
+                    Toast.makeText(this, R.string.wallpaper_picsum_already_saved, Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, R.string.wallpaper_picsum_save_error, Toast.LENGTH_SHORT).show();
+                }
+            });
         });
         refreshNextBackdropRow();
         addSettingsRow(settingsDrawer, R.drawable.ic_settings, R.string.tv_settings, 0,
@@ -1230,11 +1254,24 @@ public final class QuickSettingsActivity extends Activity {
         }
     }
 
+    private void updateSavePicsumRowBadge(boolean saved) {
+        if (savePicsumRow == null) return;
+        TextView st = savePicsumRow.findViewById(R.id.status);
+        if (st == null) return;
+        if (saved) {
+            st.setText(R.string.wallpaper_picsum_saved_badge);
+            st.setVisibility(View.VISIBLE);
+        } else {
+            st.setVisibility(View.GONE);
+        }
+    }
+
     private void refreshNextBackdropRow() {
         if (nextBackdropRow == null) return;
         int mode = overHome ? MainActivity.homeBackdropSkipMode() : WallpaperPlayer.SKIP_NONE;
         if (mode == WallpaperPlayer.SKIP_NONE) {
             nextBackdropRow.setVisibility(View.GONE);
+            if (savePicsumRow != null) savePicsumRow.setVisibility(View.GONE);
             return;
         }
         ImageView icon = nextBackdropRow.findViewById(R.id.icon);
@@ -1273,6 +1310,13 @@ public final class QuickSettingsActivity extends Activity {
             }
         }
         nextBackdropRow.setVisibility(View.VISIBLE);
+        if (savePicsumRow != null) {
+            boolean showSave = mode == WallpaperPlayer.SKIP_PICSUM && PicsumWallpapers.hasCached(this);
+            savePicsumRow.setVisibility(showSave ? View.VISIBLE : View.GONE);
+            if (showSave) {
+                updateSavePicsumRowBadge(PicsumWallpapers.isCurrentPhotoAlreadySaved(this));
+            }
+        }
     }
 
     @Nullable

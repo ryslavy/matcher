@@ -455,4 +455,9 @@
     <string name="fs_local_videos_target_both">Ana ekran ve koruyucu</string>
     <string name="fs_local_videos_target_home">Sadece ana ekran</string>
     <string name="fs_local_videos_target_screensaver">Sadece ekran koruyucu</string>
+    <string name="wallpaper_picsum_save">Mevcut web fotoğrafını kaydet</string>
+    <string name="wallpaper_picsum_saved_badge">Kaydedildi ✓</string>
+    <string name="wallpaper_picsum_saved_toast">Fotoğraf Yerel fotoğraflara kaydedildi (%1$s)</string>
+    <string name="wallpaper_picsum_already_saved">Bu fotoğraf zaten kayıtlı</string>
+    <string name="wallpaper_picsum_save_error">Fotoğraf kaydedilemedi</string>
 </resources>

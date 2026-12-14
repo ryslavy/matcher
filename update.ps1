@@ -77,6 +77,10 @@ try {
         $apkPath = Join-Path $tmpDir $manifest.launcher.apk
         Invoke-WebRequest -Uri $manifest.launcher.url -OutFile $apkPath -UseBasicParsing
         Verify-Sha256 $apkPath $manifest.launcher.sha256
+        # Dismiss any active ClockDream & reset userActivity timeout so force-stopping
+        # the launcher during `adb install -r` cannot trigger immediate sleep + HDMI-CEC Standby.
+        & $adb -s $TvHost shell "input keyevent KEYCODE_WAKEUP" | Out-Null
+        Start-Sleep -Milliseconds 500
         $res = (& $adb -s $TvHost install -r $apkPath 2>&1) -join "`n"
         Write-Host $res
         if ($LASTEXITCODE -ne 0 -or $res -notmatch 'Success') {

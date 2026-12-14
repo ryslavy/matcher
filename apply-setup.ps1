@@ -139,6 +139,10 @@ if (Test-Path $localesRoot) {
     }
 }
 "sdk.dir=$($sdkDir -replace '\\', '\\')" | Out-File -Encoding ascii (Join-Path $cyt 'launcher\local.properties')
+& $adb connect $dev | Out-Null
+& $adb -s $dev shell "input keyevent KEYCODE_WAKEUP" 2>$null | Out-Null
+Start-Sleep -Milliseconds 500
+& $adb kill-server 2>$null
 
 powershell -ExecutionPolicy Bypass -File (Join-Path $cyt 'launcher\build-and-install.ps1') -TvHost $TvHost -HomeKeyService -RestoreKeyServices
 if ($LASTEXITCODE -ne 0) { throw 'Launcher build/install failed.' }

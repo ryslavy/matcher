@@ -680,6 +680,11 @@ def main(argv: list[str] | None = None) -> int:
 
     # 6. Patch, build & install Matcher launcher
     apply_launcher_patches(root, cyt, sdk_dir)
+    # Dismiss any active ClockDream & reset userActivity timeout so installing the launcher
+    # cannot trigger immediate sleep + HDMI-CEC Standby on idle TVs.
+    run([adb, "connect", dev], check=False, capture=True)
+    run([adb, "-s", dev, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], check=False, capture=True)
+    time.sleep(0.5)
     run([adb, "kill-server"], check=False, capture=True)
     launcher_env = dict(build_env)
     launcher_env["HOME_KEY_SERVICE"] = "1"

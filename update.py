@@ -242,6 +242,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Updating Launcher ({cur_code} -> {rem_code}): {launcher['apk']} ...")
             apk_path = tmp_dir / launcher["apk"]
             download_and_verify(launcher["url"], apk_path, launcher.get("sha256", ""))
+            # Dismiss any active ClockDream & reset userActivity timeout so force-stopping
+            # the launcher during `adb install -r` cannot trigger immediate sleep + HDMI-CEC Standby.
+            run_adb(adb, ["-s", target, "shell", "input keyevent KEYCODE_WAKEUP"])
+            time.sleep(0.5)
             res = run_adb(adb, ["-s", target, "install", "-r", str(apk_path)])
             output = ((res.stdout or "") + "\n" + (res.stderr or "")).strip()
             print(output)

@@ -94,6 +94,11 @@ while IFS=$'\t' read -r kind pkg name vcode apk url sha; do
     echo "Updating $name ($cur -> $vcode): $apk ..."
     curl -fsSL "$url" -o "$TMP_DIR/$apk"
     verify_sha "$TMP_DIR/$apk" "$sha"
+    if [ "$kind" = "launcher" ]; then
+      # Dismiss any active ClockDream & reset userActivity timeout before force-stopping launcher.
+      adb -s "$TV_HOST" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+      sleep 0.5
+    fi
     if adb -s "$TV_HOST" install -r "$TMP_DIR/$apk"; then
       UPDATED=$((UPDATED + 1))
     else

@@ -106,4 +106,32 @@ public class RecentAppsTest {
         Set<String> exAll = RecentApps.excludedAddonsForMode(FeaturePrefs.RECENTS_ADDONS_ALL, allAddons, hiddenCards);
         assertTrue(exAll.isEmpty());
     }
+
+    @Test
+    public void silentAdbForceStopBlocksSettingsAndBuildsDeduplicatedBatchShell() {
+        assertFalse(LocalAdbClient.isSafeForceStopPackageName(null, "com.gathin.tvhome"));
+        assertFalse(LocalAdbClient.isSafeForceStopPackageName("com.gathin.tvhome", "com.gathin.tvhome"));
+        assertFalse(LocalAdbClient.isSafeForceStopPackageName("com.android.tv.settings", "com.gathin.tvhome"));
+        assertFalse(LocalAdbClient.isSafeForceStopPackageName("com.android.settings", "com.gathin.tvhome"));
+        assertFalse(LocalAdbClient.isSafeForceStopPackageName("com.xiaomi.mitv.settings", "com.gathin.tvhome"));
+        assertFalse(LocalAdbClient.isSafeForceStopPackageName("com.android.systemui", "com.gathin.tvhome"));
+        assertFalse(LocalAdbClient.isSafeForceStopPackageName("android", "com.gathin.tvhome"));
+        assertFalse(LocalAdbClient.isSafeForceStopPackageName("com.foo; rm -rf /", "com.gathin.tvhome"));
+        assertTrue(LocalAdbClient.isSafeForceStopPackageName("com.nuvio.tv", "com.gathin.tvhome"));
+        assertTrue(LocalAdbClient.isSafeForceStopPackageName("org.ppsspp.ppsspp", "com.gathin.tvhome"));
+
+        String cmd = LocalAdbClient.buildBatchForceStopShell(java.util.Arrays.asList(
+                "com.nuvio.tv",
+                "com.android.tv.settings",
+                "org.ppsspp.ppsspp",
+                "com.nuvio.tv",
+                "bad pkg;id",
+                "com.tcl.browser"
+        ));
+        org.junit.Assert.assertEquals(
+                "am force-stop com.nuvio.tv; am force-stop org.ppsspp.ppsspp; am force-stop com.tcl.browser",
+                cmd);
+        org.junit.Assert.assertEquals("", LocalAdbClient.buildBatchForceStopShell(java.util.Collections.singletonList("com.android.tv.settings")));
+        org.junit.Assert.assertEquals("", LocalAdbClient.buildBatchForceStopShell(java.util.Collections.emptyList()));
+    }
 }

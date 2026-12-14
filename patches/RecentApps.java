@@ -39,6 +39,12 @@ final class RecentApps {
     private static final String PREFS_LAUNCHED = "recents_launched";
     private static final long WINDOW_MS = 24L * 60L * 60L * 1000L;
     private static final int MAX_ITEMS = 16;
+    private static final java.util.concurrent.ExecutorService FORCE_STOP_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "recents-force-stop");
+                t.setDaemon(true);
+                return t;
+            });
 
     static final class Item {
         final String pkg;
@@ -77,48 +83,131 @@ final class RecentApps {
     static void suppressAutoSettingsEntry(Context ctx, @Nullable String pkg) {
         if (pkg == null || pkg.isEmpty()) return;
         ctx.getApplicationContext().getSharedPreferences(PREFS_DISMISSED, Context.MODE_PRIVATE)
-                .edit().putLong(pkg, System.currentTimeMillis() + 1500L).apply();
+                .edit().putLong(pkg, System.currentTimeMillis() + 4000L).apply();
     }
 
-    /** Closes {@code pkg} (stopping active media and genuinely force-stopping via Accessibility when running). */
-    static boolean closeApp(Context ctx, String pkg, @Nullable MediaSessionTracker mediaTracker,
-                            boolean returnToRecents) {
-        if (pkg == null || pkg.isEmpty()) return false;
-        ctx.getSharedPreferences(PREFS_DISMISSED, Context.MODE_PRIVATE)
-                .edit().putLong(pkg, System.currentTimeMillis()).apply();
-        List<MediaController> controllers = mediaTracker != null ? mediaTracker.controllers() : null;
-        if (!AppForceStopper.isProtectedAccessibilityPackage(ctx, pkg)) {
-            terminatePackage(ctx.getSystemService(ActivityManager.class), pkg, controllers);
-            // Fast silent loopback ADB force-stop if previously authorized (zero Settings flash).
-            final Context app = ctx.getApplicationContext();
-            new Thread(() -> {
-                if (!LocalAdbClient.forceStopSilent(app, pkg)) {
-                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
-                            AppForceStopper.forceStop(app, Collections.singletonList(pkg), returnToRecents, null));
-                }
-            }, "adb-force-stop").start();
-            return true;
-        }
-        return AppForceStopper.forceStop(ctx, Collections.singletonList(pkg), returnToRecents, null);
-    }
-
-    static boolean closeAll(Context ctx, List<String> packages, @Nullable MediaSessionTracker mediaTracker,
-                            @Nullable Runnable onComplete) {
-        if (packages == null || packages.isEmpty()) return false;
+    private static void markDismissed(Context ctx, List<String> packages) {
+        if (packages == null || packages.isEmpty()) return;
         long now = System.currentTimeMillis();
-        SharedPreferences.Editor ed = ctx.getSharedPreferences(PREFS_DISMISSED, Context.MODE_PRIVATE).edit();
+        SharedPreferences.Editor ed = ctx.getApplicationContext()
+                .getSharedPreferences(PREFS_DISMISSED, Context.MODE_PRIVATE).edit();
         for (String pkg : packages) {
             if (pkg != null && !pkg.isEmpty()) ed.putLong(pkg, now);
         }
         ed.apply();
-        ActivityManager am = ctx.getSystemService(ActivityManager.class);
-        List<MediaController> controllers = mediaTracker != null ? mediaTracker.controllers() : null;
+    }
+
+    private static List<String> collectForceStopTargets(Context ctx, List<String> packages) {
+        List<String> targets = new ArrayList<>();
+        String selfPkg = ctx.getPackageName();
         for (String pkg : packages) {
-            if (!AppForceStopper.isProtectedAccessibilityPackage(ctx, pkg)) {
+            if (!LocalAdbClient.isSafeForceStopPackageName(pkg, selfPkg)) continue;
+            if (AppForceStopper.isProtectedAccessibilityPackage(ctx, pkg)) continue;
+            if (AppForceStopper.isAlreadyStopped(ctx, pkg)) continue;
+            if (!targets.contains(pkg)) targets.add(pkg);
+        }
+        return targets;
+    }
+
+    /** Closes {@code pkg} (stopping active media and genuinely force-stopping via silent ADB or Accessibility). */
+    static boolean closeApp(Context ctx, String pkg, @Nullable MediaSessionTracker mediaTracker,
+                            boolean returnToRecents) {
+        return closeApp(ctx, pkg, mediaTracker, returnToRecents, null, null);
+    }
+
+    /**
+     * Closes a single recent app asynchronously:
+     *  - First tries silent loopback ADB ({@code am force-stop}) with zero Settings flash, then runs
+     *    {@code onSilentComplete} on the main thread (e.g. to refresh live Free RAM).
+     *  - Only if silent ADB is unavailable and {@link AppForceStopper} can drive system Settings does
+     *    it invoke {@code onWillOpenSettings} (so Recents closes cleanly first) and queue Settings UI automation.
+     */
+    static boolean closeApp(Context ctx, String pkg, @Nullable MediaSessionTracker mediaTracker,
+                            boolean returnToRecents,
+                            @Nullable Runnable onSilentComplete,
+                            @Nullable Runnable onWillOpenSettings) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        final Context app = ctx.getApplicationContext();
+        final List<String> single = Collections.singletonList(pkg);
+        markDismissed(app, single);
+
+        boolean safeToTerminate = LocalAdbClient.isSafeForceStopPackageName(pkg, app.getPackageName())
+                && !AppForceStopper.isProtectedAccessibilityPackage(app, pkg);
+        if (safeToTerminate) {
+            List<MediaController> controllers = mediaTracker != null ? mediaTracker.controllers() : null;
+            terminatePackage(app.getSystemService(ActivityManager.class), pkg, controllers);
+        }
+
+        final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        if (!safeToTerminate || AppForceStopper.isAlreadyStopped(app, pkg)) {
+            if (onSilentComplete != null) mainHandler.post(onSilentComplete);
+            return false;
+        }
+
+        FORCE_STOP_EXECUTOR.execute(() -> {
+            boolean silentOk = LocalAdbClient.forceStopSilent(app, pkg);
+            if (silentOk) {
+                // Re-stamp dismissal after kill so any transient ACTIVITY_RESUMED cannot revive the card.
+                markDismissed(app, single);
+                if (onSilentComplete != null) mainHandler.post(onSilentComplete);
+                return;
+            }
+            mainHandler.post(() -> {
+                if (AppForceStopper.isAvailable() && !AppForceStopper.isAlreadyStopped(app, pkg)) {
+                    if (onWillOpenSettings != null) onWillOpenSettings.run();
+                    AppForceStopper.forceStop(app, single, returnToRecents, null);
+                } else if (onSilentComplete != null) {
+                    onSilentComplete.run();
+                }
+            });
+        });
+        return true;
+    }
+
+    /**
+     * Closes all listed recent apps: tries one silent batched loopback ADB connection first (zero
+     * Settings flash), falling back to {@link AppForceStopper} only when loopback ADB is unavailable.
+     * Returns {@code true} when {@code onComplete} will be delivered asynchronously by this method.
+     */
+    static boolean closeAll(Context ctx, List<String> packages, @Nullable MediaSessionTracker mediaTracker,
+                            @Nullable Runnable onComplete) {
+        if (packages == null || packages.isEmpty()) return false;
+        final Context app = ctx.getApplicationContext();
+        final List<String> allCopy = new ArrayList<>(packages);
+        markDismissed(app, allCopy);
+
+        ActivityManager am = app.getSystemService(ActivityManager.class);
+        List<MediaController> controllers = mediaTracker != null ? mediaTracker.controllers() : null;
+        String selfPkg = app.getPackageName();
+        for (String pkg : allCopy) {
+            if (LocalAdbClient.isSafeForceStopPackageName(pkg, selfPkg)
+                    && !AppForceStopper.isProtectedAccessibilityPackage(app, pkg)) {
                 terminatePackage(am, pkg, controllers);
             }
         }
-        return AppForceStopper.forceStop(ctx, packages, false, onComplete);
+
+        final List<String> targets = collectForceStopTargets(app, allCopy);
+        if (targets.isEmpty()) {
+            return false;
+        }
+
+        final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        FORCE_STOP_EXECUTOR.execute(() -> {
+            boolean silentOk = LocalAdbClient.forceStopBatchSilent(app, targets);
+            if (silentOk) {
+                // Re-stamp dismissal after batch kill so closing OverlayActivity over a running app
+                // cannot leave a transient ACTIVITY_RESUMED timestamp newer than dismissedAt.
+                markDismissed(app, allCopy);
+                if (onComplete != null) mainHandler.post(onComplete);
+                return;
+            }
+            mainHandler.post(() -> {
+                if (!AppForceStopper.forceStop(app, targets, false, onComplete) && onComplete != null) {
+                    onComplete.run();
+                }
+            });
+        });
+        return true;
     }
 
     private static void terminatePackage(@Nullable ActivityManager am, @Nullable String pkg,

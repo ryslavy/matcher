@@ -2138,7 +2138,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         final String returnKey = lastFocusedKey;
         final int returnSlot = lastFocused;
         final boolean restoreFocus = !overlayOpen && !controlCenterOpen && !settingsOpen && !addonModalOpen
-                && openFolder == null && folderPrompt == null
+                && openFolder == null && folderPrompt == null && openPopup == null
                 && mediaMiniPlayer == null && (animate || grid.hasFocus());
         if (restoreFocus) {
             glassShown = false;
@@ -2388,6 +2388,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             startPendingSettingsReorder();
             if (libraryFocusPending && !overlayOpen) focusLibrary();
             showCardPrompt();
+            restoreGlassAfterWindowFocus();
         } else {
             cancelHoldOk();   // a dialog or another window took the remote while OK was held
             snapGlassToTarget();
@@ -2418,7 +2419,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (glassShown) {
                 glass.setTranslationX(glassTargetX);
                 glass.setTranslationY(glassTargetY);
+                glass.setAlpha(1f);
             }
+        }
+    }
+
+    /** Ensures the focus ring is crisp and aligned whenever Home regains window focus (e.g. after Inputs popup). */
+    private void restoreGlassAfterWindowFocus() {
+        if (glass == null || isFinishing() || isDestroyed()) return;
+        if (glassShown && glass.getAlpha() < 1f) {
+            glass.animate().cancel();
+            glass.setAlpha(1f);
+        }
+        View cur = getCurrentFocus();
+        if (cur == null || !FocusRingController.isDescendantOf(cur, root)) return;
+        if (cur.getId() == R.id.card) {
+            refitGlass();
+        } else if (cur != glass && cur != root && cur != grid
+                && cur != homeBackdropLayer && !(cur instanceof RecyclerView)) {
+            focusGlassOnControl(cur, false);
         }
     }
 
@@ -4563,6 +4582,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             glassSecondaryAccent = secondaryAccent;
             glass.setDualAccent(accent, secondaryAccent);
         }
+        glass.animate().cancel();
         if (!glassShown) {
             springX.cancel();
             springY.cancel();
@@ -4576,9 +4596,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             springX.cancel();
             springY.cancel();
             glass.resetMotion();
+            glass.setAlpha(1f);
             glass.setTranslationX(x);
             glass.setTranslationY(y);
         } else {
+            glass.setAlpha(1f);
             glass.onJump(x - glass.getTranslationX(), y - glass.getTranslationY());
             springX.animateToFinalPosition(x - glassScrollShiftX);
             springY.animateToFinalPosition(y - glassScrollShift);
@@ -7813,6 +7835,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             panel.animate().cancel();
             if (openPopup == popup) openPopup = null;
             updateBackdropBlur();
+            root.post(this::restoreGlassAfterWindowFocus);
         });
         return popup;
     }

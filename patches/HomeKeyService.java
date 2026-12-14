@@ -112,6 +112,7 @@ public class HomeKeyService extends AccessibilityService {
     private static final long HOME_HOLD_CONTROL_CENTER_MS = 550L;
     private long backDownAtMs;
     private boolean backHoldFired;
+    private boolean backConsumedByCancel;
     private final Runnable backHoldRecents = () -> {
         backHoldFired = true;
         backDownAtMs = 0L;
@@ -412,6 +413,17 @@ public class HomeKeyService extends AccessibilityService {
         if (AppForceStopper.isRunning() && event.getAction() == KeyEvent.ACTION_DOWN
                 && (event.getKeyCode() == KeyEvent.KEYCODE_HOME || event.getKeyCode() == KeyEvent.KEYCODE_BACK)) {
             AppForceStopper.cancel();
+            if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                handler.removeCallbacks(backHoldRecents);
+                backDownAtMs = 0L;
+                backHoldFired = false;
+                backConsumedByCancel = true;
+                return true;
+            }
+        }
+        if (backConsumedByCancel && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP) backConsumedByCancel = false;
+            return true;
         }
         // power_on_home: the first key after power-on hands the TV to the user (power and wake keys don't count).
         if (powerOnUntil != 0 && event.getAction() == KeyEvent.ACTION_DOWN

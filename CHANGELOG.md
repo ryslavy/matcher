@@ -16,16 +16,20 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 - **Universal Wallpaper & Video Skip Inside Control Center's Settings Drawer (`QuickSettingsActivity`, `WallpaperPlayer`, `LocalVideoCatalog`, `MainActivity`, `V128FeaturesTest`):**
   - Removed the intrusive `aerialQuickRow` strip from between Control Center's 6 tiles and bottom bar so Control Center's main panel stays clean, symmetrical, and scroll-free (even when a live Media strip is shown).
   - Added a contextual first row inside the expandable **Settings** drawer at the bottom of Control Center covering all 5 rotatable wallpaper/video modes: **Next Aerial video**, **Next local video** (now advancing cleanly across your local/USB video library even if a single `uri:` file was previously picked when 2+ clips exist), **Load new web photo now** (Picsum), and **Next photo** (Local/USB galleries & multi-file themes) — crossfading live behind Control Center without closing it, and hiding automatically when nothing can be skipped.
-- **Mouse / Air-Mouse Focus Ring Snap & `v1.3.5` Gallery (`MainActivity`, `docs/gallery/v1.3.5/`):**
-  - Added `snapGlassToTarget()` on `onPause()` and `onWindowFocusChanged(false)` so clicking a top-bar pill via mouse/air-mouse never freezes `GlassView` mid-flight behind Control Center or floating popups.
-  - Added 9 fresh 1080p **`v1.3.5`** screenshots in `docs/gallery/v1.3.5/` (showcasing live 4K Aerial *Liquid Clear*, 2-row wide pills, `3×2` Control Center + drawer skip, Media Mini-Player, Radio add-on, Discover, Recents, Folders, and 6-column App Library), with **`462/462`** launcher JVM unit tests passing.
+- **Recents Silent Batch Force-Stop & Focus Overhaul (`LocalAdbClient`, `RecentApps`, `RecentsDialog`, `AppForceStopper`, `HomeKeyService`, `RecentAppsTest`):**
+  - Added single-socket silent loopback ADB batch force-stop (`LocalAdbClient.forceStopBatchSilent`) for **Close all** (~150–250 ms, zero Android TV Settings screen flashes when loopback ADB is authorized), serialized single-app & batch kills on a dedicated executor, re-stamped dismissal timestamps post-kill so overlay-closed apps never bounce back into Recents, and aligned `LocalAdbClient.isSafeForceStopPackageName` to never kill system Settings (`com.android.tv.settings`, `com.android.settings`, `com.xiaomi.mitv.settings`).
+  - Fixed single-app **Close app** in `RecentsDialog` so focus and the `GlassView` focus ring immediately advance to the next card (or cleanly switch to the empty state), live-refresh Free RAM after kill, and eliminate the Hold-OK context-menu dismiss race; hardened the non-ADB `AppForceStopper` fallback so cancelling with Back consumes the key and exits Settings cleanly.
+- **Focus Ring Snap & Inputs Handoff Fix + `v1.3.5` Gallery (`MainActivity`, `docs/gallery/v1.3.5/`):**
+  - Added `snapGlassToTarget()` on `onPause()` / `onWindowFocusChanged(false)` (completing `alpha = 1f` cleanly) plus `restoreGlassAfterWindowFocus()` and `glass.setAlpha(1f)` in `onTileFocused()` so clicking top pills via mouse/air-mouse or dismissing **Inputs** opened from Control Center overlay never leaves `GlassView` invisible or faint until revisiting the top bar.
+  - Added 9 fresh 1080p **`v1.3.5`** screenshots in `docs/gallery/v1.3.5/` (showcasing live 4K Aerial *Liquid Clear*, 2-row wide pills, `3×2` Control Center + drawer skip, Media Mini-Player, Radio add-on, Discover, Recents, Folders, and 6-column App Library), with **`463/463`** launcher JVM unit tests passing.
 
 ### Feature → Files Map (`v1.3.5`)
 | Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
 |---|---|---|
 | **5-Stage Responsive Top Bar, 2-Row Wrap & Baseline Fix** | `MainActivity.java`, `activity_main.xml`, `activity_main-iw.xml`, `V128FeaturesTest.java` | No |
-| **Responsive Auto-Size Hero Title & Mouse Focus Snap** | `MainActivity.java`, `V128FeaturesTest.java` | No |
+| **Responsive Auto-Size Hero Title & Focus Ring Visibility/Snap** | `MainActivity.java`, `V128FeaturesTest.java` | No |
 | **Universal Backdrop Skip in Control Center Drawer** | `QuickSettingsActivity.java`, `WallpaperPlayer.java`, `LocalVideoCatalog.java`, `MainActivity.java`, `V128FeaturesTest.java` | No |
+| **Recents Silent Batch ADB Force-Stop & Focus Overhaul** | `LocalAdbClient.java`, `RecentApps.java`, `RecentsDialog.java`, `AppForceStopper.java`, `HomeKeyService.java`, `RecentAppsTest.java` | No |
 
 ---
 

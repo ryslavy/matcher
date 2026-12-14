@@ -694,14 +694,45 @@ final class RecentsDialog {
         if (list == null || target < 0 || target >= items.size()) return;
         RecyclerView.ViewHolder vh = list.findViewHolderForAdapterPosition(target);
         if (vh != null) {
-            vh.itemView.requestFocus();
+            boolean alreadyFocused = vh.itemView.hasFocus();
+            selectedPosition = target;
+            if (!alreadyFocused) {
+                vh.itemView.requestFocus();
+            }
+            if (vh instanceof CardHolder) {
+                CardHolder ch = (CardHolder) vh;
+                vh.itemView.post(() -> {
+                    if (!closed && isShowing() && list != null && ch.itemView.hasFocus()
+                            && armedClosePos != ch.getBindingAdapterPosition()) {
+                        int pos = ch.getBindingAdapterPosition();
+                        if (pos >= 0 && pos < items.size()) {
+                            highlightCard(ch.card, items.get(pos).accent, true);
+                        }
+                    }
+                });
+            }
             return;
         }
         list.scrollToPosition(target);
         list.post(() -> {
-            if (list == null || !isShowing()) return;
+            if (list == null || !isShowing() || target >= items.size()) return;
             RecyclerView.ViewHolder h = list.findViewHolderForAdapterPosition(target);
-            if (h != null) h.itemView.requestFocus();
+            if (h != null) {
+                selectedPosition = target;
+                h.itemView.requestFocus();
+                if (h instanceof CardHolder) {
+                    CardHolder ch = (CardHolder) h;
+                    h.itemView.post(() -> {
+                        if (!closed && isShowing() && list != null && ch.itemView.hasFocus()
+                                && armedClosePos != ch.getBindingAdapterPosition()) {
+                            int pos = ch.getBindingAdapterPosition();
+                            if (pos >= 0 && pos < items.size()) {
+                                highlightCard(ch.card, items.get(pos).accent, true);
+                            }
+                        }
+                    });
+                }
+            }
         });
     }
 
@@ -756,36 +787,50 @@ final class RecentsDialog {
         Runnable finishRemove = () -> {
             closingItem = false;
             if (closed) return;
-            boolean moreRemain = items.size() > 1;
-            boolean forceStopping = RecentApps.closeApp(activity, removed.pkg, mediaTracker, moreRemain);
             int curIdx = items.indexOf(removed);
+            boolean moreRemain = items.size() > 1;
             if (curIdx >= 0) {
                 items.remove(curIdx);
                 if (cardAdapter != null) cardAdapter.notifyItemRemoved(curIdx);
             }
             updateHeaderStats();
-            if (forceStopping) {
-                // Settings App Info takes focus for ~0.4s to execute system Force Stop and returns automatically.
-                return;
-            }
+
+            // Always update Recents UI immediately (next card focus or empty state) so silent loopback
+            // ADB force-stop never leaves focus lost or the focus ring hidden; if ADB is unavailable and
+            // AppForceStopper must open Settings, onWillOpenSettings closes Recents cleanly first.
             if (items.isEmpty()) {
                 buildContent();
                 panel.setFocusableInTouchMode(true);
                 panel.requestFocus();
-                return;
-            }
-            selectedPosition = Math.max(0, Math.min(pos, items.size() - 1));
-            if (returnFocusToCard && list != null) {
-                Runnable focusNext = () -> {
-                    if (!closed && isShowing()) focusCard(selectedPosition);
-                };
-                RecyclerView.ItemAnimator anim = list.getItemAnimator();
-                if (anim != null) {
-                    list.post(() -> anim.isRunning(focusNext::run));
-                } else {
-                    list.post(focusNext);
+            } else {
+                int anchorIdx = curIdx >= 0 ? curIdx : pos;
+                selectedPosition = Math.max(0, Math.min(anchorIdx, items.size() - 1));
+                if (returnFocusToCard && list != null) {
+                    Runnable focusNext = () -> {
+                        if (!closed && isShowing() && !items.isEmpty()) {
+                            focusCard(Math.max(0, Math.min(selectedPosition, items.size() - 1)));
+                        }
+                    };
+                    RecyclerView.ItemAnimator anim = list.getItemAnimator();
+                    if (anim != null) {
+                        list.post(() -> anim.isRunning(focusNext::run));
+                    } else {
+                        list.post(focusNext);
+                    }
                 }
             }
+
+            RecentApps.closeApp(
+                    activity,
+                    removed.pkg,
+                    mediaTracker,
+                    moreRemain,
+                    () -> {
+                        if (!closed && isShowing()) updateHeaderStats();
+                    },
+                    () -> {
+                        if (!closed && isShowing()) close();
+                    });
         };
 
         if (vh != null && animations && !reducedMotion) {
@@ -882,6 +927,7 @@ final class RecentsDialog {
         menu.setOutsideTouchable(true);
         menu.setAnimationStyle(0);
         menu.setElevation(0f);
+        final boolean[] suppressRefocus = new boolean[1];
         menu.setOnDismissListener(() -> {
             dismissingMenu[0] = false;
             Motion.cancelPanelAnim(menuHost);
@@ -890,9 +936,9 @@ final class RecentsDialog {
                 actionPopup = null;
                 setPanelContentBlur(false);
             }
-            if (!closed && isShowing() && !items.isEmpty()) {
+            if (!suppressRefocus[0] && !closingItem && !closed && isShowing() && !items.isEmpty()) {
                 panel.post(() -> {
-                    if (!closed && isShowing() && actionPopup == null) {
+                    if (!suppressRefocus[0] && !closingItem && !closed && isShowing() && actionPopup == null && !items.isEmpty()) {
                         focusCard(Math.max(0, Math.min(selectedPosition, items.size() - 1)));
                     }
                 });
@@ -900,16 +946,22 @@ final class RecentsDialog {
         });
 
         addActionRow(rows, activity.getString(R.string.recents_switch), () -> {
+            suppressRefocus[0] = true;
             close();
             switchToAppAnimated(item.pkg);
         });
         addActionRow(rows, activity.getString(R.string.recents_close_app), () -> {
+            suppressRefocus[0] = true;
             dismissActions();
-            closeItemAt(pos, true);
+            int curIdx = items.indexOf(item);
+            if (curIdx >= 0) closeItemAt(curIdx, true);
         });
         Intent info = SystemSettings.appInfo(activity, item.pkg);
         if (info != null) {
-            addActionRow(rows, activity.getString(R.string.library_app_info), () -> openAppInfo(item));
+            addActionRow(rows, activity.getString(R.string.library_app_info), () -> {
+                suppressRefocus[0] = true;
+                openAppInfo(item);
+            });
         }
 
         int menuWidth = dp(230);

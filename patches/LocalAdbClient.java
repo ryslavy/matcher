@@ -150,6 +150,7 @@ final class LocalAdbClient implements Closeable {
      */
     static boolean forceStopSilent(Context ctx, String pkg) {
         if (!isSafeForceStopPackage(ctx, pkg)) return false;
+        if (AppForceStopper.isAlreadyStopped(ctx, pkg)) return true;
         LocalAdbClient adb = connectSilent(ctx);
         if (adb == null) return false;
         try (LocalAdbClient c = adb) {
@@ -159,6 +160,51 @@ final class LocalAdbClient implements Closeable {
             Log.w(TAG, "Silent force-stop failed for " + pkg + ": " + e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Silently force-stops a batch of safe running packages over a single loopback ADB socket
+     * (never pops an ADB approval dialog). Returns true if every running target was handled
+     * silently (or none needed stopping), or false if silent loopback ADB is unavailable.
+     */
+    static boolean forceStopBatchSilent(Context ctx, @Nullable List<String> packages) {
+        if (packages == null || packages.isEmpty()) return true;
+        List<String> targets = new ArrayList<>();
+        for (String pkg : packages) {
+            if (isSafeForceStopPackage(ctx, pkg) && !AppForceStopper.isAlreadyStopped(ctx, pkg)
+                    && !targets.contains(pkg)) {
+                targets.add(pkg);
+            }
+        }
+        if (targets.isEmpty()) return true;
+        LocalAdbClient adb = connectSilent(ctx);
+        if (adb == null) return false;
+        try (LocalAdbClient c = adb) {
+            final int chunkSize = 16;
+            for (int i = 0; i < targets.size(); i += chunkSize) {
+                List<String> chunk = targets.subList(i, Math.min(i + chunkSize, targets.size()));
+                String cmd = buildBatchForceStopShell(chunk);
+                if (!cmd.isEmpty()) c.shell(cmd);
+            }
+            return true;
+        } catch (IOException e) {
+            Log.w(TAG, "Silent batch force-stop failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** Pure-JVM helper building a single shell command for safe force-stop packages. */
+    static String buildBatchForceStopShell(@Nullable List<String> packages) {
+        if (packages == null || packages.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        for (String pkg : packages) {
+            if (!isSafeForceStopPackageName(pkg, null)) continue;
+            if (!seen.add(pkg)) continue;
+            if (sb.length() > 0) sb.append("; ");
+            sb.append("am force-stop ").append(pkg);
+        }
+        return sb.toString();
     }
 
     /**
@@ -663,10 +709,15 @@ final class LocalAdbClient implements Closeable {
         return raw + ":" + component;
     }
 
-    static boolean isSafeForceStopPackage(Context ctx, @Nullable String pkg) {
+    /** Pure-JVM package-name filter shared by single and batch silent force-stop. */
+    static boolean isSafeForceStopPackageName(@Nullable String pkg, @Nullable String selfPkg) {
         if (pkg == null || !SAFE_PACKAGE.matcher(pkg).matches()) return false;
-        if (pkg.equals(ctx.getPackageName())) return false;
         if (pkg.startsWith("com.android.systemui") || pkg.equals("android")) return false;
+        return AppForceStopper.isForceStoppable(pkg, selfPkg);
+    }
+
+    static boolean isSafeForceStopPackage(Context ctx, @Nullable String pkg) {
+        if (!isSafeForceStopPackageName(pkg, ctx.getPackageName())) return false;
         return !AppForceStopper.isProtectedAccessibilityPackage(ctx, pkg);
     }
 

@@ -206,6 +206,14 @@ final class AppForceStopper {
 
     private static void startOnMain(HomeKeyService service, Deque<String> targets,
                                     boolean returnToRecents, @Nullable Runnable onComplete) {
+        if (stage != Stage.IDLE) {
+            for (String pkg : targets) {
+                if (!pkg.equals(currentPkg) && !queue.contains(pkg)) queue.addLast(pkg);
+            }
+            reopenRecents = returnToRecents;
+            if (onComplete != null) completionCallback = onComplete;
+            return;
+        }
         cancelTimers();
         queue.clear();
         queue.addAll(targets);
@@ -342,8 +350,23 @@ final class AppForceStopper {
                 RecentApps.suppressAutoSettingsEntry(service, TV_SETTINGS_PKG);
                 RecentApps.suppressAutoSettingsEntry(service, AOSP_SETTINGS_PKG);
                 RecentApps.suppressAutoSettingsEntry(service, XIAOMI_SETTINGS_PKG);
-                if (!aborted) {
+                AccessibilityNodeInfo rootNow = service.getRootInActiveWindow();
+                CharSequence activePkg = rootNow != null ? rootNow.getPackageName() : null;
+                boolean inSettingsNow = activePkg != null && SETTINGS_PACKAGES.contains(activePkg.toString());
+                if (!aborted || inSettingsNow) {
+                    boolean confirmOpen = rootNow != null && findConfirmOkButton(rootNow) != null;
                     service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                    if (confirmOpen) {
+                        main().postDelayed(() -> {
+                            HomeKeyService svc = HomeKeyService.running;
+                            if (svc == null || stage != Stage.IDLE) return;
+                            AccessibilityNodeInfo r = svc.getRootInActiveWindow();
+                            CharSequence p = r != null ? r.getPackageName() : null;
+                            if (p != null && SETTINGS_PACKAGES.contains(p.toString())) {
+                                svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                            }
+                        }, 140L);
+                    }
                 }
             }
             if (wantRecents || done != null) {

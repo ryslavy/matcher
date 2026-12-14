@@ -1,15 +1,9 @@
 package com.gathin.tvhome;
 
-import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -20,7 +14,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
@@ -292,12 +285,10 @@ final class PicsumWallpapers {
     static final class SaveResult {
         final SaveStatus status;
         @Nullable final String fileName;
-        final boolean exportedToPictures;
 
-        SaveResult(SaveStatus status, @Nullable String fileName, boolean exportedToPictures) {
+        SaveResult(SaveStatus status, @Nullable String fileName) {
             this.status = status;
             this.fileName = fileName;
-            this.exportedToPictures = exportedToPictures;
         }
     }
 
@@ -356,7 +347,7 @@ final class PicsumWallpapers {
         return dst.isFile() && dst.length() == src.length();
     }
 
-    /** Copies the currently displayed cached Picsum wallpaper into Local Photos (+ Pictures/Matcher on Android 10+). */
+    /** Copies the currently displayed cached Picsum wallpaper into Matcher's Local Photos gallery ({@code wallpapers/}). */
     static void saveCurrentPhotoAsync(Context ctx, @Nullable Consumer<SaveResult> onDone) {
         final Context app = ctx.getApplicationContext();
         WORKER.execute(() -> {
@@ -369,25 +360,25 @@ final class PicsumWallpapers {
         Context app = ctx.getApplicationContext();
         File src = currentFile(app);
         if (!src.isFile() || src.length() < MIN_IMAGE_BYTES) {
-            return new SaveResult(SaveStatus.NO_PHOTO, null, false);
+            return new SaveResult(SaveStatus.NO_PHOTO, null);
         }
         byte[] hdr = readHeaderBytes(src);
         if (!isValidImageMagic(hdr)) {
-            return new SaveResult(SaveStatus.ERROR, null, false);
+            return new SaveResult(SaveStatus.ERROR, null);
         }
         File dir = LocalPhotoCatalog.appWallpapersDir(app);
         if (dir == null || (!dir.exists() && !dir.mkdirs())) {
-            return new SaveResult(SaveStatus.ERROR, null, false);
+            return new SaveResult(SaveStatus.ERROR, null);
         }
         String fileName = buildSavedFileName(lastPhotoId(app), hdr, System.currentTimeMillis());
         File dst = new File(dir, fileName);
         if (dst.isFile() && dst.length() == src.length()) {
-            return new SaveResult(SaveStatus.ALREADY_SAVED, fileName, false);
+            return new SaveResult(SaveStatus.ALREADY_SAVED, fileName);
         }
         long usable = dir.getUsableSpace();
         if (usable > 0L && usable - src.length() < MIN_FREE_SAVE_BYTES) {
             Log.w(TAG, "Low storage when saving Picsum wallpaper: usable=" + usable);
-            return new SaveResult(SaveStatus.ERROR, null, false);
+            return new SaveResult(SaveStatus.ERROR, null);
         }
         File tmp = new File(dir, fileName + ".tmp");
         try (InputStream in = new FileInputStream(src);
@@ -400,17 +391,16 @@ final class PicsumWallpapers {
             //noinspection ResultOfMethodCallIgnored
             tmp.delete();
             Log.w(TAG, "Failed saving Picsum photo to gallery", e);
-            return new SaveResult(SaveStatus.ERROR, null, false);
+            return new SaveResult(SaveStatus.ERROR, null);
         }
         if (dst.exists()) //noinspection ResultOfMethodCallIgnored
             dst.delete();
         if (!tmp.renameTo(dst)) {
             //noinspection ResultOfMethodCallIgnored
             tmp.delete();
-            return new SaveResult(SaveStatus.ERROR, null, false);
+            return new SaveResult(SaveStatus.ERROR, null);
         }
-        boolean exported = exportToPublicPictures(app, dst, fileName, mimeTypeForExtension(extensionForMagic(hdr)));
-        return new SaveResult(SaveStatus.SAVED, fileName, exported);
+        return new SaveResult(SaveStatus.SAVED, fileName);
     }
 
     @Nullable
@@ -426,42 +416,6 @@ final class PicsumWallpapers {
             return off >= 12 ? hdr : null;
         } catch (IOException ignored) {
             return null;
-        }
-    }
-
-    /** Zero-permission export to Pictures/Matcher on Android 10+ (deduplicated by LocalPhotoCatalog). */
-    private static boolean exportToPublicPictures(Context ctx, File src, String fileName, String mimeType) {
-        if (Build.VERSION.SDK_INT < 29) return false;
-        ContentResolver cr = ctx.getContentResolver();
-        Uri inserted = null;
-        try {
-            ContentValues cv = new ContentValues();
-            cv.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
-            cv.put(MediaStore.Images.Media.MIME_TYPE, mimeType);
-            cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Matcher");
-            cv.put(MediaStore.Images.Media.IS_PENDING, 1);
-            inserted = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-            if (inserted == null) return false;
-            try (InputStream in = new FileInputStream(src);
-                 OutputStream out = cr.openOutputStream(inserted)) {
-                if (out == null) return false;
-                byte[] buf = new byte[16 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                out.flush();
-            }
-            ContentValues done = new ContentValues();
-            done.put(MediaStore.Images.Media.IS_PENDING, 0);
-            cr.update(inserted, done, null, null);
-            return true;
-        } catch (Exception ignored) {
-            if (inserted != null) {
-                try {
-                    cr.delete(inserted, null, null);
-                } catch (Exception ignored2) {
-                }
-            }
-            return false;
         }
     }
 

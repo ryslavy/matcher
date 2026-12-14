@@ -1,18 +1,19 @@
-# Matcher Visual Gallery — Release `v1.2.5`
+# Matcher Visual Gallery — Release `v1.3.5`
 
-[![Gallery Release](https://img.shields.io/badge/Gallery_Release-v1.2.5-38BDF8?style=for-the-badge)](https://github.com/ryslavy/matcher/releases/tag/v1.2.5)
+[![Gallery Release](https://img.shields.io/badge/Gallery_Release-v1.3.5-38BDF8?style=for-the-badge)](https://github.com/ryslavy/matcher/releases/tag/v1.3.5)
 ![Hardware](https://img.shields.io/badge/Device-Xiaomi_TV_Box_S_3rd_Gen_(Android_14)-1E293B?style=for-the-badge)
 ![Resolution](https://img.shields.io/badge/Resolution-1920x1080-1E293B?style=for-the-badge)
-![Screenshots](https://img.shields.io/badge/Screenshots-58_Screens_(v1.2.5_%2B_v1.2.2_%2B_v1.1.2_%2B_v1.1.1)-22C55E?style=for-the-badge)
+![Screenshots](https://img.shields.io/badge/Screenshots-67_Screens_(v1.3.5_%2B_v1.2.5_%2B_v1.2.2_%2B_v1.1.2_%2B_v1.1.1)-22C55E?style=for-the-badge)
 
-> **Version-pinned gallery (`v1.2.5`):** All screenshots below were captured live on a **Xiaomi TV Box S 3rd Gen** (`MiTV-AFMU0`, Android 14 / SDK 34). **Section 0** showcases **Matcher [`v1.2.5`](https://github.com/ryslavy/matcher/releases/tag/v1.2.5)** (global **Sharp Corners** mode across tiles, Dock, top pills, modals, context menus & living Fresnel focus ring, glare-free **Liquid Clear** refraction, live Home Aerial video glass, configurable Refraction Quality sliders, unified 8 GlassKit add-ons, Android TV `DreamService` screensaver, and Antenna/TNT broadcast tuner inputs) stored under [`docs/gallery/v1.2.5/`](gallery/v1.2.5/). Sections 0a, 0b and 1–5 preserve the `v1.2.2` rounded *Liquid Clear* shots ([`docs/gallery/v1.2.2/`](gallery/v1.2.2/)), `v1.1.2` Sharp Home shots ([`docs/gallery/v1.1.2/`](gallery/v1.1.2/)), and the full **43-screen `v1.1.1` reference gallery** ([`docs/gallery/v1.1.1/`](gallery/v1.1.1/)).
+> **Version-pinned gallery (`v1.3.5`):** All screenshots below were captured live on a **Xiaomi TV Box S 3rd Gen** (`MiTV-AFMU0`, Android 14 / SDK 34). **Section 0** showcases **Matcher [`v1.3.5`](https://github.com/ryslavy/matcher/releases/tag/v1.3.5)** (live 4K Aerial video Liquid Clear refraction, automatic 2-row responsive top-bar pills for all 36 languages, dead-centered spinning Vinyl & floating Media Mini-Player, `3×2` Control Center header + Settings drawer universal wallpaper/video skip, 6-column 16:9 Folders & App Library with bidirectional sorting, Discover & Watch Next, and the Matcher Radio add-on) stored under [`docs/gallery/v1.3.5/`](gallery/v1.3.5/). Earlier sections preserve [`docs/gallery/v1.2.5/`](gallery/v1.2.5/) (Sharp Corners), [`docs/gallery/v1.2.2/`](gallery/v1.2.2/), [`docs/gallery/v1.1.2/`](gallery/v1.1.2/), and the full **43-screen `v1.1.1` reference gallery** ([`docs/gallery/v1.1.1/`](gallery/v1.1.1/)).
 >
-> *Click any image to view it at full 1920×1080 resolution. Shown in Czech (`cs`); complete 33-locale UI (incl. English) is included out of the box.*
+> *Click any image to view it at full 1920×1080 resolution. Shown in Czech (`cs`); complete 36-locale UI (incl. English) is included out of the box.*
 
 ### Jump to Section
-0. [New in `v1.2.5` — *Sharp Corners* Mode, Glare-Free *Liquid Clear* & Live Refraction (4)](#0-new-in-v125--sharp-corners-mode-glare-free-liquid-clear--live-refraction)
-0a. [`v1.2.2` — *Liquid Clear* Rounded Style, 7-Style Picker & Clean UI (7 + Banner)](#0a-v122--liquid-clear-rounded-style-7-style-picker--clean-ui)
-0b. [`v1.1.2` — Sharp Home Mode & Crisp `960×540` Liquid Glass Edges (4)](#0b-v112--sharp-home-mode--crisp-960540-liquid-glass-edges)
+0. [New in `v1.3.5` — Live 4K Aerial *Liquid Clear*, 2-Row Top Pills, `3×2` Control Center, Discover & Radio Add-on (9)](#0-new-in-v135--live-4k-aerial-liquid-clear-2-row-top-pills-32-control-center-discover--radio-add-on)
+0a. [`v1.2.5` — *Sharp Corners* Mode, Glare-Free *Liquid Clear* & Live Refraction (4)](#0a-v125--sharp-corners-mode-glare-free-liquid-clear--live-refraction)
+0b. [`v1.2.2` — *Liquid Clear* Rounded Style, 7-Style Picker & Clean UI (7 + Banner)](#0b-v122--liquid-clear-rounded-style-7-style-picker--clean-ui)
+0c. [`v1.1.2` — Sharp Home Mode & Crisp `960×540` Liquid Glass Edges (4)](#0c-v112--sharp-home-mode--crisp-960540-liquid-glass-edges)
 1. [Home Screen, App Grid & Dock (4)](#1-home-screen-app-grid--dock)
 2. [Folders, Context Menus & Material 3 Expressive Nested Blur (8)](#2-folders-context-menus--material-3-expressive-nested-blur)
 3. [System Overlays & Ambient 4K Aerial Screensaver (8)](#3-system-overlays--ambient-4k-aerial-screensaver)
@@ -21,7 +22,38 @@
 
 ---
 
-## 0. New in `v1.2.5` — *Sharp Corners* Mode, Glare-Free *Liquid Clear* & Live Refraction
+## 0. New in `v1.3.5` — Live 4K Aerial *Liquid Clear*, 2-Row Top Pills, `3×2` Control Center, Discover & Radio Add-on
+
+> Captured live over Apple TV 4K HEVC Aerial video wallpapers with full **Liquid Clear** optical refraction, automatic 2-row top-bar pill wrapping across all 36 languages, customizable VPN/Wi-Fi status colors, responsive Hero title scaling, universal wallpaper/video skip in Control Center's Settings drawer, 6-column 16:9 Folders & App Library, and the 9th official add-on (**Matcher Radio**).
+
+| `v1.3.5` Home — Live 4K Aerial, 2-Row Pills, Spinning Vinyl & Dock | `v1.3.5` Control Center — `3×2` Top-Right Icons & Clean 6-Tile Face |
+|---|---|
+| ![v1.3.5 Home Aerial 2-Row Pills](gallery/v1.3.5/01-home-aerial-2row-pills.jpg) | ![v1.3.5 Control Center 3x2 Header](gallery/v1.3.5/05-control-center-3x2-header.jpg) |
+| *Live 4K Golden Gate Aerial refracting through the Dock and 2-row wide pills (zero truncation in all 36 locales) with centered Vinyl disc & color-coded Wi-Fi / VPN.* | *Control Center over live Manhattan 4K Aerial: `3×2` top-right icon grid, live Media strip, all 6 tiles, and bottom actions fitting completely with zero scrolling.* |
+
+| `v1.3.5` Control Center Drawer — Universal Next Video / Wallpaper | `v1.3.5` Floating Media Mini-Player Over Sharp Home |
+|---|---|
+| ![v1.3.5 Control Center Settings Drawer](gallery/v1.3.5/06-control-center-drawer-next-video.jpg) | ![v1.3.5 Media Mini-Player](gallery/v1.3.5/03-media-mini-player-vinyl.jpg) |
+| *Expanding Settings reveals 1-click live skip for Aerial videos, Local/USB videos, Picsum web photos, and Local/USB photo galleries right behind the glass.* | *Floating Liquid Clear Media Mini-Player with live-spinning top-bar Vinyl, playback controls, and 1-click launch into Matcher Radio.* |
+
+| `v1.3.5` Discover & Watch Next — Ad-Free Trending & Continue Watching | `v1.3.5` Matcher Radio Add-on — 50 Stations in Liquid Clear |
+|---|---|
+| ![v1.3.5 Discover and Watch Next](gallery/v1.3.5/07-discover-watch-next.jpg) | ![v1.3.5 Matcher Radio Add-on](gallery/v1.3.5/04-radio-addon-liquid-clear.jpg) |
+| *Continue Watching strip paired with ad-free TMDB trending picks tagged with installed streaming apps (plus Hold OK → Open in… chooser).* | *9th official BYOS Internet Radio add-on (Phone QR playlist editor, Radio Browser search, ICY metadata, 60 FPS GPU GlassKit).* |
+
+| `v1.3.5` App Library — 6-Column 16:9 Grid & Bidirectional Sorting | `v1.3.5` Adaptive 6-Column 16:9 Folder Modal |
+|---|---|
+| ![v1.3.5 App Library 6-Col Sort](gallery/v1.3.5/09-app-library-6col-sort.jpg) | ![v1.3.5 Folder 6-Col Liquid Clear](gallery/v1.3.5/02-folder-6col-liquid-clear.jpg) |
+| *Uniform 6-column 16:9 TV banners with persistent `A–Z ↔ Z–A` and `↓ Newest ↔ ↑ Oldest` header sort pills.* | *Adaptive 1–6 column 16:9 folder modal refracting the live 4K Aerial video underneath.* |
+
+| `v1.3.5` Recents App Switcher — Live RAM Bar & Quick Actions |
+|---|
+| ![v1.3.5 Recents Switcher](gallery/v1.3.5/08-recents-switcher.jpg) |
+| *System-wide Recents overlay (available in classic Carousel or Grid layout) with live free-RAM readout, Close app, App info, and Close all.* |
+
+---
+
+## 0a. `v1.2.5` — *Sharp Corners* Mode, Glare-Free *Liquid Clear* & Live Refraction
 
 > Toggle **Sharp corners** (*Ostré hrany*) in *Settings → Appearance* for razor-crisp `0 dp` 90° edges uniformly across Home tiles, Dock, top pills, App Switcher, App Library, Context Menus, Folders, the living Fresnel focus ring, and all 8 modular add-ons — paired with glare-free *Liquid Clear* optics, live Home Aerial video wallpapers, and per-surface Refraction Quality sliders.
 
@@ -37,7 +69,7 @@
 
 ---
 
-## 0a. `v1.2.2` — *Liquid Clear* Rounded Style, 7-Style Picker & Clean UI
+## 0b. `v1.2.2` — *Liquid Clear* Rounded Style, 7-Style Picker & Clean UI
 
 > Select **Liquid Clear** (*Čisté tekuté sklo*) in *Launcher Settings → Glass style* for full-surface crystal-clear glass across the Dock and top pills, subtly wider curved Liquid Glass bezels across all surfaces, right-aligned dock dots & folder counts, clean add-on-free Recents, and 3-mode Dock Ambient Glow (*Full / Glow only / Off*).
 
@@ -67,7 +99,7 @@
 
 ---
 
-## 0b. `v1.1.2` — Sharp Home Mode & Crisp `960×540` Liquid Glass Edges
+## 0c. `v1.1.2` — Sharp Home Mode & Crisp `960×540` Liquid Glass Edges
 
 > Toggle **Home backdrop blur** (*Rozostření pozadí na Home*) off in *Launcher Settings → Liquid Glass & Controls* to keep the Home screen **100% razor-sharp (0% dim)** outside floating sheets while every modal, context menu, and add-on renders its own hardware-cached (`RenderNode`) silky frosted interior blur and crisp untouched `960×540` optical Liquid Glass rim refraction — matching the Dock, top-right circular pills, and clock.
 

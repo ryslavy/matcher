@@ -468,6 +468,78 @@ final class WallpaperPlayer {
         }
     }
 
+    /** Universal Home backdrop skip modes surfaced in Control Center's Settings drawer. */
+    static final int SKIP_NONE = 0;
+    static final int SKIP_AERIAL = 1;
+    static final int SKIP_LOCAL_VIDEO = 2;
+    static final int SKIP_PICSUM = 3;
+    static final int SKIP_LOCAL_PHOTO = 4;
+    static final int SKIP_THEME_WALLPAPER = 5;
+
+    private volatile int localVideoPlaylistCount;
+    private volatile int localVideoTotalCount;
+    private volatile int localPhotoPlaylistCount;
+    private volatile int localPhotoTotalCount;
+
+    static int resolveBackdropSkipMode(boolean wallpaperEnabled, boolean aerialWallpaper,
+                                       boolean localVideoWallpaper, int localVideoAvailCount,
+                                       boolean picsumWallpaper, boolean localPhotoWallpaper,
+                                       int localPhotoAvailCount, int themeWallpaperCount) {
+        if (!wallpaperEnabled) return SKIP_NONE;
+        if (localVideoWallpaper) return localVideoAvailCount >= 2 ? SKIP_LOCAL_VIDEO : SKIP_NONE;
+        if (aerialWallpaper) return SKIP_AERIAL;
+        if (picsumWallpaper) return SKIP_PICSUM;
+        if (localPhotoWallpaper) return localPhotoAvailCount >= 2 ? SKIP_LOCAL_PHOTO : SKIP_NONE;
+        return themeWallpaperCount >= 2 ? SKIP_THEME_WALLPAPER : SKIP_NONE;
+    }
+
+    int backdropSkipMode() {
+        if (closed || !wallpaperEnabled) return SKIP_NONE;
+        if (isLiveVideoWallpaper() && (homeStopped || aerialSuspended)) return SKIP_NONE;
+        return resolveBackdropSkipMode(
+                true,
+                aerialWallpaper,
+                localVideoWallpaper,
+                Math.max(localVideoPlaylistCount, localVideoTotalCount),
+                picsumWallpaper,
+                localPhotoWallpaper,
+                Math.max(localPhotoPlaylistCount, localPhotoTotalCount),
+                playable().size());
+    }
+
+    /** Advances Home's active rotatable wallpaper or video (Aerial, Local/USB video, Picsum, Local/USB photo, or Theme folder). */
+    void skipBackdrop() {
+        switch (backdropSkipMode()) {
+            case SKIP_AERIAL:
+            case SKIP_LOCAL_VIDEO:
+                skipAerial();
+                break;
+            case SKIP_PICSUM:
+                forceRefreshPicsum();
+                break;
+            case SKIP_LOCAL_PHOTO:
+                skipLocalPhoto();
+                break;
+            case SKIP_THEME_WALLPAPER:
+                skipThemeWallpaper();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Advances immediately to the next classic/theme wallpaper file when 2+ wallpapers are configured. */
+    void skipThemeWallpaper() {
+        if (closed || !wallpaperEnabled || isLiveVideoWallpaper() || localPhotoWallpaper || picsumWallpaper) return;
+        List<File> pool = playable();
+        if (pool.size() < 2) return;
+        File next = WallpaperRotation.pick(pool, displayed, order, random);
+        if (next != null) {
+            ensureImageAttached();
+            decodeAndCrossfadeAsync(next, true);
+        }
+    }
+
     /** Explicitly downloads a brand-new Picsum.photos 1920x1080 photo and crossfades it onto Home. */
     void forceRefreshPicsum() {
         if (closed || !wallpaperEnabled || !picsumWallpaper) return;
@@ -496,7 +568,10 @@ final class WallpaperPlayer {
         final boolean sourceChanged = !curSource.equals(preferences.getString("local_photo_source", ""));
         loading = true;
         decoder.execute(() -> {
-            List<LocalPhotoCatalog.PhotoEntry> playlist = LocalPhotoCatalog.resolvePlaylist(appContext);
+            List<LocalPhotoCatalog.PhotoEntry> all = LocalPhotoCatalog.scanAllPhotos(appContext);
+            List<LocalPhotoCatalog.PhotoEntry> playlist = LocalPhotoCatalog.filterPlaylist(all, curSource);
+            localPhotoPlaylistCount = playlist.size();
+            localPhotoTotalCount = all.size();
             if (playlist.isEmpty()) {
                 root.post(() -> {
                     loading = false;
@@ -504,12 +579,14 @@ final class WallpaperPlayer {
                 });
                 return;
             }
+            List<LocalPhotoCatalog.PhotoEntry> effectivePool =
+                    (forceNext && playlist.size() <= 1 && all.size() >= 2) ? all : playlist;
             LocalPhotoCatalog.PhotoEntry chosen = null;
             if (!forceNext && !sourceChanged) {
-                chosen = LocalPhotoCatalog.findByUri(playlist, prevUri);
+                chosen = LocalPhotoCatalog.findByUri(effectivePool, prevUri);
             }
             if (chosen == null) {
-                chosen = LocalPhotoCatalog.pickNextFromList(playlist, prevUri, curOrder, random);
+                chosen = LocalPhotoCatalog.pickNextFromList(effectivePool, prevUri, curOrder, random);
             }
             if (chosen == null) {
                 root.post(() -> loading = false);
@@ -524,7 +601,7 @@ final class WallpaperPlayer {
             DecodedWallpaper decoded = null;
             List<LocalPhotoCatalog.PhotoEntry> tries = new ArrayList<>();
             tries.add(chosen);
-            for (LocalPhotoCatalog.PhotoEntry cand : playlist) {
+            for (LocalPhotoCatalog.PhotoEntry cand : effectivePool) {
                 if (!cand.uri.equals(chosen.uri) && tries.size() < 4) tries.add(cand);
             }
             for (LocalPhotoCatalog.PhotoEntry cand : tries) {
@@ -537,6 +614,8 @@ final class WallpaperPlayer {
             }
             final DecodedWallpaper finalDecoded = decoded;
             final LocalPhotoCatalog.PhotoEntry finalEntry = decodedEntry;
+            final boolean steppedSingleUri = forceNext && playlist.size() <= 1 && all.size() >= 2
+                    && curSource != null && curSource.startsWith(LocalPhotoCatalog.PREFIX_URI);
             root.post(() -> {
                 loading = false;
                 if (closed || !wallpaperEnabled || !localPhotoWallpaper) {
@@ -547,6 +626,12 @@ final class WallpaperPlayer {
                     clearWallpaperLive();
                     return;
                 }
+                String savedSource = curSource;
+                if (steppedSingleUri) {
+                    savedSource = LocalPhotoCatalog.PREFIX_URI + finalEntry.uri;
+                    FeaturePrefs.setLocalPhotoSource(appContext, savedSource);
+                    lastLocalPhotoSource = savedSource;
+                }
                 displayedFile = null;
                 displayedStamp = -1L;
                 displayedPhotoUri = finalEntry.uri;
@@ -556,7 +641,7 @@ final class WallpaperPlayer {
                 showWithOptionalCrossfade(finalDecoded, crossfade);
                 preferences.edit()
                         .putString("local_photo_uri", finalEntry.uri)
-                        .putString("local_photo_source", curSource)
+                        .putString("local_photo_source", savedSource)
                         .putLong("local_photo_changed", System.currentTimeMillis())
                         .apply();
             });
@@ -816,7 +901,7 @@ final class WallpaperPlayer {
             aerialVideoView.animate().cancel();
             aerialVideoView.setAlpha(0f);
         }
-        startNextAerial();
+        startNextAerial(true);
     }
 
     /** Restarts Home live video immediately if Aerial 4K/favorites or Local/USB source/order changed. */
@@ -1499,6 +1584,10 @@ final class WallpaperPlayer {
     }
 
     private void startNextAerial() {
+        startNextAerial(false);
+    }
+
+    private void startNextAerial(boolean manualSkip) {
         if (closed || !isLiveVideoWallpaper() || !wallpaperEnabled || homeStopped || aerialSuspended || aerialSurface == null) {
             return;
         }
@@ -1512,7 +1601,14 @@ final class WallpaperPlayer {
         final String dataSourceUri;
         if (isLocal) {
             int[] countOut = new int[1];
-            LocalVideoCatalog.VideoEntry entry = LocalVideoCatalog.pickNext(appContext, currentAerialUrl, random, countOut);
+            int[] totalOut = new int[1];
+            LocalVideoCatalog.VideoEntry entry = LocalVideoCatalog.pickNext(
+                    appContext, currentAerialUrl, random, countOut, totalOut, manualSkip);
+            localVideoPlaylistCount = countOut[0];
+            localVideoTotalCount = totalOut[0];
+            if (manualSkip) {
+                lastLocalVideoSource = FeaturePrefs.localVideoSource(appContext);
+            }
             if (entry == null) {
                 currentAerialUrl = null;
                 aerialVideoActive = false;

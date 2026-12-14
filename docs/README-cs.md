@@ -6,15 +6,15 @@
 
 Tato příručka shrnuje ovládání, nové funkce, úpravy vzhledu i bezpečný návrat do původního stavu pro launcher **Matcher** (postavený na [CleanYourTV](https://github.com/Gathin23/cleanyourtv) s 3D optickým Liquid Glass, 7 styly skla a 9 lokalizovanými modulárními doplňky).
 
-> 📸 **[Kompletní fotogalerie release `v1.2.5` (4 nové snímky *Ostrých hran* & *Čistého tekutého skla* + `v1.2.2` + `v1.1.2` + 43 snímků `v1.1.1`) → `GALLERY.md`](GALLERY.md)**
+> 📸 **[Kompletní fotogalerie release `v1.3.5` (9 nových snímků živého 4K Aerial *Liquid Clear*, 2řádkových pilulek, `3×2` Ovládacího centra, Objevovat & Rádia + `v1.2.5` + `v1.2.2` + `v1.1.2` + 43 snímků `v1.1.1`) → `GALLERY.md`](GALLERY.md)**
 
-| Nově v `v1.2.5` — *Ostré hrany* & *Čisté tekuté sklo* (Home & Dock) | Nově v `v1.2.5` — *Ostré hrany* v Nedávných aplikacích |
+| Nově v `v1.3.5` — Živý 4K Aerial Home, 2řádkové pilulky & vinyl | Nově v `v1.3.5` — Ovládací centrum `3×2` nad 4K Aerialem |
 |---|---|
-| ![v1.2.5 Home](gallery/v1.2.5/01-home-sharp-liquid-clear.jpg) | ![v1.2.5 Nedávné](gallery/v1.2.5/02-recents-sharp-liquid-clear.jpg) |
+| ![v1.3.5 Home](gallery/v1.3.5/01-home-aerial-2row-pills.jpg) | ![v1.3.5 Ovládací centrum](gallery/v1.3.5/05-control-center-3x2-header.jpg) |
 
-| Nově v `v1.2.5` — *Ostré hrany* v Knihovně aplikací | Nově v `v1.2.5` — Kontextové menu (3. vrstva ostrého skla) |
+| Nově v `v1.3.5` — Objevovat & Pokračovat (bez reklam) | Nově v `v1.3.5` — 6sloupcová 16:9 Knihovna aplikací & řazení |
 |---|---|
-| ![v1.2.5 Knihovna aplikací](gallery/v1.2.5/03-app-library-sharp-liquid-clear.jpg) | ![v1.2.5 Kontextové menu](gallery/v1.2.5/04-context-menu-sharp-liquid-clear.jpg) |
+| ![v1.3.5 Objevovat](gallery/v1.3.5/07-discover-watch-next.jpg) | ![v1.3.5 Knihovna aplikací](gallery/v1.3.5/09-app-library-6col-sort.jpg) |
 
 ---
 

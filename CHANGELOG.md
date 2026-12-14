@@ -4,6 +4,31 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.3.5` — Language-Proof 2-Row Responsive Top Bar, Auto-Size Hero Titles, Universal Control Center Backdrop Skip & Visual Gallery Refresh
+
+### Highlights
+- **Language-Proof 5-Stage Responsive Top Bar & Auto-Stacked Date (`MainActivity`, `activity_main.xml`, `activity_main-iw.xml`, `V128FeaturesTest`):**
+  - Replaced the fixed `256 dp` left-block width estimate with live clock/AM-PM/date measurement and a 5-stage layout solver (`computeSmartTopBarPlan`) enforcing a strict **No-Gibberish Invariant** — eliminating `"MONDA…"` date truncation, 1-letter wide-pill stubs (`I…`, `R…`, `S…`), and empty wide rectangles.
+  - Automatically stacks the date cleanly below the clock across the full header width whenever wide pills need room (reclaiming ~`200+ dp` while keeping `PM`, `|`, and `date` aligned on one crisp baseline when inline).
+  - Fits all 7 English wide pills in one sleek compact row, and **automatically wraps into 2 balanced right-aligned rows (`82 dp` tall ≤ `99.5 dp` left clock+date column = zero extra vertical height!)** for longer locales (`cs`, `de`, `fr`, `ru`, `el`, `pt`, etc.) or when the 8th Media Vinyl pill appears — with full 2D D-pad navigation (`↑/↓/←/→`) and dead-centered Vinyl (`26 dp`) and `top_bar_apps` (`22 dp`) padding in both 1-row (`42 dp`) and 2-row (`38 dp`) modes.
+- **Responsive Auto-Size Hero Titles Above the Dock (`MainActivity`, `V128FeaturesTest`):**
+  - Added `computeHeroTitleSp` + locked bottom-baseline `minHeight` on `heroName` so short app & folder titles keep full dramatic `68 sp` (Cinematic) / `48 sp` typography while longer titles (e.g., *"Screen Recording App"*) scale down smoothly without `"…"` truncation or vertical shelf bounce.
+- **Universal Wallpaper & Video Skip Inside Control Center's Settings Drawer (`QuickSettingsActivity`, `WallpaperPlayer`, `LocalVideoCatalog`, `MainActivity`, `V128FeaturesTest`):**
+  - Removed the intrusive `aerialQuickRow` strip from between Control Center's 6 tiles and bottom bar so Control Center's main panel stays clean, symmetrical, and scroll-free (even when a live Media strip is shown).
+  - Added a contextual first row inside the expandable **Settings** drawer at the bottom of Control Center covering all 5 rotatable wallpaper/video modes: **Next Aerial video**, **Next local video** (now advancing cleanly across your local/USB video library even if a single `uri:` file was previously picked when 2+ clips exist), **Load new web photo now** (Picsum), and **Next photo** (Local/USB galleries & multi-file themes) — crossfading live behind Control Center without closing it, and hiding automatically when nothing can be skipped.
+- **Mouse / Air-Mouse Focus Ring Snap & `v1.3.5` Gallery (`MainActivity`, `docs/gallery/v1.3.5/`):**
+  - Added `snapGlassToTarget()` on `onPause()` and `onWindowFocusChanged(false)` so clicking a top-bar pill via mouse/air-mouse never freezes `GlassView` mid-flight behind Control Center or floating popups.
+  - Added 9 fresh 1080p **`v1.3.5`** screenshots in `docs/gallery/v1.3.5/` (showcasing live 4K Aerial *Liquid Clear*, 2-row wide pills, `3×2` Control Center + drawer skip, Media Mini-Player, Radio add-on, Discover, Recents, Folders, and 6-column App Library), with **`462/462`** launcher JVM unit tests passing.
+
+### Feature → Files Map (`v1.3.5`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **5-Stage Responsive Top Bar, 2-Row Wrap & Baseline Fix** | `MainActivity.java`, `activity_main.xml`, `activity_main-iw.xml`, `V128FeaturesTest.java` | No |
+| **Responsive Auto-Size Hero Title & Mouse Focus Snap** | `MainActivity.java`, `V128FeaturesTest.java` | No |
+| **Universal Backdrop Skip in Control Center Drawer** | `QuickSettingsActivity.java`, `WallpaperPlayer.java`, `LocalVideoCatalog.java`, `MainActivity.java`, `V128FeaturesTest.java` | No |
+
+---
+
 ## `v1.3.4` — Local & USB Video/Photo Wallpapers, Phone QR Media Manager, Universal Screensaver Picker, Bidirectional App Library Sorting, Recents Grid & Polish
 
 ### Highlights

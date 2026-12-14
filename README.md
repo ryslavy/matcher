@@ -11,36 +11,37 @@ Designed to run smoothly even on 2 GB RAM streaming boxes (reference device: **X
 > **Documentation hub:**
 > - **Incremental Updates (Users & AI Agents — Skip Debloat!):** [`UPDATE.md`](UPDATE.md) & [`CHANGELOG.md`](CHANGELOG.md)
 > - **Amazon Fire TV (experimental, redirect-only):** [`docs/amazon-fire-tv.md`](docs/amazon-fire-tv.md)
-> - **Visual Gallery (`v1.2.5` — Sharp Corners & Liquid Clear + `v1.2.2` + `v1.1.2` + 43 `v1.1.1` full-UI shots):** [`docs/GALLERY.md`](docs/GALLERY.md)
+> - **Visual Gallery (`v1.3.5` — Live 4K Aerial *Liquid Clear*, 2-Row Top Pills, `3×2` Control Center, Discover & Radio + `v1.2.5` + `v1.2.2` + `v1.1.2` + 43 `v1.1.1` shots):** [`docs/GALLERY.md`](docs/GALLERY.md)
 > - **Users (Czech guide):** [`docs/README-cs.md`](docs/README-cs.md)
 > - **Contributors & Translators:** [`CONTRIBUTING.md`](CONTRIBUTING.md)
 > - **AI Coding Agents:** [`AGENTS.md`](AGENTS.md) and [`SKILL.md`](SKILL.md)
 
 ---
 
-## Visual Showcase (`v1.2.5` — *Sharp Corners*, Glare-Free *Liquid Clear* & Live Refraction)
+## Visual Showcase (`v1.3.5` — Live 4K Aerial *Liquid Clear*, 2-Row Top Pills, `3×2` Control Center & Radio)
 
-[![Gallery Release](https://img.shields.io/badge/Gallery-v1.2.5_(58_Screenshots)-38BDF8?style=flat-square)](docs/GALLERY.md)
+[![Gallery Release](https://img.shields.io/badge/Gallery-v1.3.5_(67_Screenshots)-38BDF8?style=flat-square)](docs/GALLERY.md)
 
-| New in `v1.2.5` — Sharp Corners *Liquid Clear* Home & Dock | New in `v1.2.5` — Sharp Corners Recents App Switcher |
+| New in `v1.3.5` — Live 4K Aerial Home, 2-Row Pills & Spinning Vinyl | New in `v1.3.5` — `3×2` Control Center Over Live 4K Aerial |
 |---|---|
-| ![v1.2.5 Home Screen](docs/gallery/v1.2.5/01-home-sharp-liquid-clear.jpg) | ![v1.2.5 Recents Switcher](docs/gallery/v1.2.5/02-recents-sharp-liquid-clear.jpg) |
+| ![v1.3.5 Home Screen](docs/gallery/v1.3.5/01-home-aerial-2row-pills.jpg) | ![v1.3.5 Control Center](docs/gallery/v1.3.5/05-control-center-3x2-header.jpg) |
 
-| New in `v1.2.5` — Sharp Corners App Library | New in `v1.2.5` — Floating Layer-3 Tile Context Menu |
+| New in `v1.3.5` — Discover & Watch Next (Ad-Free Trending) | New in `v1.3.5` — 6-Column 16:9 App Library & Bidirectional Sort |
 |---|---|
-| ![v1.2.5 App Library](docs/gallery/v1.2.5/03-app-library-sharp-liquid-clear.jpg) | ![v1.2.5 Context Menu](docs/gallery/v1.2.5/04-context-menu-sharp-liquid-clear.jpg) |
+| ![v1.3.5 Discover](docs/gallery/v1.3.5/07-discover-watch-next.jpg) | ![v1.3.5 App Library](docs/gallery/v1.3.5/09-app-library-6col-sort.jpg) |
 
-| *Liquid Clear* Control Center & Media Player | 7-Style Glass Picker (Nested Crystal Over Settings) |
+| New in `v1.3.5` — Floating Media Mini-Player | New in `v1.3.5` — Matcher Radio Add-on (9th Official Add-on) |
 |---|---|
-| ![Liquid Clear Control Center](docs/gallery/v1.2.2/03-control-center-liquid-clear.jpg) | ![7-Style Glass Picker](docs/gallery/v1.2.2/07-glass-style-picker.jpg) |
+| ![v1.3.5 Media Mini-Player](docs/gallery/v1.3.5/03-media-mini-player-vinyl.jpg) | ![v1.3.5 Matcher Radio](docs/gallery/v1.3.5/04-radio-addon-liquid-clear.jpg) |
 
-👉 **[Explore the full `v1.2.5` Photo Gallery (all 58 screens, submenus, quick bars & add-ons) → `docs/GALLERY.md`](docs/GALLERY.md)**
+👉 **[Explore the full `v1.3.5` Photo Gallery (all 67 screens, Control Center drawer, folders, sharp corners & add-ons) → `docs/GALLERY.md`](docs/GALLERY.md)**
 
 ---
 
 ## Highlights & Features
 
-### 1. Real-Time Liquid Glass 2.0, 7-Style Glass Material System, Typography Engine & Live Video Glass (`v1.2.0` – `v1.3.4`)
+### 1. Real-Time Liquid Glass 2.0, 7-Style Glass Material System, Typography Engine & Live Video Glass (`v1.2.0` – `v1.3.5`)
+- **Language-Proof 2-Row Responsive Top Bar, Auto-Size Hero Titles & Universal Control Center Wallpaper/Video Skip (`v1.3.5`):** Rebuilt Home's top-bar layout solver (`computeSmartTopBarPlan`) into a 5-stage responsive layout that automatically stacks the date cleanly below the clock across the full header width whenever wide pills need room (eliminating `"MONDA…"` clipping and aligning `PM`/`|`/`date` on one baseline when inline), fits all 7 English wide pills in one sleek compact row, and **automatically wraps into 2 balanced right-aligned rows (`82 dp` tall ≤ `99.5 dp` left clock+date column = zero extra vertical height!)** for longer locales (`cs`, `de`, `fr`, `ru`, `el`, `pt`, etc.) and when the Media Vinyl pill appears — with full 2D D-pad navigation, dead-centered Vinyl (`26 dp`) & top-bar app icons in both 1-row and 2-row modes, and a strict No-Gibberish Invariant (never `"I…"`/`"R…"` stubs or empty wide boxes); added smooth **auto-size scaling for long Hero app & folder titles** above the Dock (`computeHeroTitleSp`, keeping short titles at `68 sp` while fitting long titles like *"Screen Recording App"* cleanly with zero `"…"` and zero vertical bounce); removed the intrusive `aerialQuickRow` strip from Control Center's tile grid and moved a **universal live-skip action** into Control Center's expandable **Settings** drawer supporting **Apple Aerial**, **Local/USB videos** (even advancing cleanly when a single file was picked if 2+ videos exist), **Picsum web photos**, **Local/USB photo galleries**, and multi-file themes without closing Control Center; and fixed `GlassView`'s focus ring freezing mid-glide when clicking top-bar pills with a mouse/air-mouse (`snapGlassToTarget`).
 - **Local & USB Video/Photo Wallpapers, Phone QR Media Manager, Universal Screensaver Picker, Bidirectional App Library Sorting, Recents Grid & 2-Row CC Header + VPN Icon (`v1.3.4`):** Added **Local & USB background videos** (`.mp4`/`.mov`/`.mkv`/`.webm`/`.m4v` with 4-state *Home & Screensaver / Home only / Screensaver only / Off* target) and **Local & USB photo wallpapers** (`.jpg`/`.png`/`.webp` with configurable `5 min – 24 h` rotation) alongside a **Phone QR Media Manager** (multi-photo gallery upload + 250 MB disk-streamed video upload with 150 MB TV free-space safety guard & 1-click Play/Use/Delete); upgraded **Default screensaver** into a universal `DreamService` picker that respects custom system screensavers on manual triggers; added bidirectional **A–Z ↔ Z–A** & **↓ Newest ↔ ↑ Oldest** sorting in App Library, optional **Grid** layout in Recents, a compact 2-row top-right Control Center shortcut grid (`2+2`/`2+3`/`3+3` beside the clock, fitting all 6 tiles & bottom actions without scrolling), customizable **VPN** placement & Round/Wide pill style in *Top bar & Control Center icons*, independent live **Liquid glass clock** toggle, live spinning Vinyl while the Mini-Player is open, and fixes for Home sharp corners (non-banner icons & folders), full `matcher-backup.json` restore (including 7-column layouts & Home visibility), Diagnostics 9-addon count, and Remote buttons focus ring.
 - **6-Column 16:9 App Library & Adaptive Folders, Standardized Home/CC Icons, Wallpaper-None Blur Fix & TCL Key Learning (`v1.3.3`):** Redesigned **App Library** (`AppLibraryDialog`) into a uniform **6-column 16:9 TV banner grid** (matching Home & Folders, with centered icon fallback on a dark gradient card for non-banner apps, sheen, 3D tilt, and wobbly `GlassView` focus ring) and upgraded **Folders** (`FolderDialog`) to an **adaptive 1–6 columns per row** 16:9 layout (larger cards & compact panel for 1–5 apps, capping at 6 apps/row to match App Library); unified left-to-right shortcut order across Home, Control Center, and Settings to **`Inputs → Wi-Fi → Discover → Recents → App library`** and brought live green/orange/red Wi-Fi status tinting to Control Center; added a 3-mode **Media mini-player** visibility option (*Playing & paused / Only while playing / Hidden*) in all 36 languages so paused background sessions (such as Spotify) can be hidden cleanly; fixed Home backdrop blur disappearing when Wallpaper is set to **None**; and merged **PR #7 (`@artlp`)** so TCL BT remote buttons sharing Linux `KEY_UNKNOWN` (`scanCode 240`) learn by keycode instead of colliding.
 - **Customizable Home & Control Center Icons, Round/Wide Pill Styles, Weather Sync & World Clock Blur Fix (`v1.3.2`):** Independently place **Inputs**, **Wi-Fi**, **Discover**, **Recents**, and **App library** on **Home**, **Control Center**, **Both**, or **Hidden** and toggle **Round (icon only)** vs **Wide (icon + short label)** per Home pill with automatic header overflow protection (`fitTopButtonsToHeader`); added automatic `WeatherLocationProvider` city/coordinate sync from the Weather add-on plus on-TV Open-Meteo city search; and fixed backdrop blur restoration after returning from World Clock / add-on fullscreen previews (`ACTION_ADDON_RESUMED`).

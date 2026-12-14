@@ -390,10 +390,34 @@ final class LocalVideoCatalog {
 
     @Nullable
     static VideoEntry pickNext(Context ctx, @Nullable String currentUri, Random rng, @Nullable int[] outPlaylistSize) {
+        return pickNext(ctx, currentUri, rng, outPlaylistSize, null, false);
+    }
+
+    /**
+     * Resolves the active local/USB video playlist and picks the next clip.
+     * When {@code allowFallbackAll} is true (explicit user "Next local video" click) and the user previously
+     * pinned a single clip ({@code uri:...}) while 2+ local videos exist, advances cleanly to the next video
+     * in the full library instead of restarting the exact same file.
+     */
+    @Nullable
+    static VideoEntry pickNext(Context ctx, @Nullable String currentUri, Random rng,
+                               @Nullable int[] outPlaylistSize, @Nullable int[] outTotalSize,
+                               boolean allowFallbackAll) {
         List<VideoEntry> all = scanAllVideos(ctx);
-        List<VideoEntry> playlist = filterPlaylist(all, FeaturePrefs.localVideoSource(ctx));
+        String src = FeaturePrefs.localVideoSource(ctx);
+        List<VideoEntry> playlist = filterPlaylist(all, src);
         if (outPlaylistSize != null && outPlaylistSize.length > 0) {
             outPlaylistSize[0] = playlist.size();
+        }
+        if (outTotalSize != null && outTotalSize.length > 0) {
+            outTotalSize[0] = all.size();
+        }
+        if (allowFallbackAll && playlist.size() <= 1 && all.size() >= 2) {
+            VideoEntry next = pickNextFromList(all, currentUri, FeaturePrefs.localVideoOrder(ctx), rng);
+            if (next != null && src != null && src.startsWith(PREFIX_URI)) {
+                FeaturePrefs.setLocalVideoSource(ctx, PREFIX_URI + next.uri);
+            }
+            return next;
         }
         return pickNextFromList(playlist, currentUri, FeaturePrefs.localVideoOrder(ctx), rng);
     }

@@ -204,10 +204,11 @@ public final class QuickSettingsActivity extends Activity {
     private TileViews tileSleepTimer;
     private TileViews tileBrightness;
     private TileViews tileAerial;
-    @Nullable private LinearLayout aerialQuickRow;
 
     // Expandable classic settings rows (lazily populated on first expand to skip PackageManager IPCs in onCreate)
     private LinearLayout settingsDrawer;
+    @Nullable
+    private View nextBackdropRow;
     @Nullable
     private View btnSettingsPill;
     @Nullable
@@ -304,7 +305,6 @@ public final class QuickSettingsActivity extends Activity {
         buildMediaStrip(body);
         buildTileGrid(body);
         buildHomeAssistantSection(body);
-        buildAerialQuickBar(body);
         buildBottomRow(body);
         buildSettingsDrawer(body);
 
@@ -1069,57 +1069,6 @@ public final class QuickSettingsActivity extends Activity {
         return ctl.state;
     }
 
-    /** Contextual 1-click "Next Aerial video" pill shown only when Home Aerial live wallpaper is running. */
-    private void buildAerialQuickBar(LinearLayout parent) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), 0, dp(14), 0);
-        row.setBackground(makeTileBg(false, 0xFF38BDF8, 0x400284C7, dp(14)));
-        applyRoundedOutline(row, dp(14));
-        row.setFocusable(true);
-        row.setFocusableInTouchMode(true);
-        row.setClickable(true);
-
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_cc_aerial);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        icon.setDuplicateParentStateEnabled(true);
-        icon.setImageTintList(getColorStateList(R.color.pill_text));
-        LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(dp(16), dp(16));
-        iLp.rightMargin = dp(10);
-        row.addView(icon, iLp);
-
-        TextView label = makeText(getString(R.string.wallpaper_aerial_next), 13f, Color.WHITE);
-        label.setSingleLine(true);
-        label.setEllipsize(TextUtils.TruncateAt.END);
-        label.setDuplicateParentStateEnabled(true);
-        label.setTextColor(getColorStateList(R.color.pill_text));
-        row.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        ImageView nextIcon = new ImageView(this);
-        nextIcon.setImageResource(R.drawable.ic_media_next);
-        nextIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        nextIcon.setDuplicateParentStateEnabled(true);
-        nextIcon.setImageTintList(getColorStateList(R.color.pill_text));
-        LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(dp(16), dp(16));
-        nLp.leftMargin = dp(8);
-        row.addView(nextIcon, nLp);
-
-        row.setOnClickListener(v -> {
-            Motion.pulseClick(v, v.isFocused() ? 1.035f : 1f, reducedMotion);
-            MainActivity.skipHomeAerial();
-        });
-        Motion.attachPillFocus(row, 1.035f, 1.5f, density, reducedMotion);
-        FocusRingController.configure(row, 1.035f, 1.5f, 14f, 0xFF38BDF8);
-
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, dp(42));
-        rLp.bottomMargin = dp(8);
-        row.setVisibility(overHome && MainActivity.isHomeAerialActive() ? View.VISIBLE : View.GONE);
-        aerialQuickRow = row;
-        parent.addView(row, rLp);
-    }
-
     private void buildBottomRow(LinearLayout parent) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1193,6 +1142,30 @@ public final class QuickSettingsActivity extends Activity {
     private void ensureSettingsDrawerBuilt() {
         if (settingsDrawerBuilt || settingsDrawer == null) return;
         settingsDrawerBuilt = true;
+        nextBackdropRow = addSettingsActionRow(settingsDrawer, R.drawable.ic_picture, R.string.wallpaper_local_photo_next, () -> {
+            int mode = overHome ? MainActivity.homeBackdropSkipMode() : WallpaperPlayer.SKIP_NONE;
+            if (mode == WallpaperPlayer.SKIP_NONE) return;
+            if (nextBackdropRow != null) {
+                Motion.pulseClick(nextBackdropRow, nextBackdropRow.isFocused() ? 1.022f : 1f, reducedMotion);
+            }
+            MainActivity.skipHomeBackdrop();
+            if (mode == WallpaperPlayer.SKIP_PICSUM && nextBackdropRow != null) {
+                TextView st = nextBackdropRow.findViewById(R.id.status);
+                if (st != null) {
+                    st.setText(R.string.wallpaper_picsum_loading);
+                    st.setVisibility(View.VISIBLE);
+                    MAIN.postDelayed(() -> {
+                        if (!closing && !isFinishing() && !isDestroyed() && nextBackdropRow != null) {
+                            TextView s2 = nextBackdropRow.findViewById(R.id.status);
+                            if (s2 != null && !PicsumWallpapers.isInFlight()) {
+                                s2.setVisibility(View.GONE);
+                            }
+                        }
+                    }, 2200L);
+                }
+            }
+        });
+        refreshNextBackdropRow();
         addSettingsRow(settingsDrawer, R.drawable.ic_settings, R.string.tv_settings, 0,
                 SystemSettings.intent(this, Settings.ACTION_SETTINGS));
         addSettingsRow(settingsDrawer, R.drawable.ic_picture, R.string.quick_picture, 0,
@@ -1257,9 +1230,65 @@ public final class QuickSettingsActivity extends Activity {
         }
     }
 
+    private void refreshNextBackdropRow() {
+        if (nextBackdropRow == null) return;
+        int mode = overHome ? MainActivity.homeBackdropSkipMode() : WallpaperPlayer.SKIP_NONE;
+        if (mode == WallpaperPlayer.SKIP_NONE) {
+            nextBackdropRow.setVisibility(View.GONE);
+            return;
+        }
+        ImageView icon = nextBackdropRow.findViewById(R.id.icon);
+        TextView title = nextBackdropRow.findViewById(R.id.title);
+        TextView status = nextBackdropRow.findViewById(R.id.status);
+        int iconRes;
+        int titleRes;
+        switch (mode) {
+            case WallpaperPlayer.SKIP_AERIAL:
+                iconRes = R.drawable.ic_cc_aerial;
+                titleRes = R.string.wallpaper_aerial_next;
+                break;
+            case WallpaperPlayer.SKIP_LOCAL_VIDEO:
+                iconRes = R.drawable.ic_cc_aerial;
+                titleRes = R.string.wallpaper_local_video_next;
+                break;
+            case WallpaperPlayer.SKIP_PICSUM:
+                iconRes = R.drawable.ic_picture;
+                titleRes = R.string.wallpaper_picsum_next;
+                break;
+            case WallpaperPlayer.SKIP_LOCAL_PHOTO:
+            case WallpaperPlayer.SKIP_THEME_WALLPAPER:
+            default:
+                iconRes = R.drawable.ic_picture;
+                titleRes = R.string.wallpaper_local_photo_next;
+                break;
+        }
+        if (icon != null) icon.setImageResource(iconRes);
+        if (title != null) title.setText(titleRes);
+        if (status != null) {
+            if (mode == WallpaperPlayer.SKIP_PICSUM && PicsumWallpapers.isInFlight()) {
+                status.setText(R.string.wallpaper_picsum_loading);
+                status.setVisibility(View.VISIBLE);
+            } else {
+                status.setVisibility(View.GONE);
+            }
+        }
+        nextBackdropRow.setVisibility(View.VISIBLE);
+    }
+
+    @Nullable
+    private View firstVisibleDrawerChild() {
+        if (settingsDrawer == null) return null;
+        for (int i = 0; i < settingsDrawer.getChildCount(); i++) {
+            View c = settingsDrawer.getChildAt(i);
+            if (c.getVisibility() == View.VISIBLE && c.isFocusable()) return c;
+        }
+        return null;
+    }
+
     private void expandSettingsDrawer() {
         cancelSettingsDrawerAnim();
         ensureSettingsDrawerBuilt();
+        refreshNextBackdropRow();
         int targetH = measureSettingsDrawerTargetHeight();
         if (reducedMotion || targetH <= 0) {
             ViewGroup.LayoutParams lp = settingsDrawer.getLayoutParams();
@@ -1273,8 +1302,9 @@ public final class QuickSettingsActivity extends Activity {
             if (settingsDrawer.getChildCount() > 0) {
                 settingsDrawer.post(() -> {
                     ExpressiveGlass.invalidateLiquidPanels(panel);
-                    if (settingsExpanded && settingsDrawer.getChildCount() > 0) {
-                        settingsDrawer.getChildAt(0).requestFocus();
+                    View first = firstVisibleDrawerChild();
+                    if (settingsExpanded && first != null) {
+                        first.requestFocus();
                         scroll.smoothScrollTo(0, settingsDrawer.getTop());
                     }
                 });
@@ -1295,15 +1325,18 @@ public final class QuickSettingsActivity extends Activity {
         settingsDrawer.setAlpha(startH == 0 ? 0f : settingsDrawer.getAlpha());
 
         int count = settingsDrawer.getChildCount();
+        int visIdx = 0;
         for (int i = 0; i < count; i++) {
             View child = settingsDrawer.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
             child.setAlpha(0f);
             child.setTranslationY(-dp(8));
             child.animate().alpha(1f).translationY(0f)
-                    .setStartDelay(i * 22L)
+                    .setStartDelay(visIdx * 22L)
                     .setDuration(210L)
                     .setInterpolator(Motion.easeOutExpo())
                     .start();
+            visIdx++;
         }
 
         final int targetScroll = Math.max(startScroll, settingsDrawer.getTop() > 0 ? settingsDrawer.getTop() : targetH);
@@ -1345,8 +1378,9 @@ public final class QuickSettingsActivity extends Activity {
                 panel.post(() -> {
                     if (closing || !settingsExpanded) return;
                     ExpressiveGlass.invalidateLiquidPanels(panel);
-                    if (settingsDrawer.getChildCount() > 0) {
-                        settingsDrawer.getChildAt(0).requestFocus();
+                    View first = firstVisibleDrawerChild();
+                    if (first != null) {
+                        first.requestFocus();
                         if (scroll != null) scroll.smoothScrollTo(0, settingsDrawer.getTop());
                     }
                     if (focusRing != null) focusRing.refresh();
@@ -1474,9 +1508,7 @@ public final class QuickSettingsActivity extends Activity {
         tileAerial.sub.setText(aerial
                 ? (FeaturePrefs.isAerial4kEnabled(this) ? R.string.cc_aerial_on_4k : R.string.cc_aerial_on)
                 : R.string.cc_aerial_off);
-        if (aerialQuickRow != null) {
-            aerialQuickRow.setVisibility(overHome && MainActivity.isHomeAerialActive() ? View.VISIBLE : View.GONE);
-        }
+        refreshNextBackdropRow();
 
         tileSleepTimer.setActive(false);
         tileBrightness.setActive(false);

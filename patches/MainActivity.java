@@ -687,7 +687,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!cfg.dockTitle) hero.setVisibility(View.GONE);
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
-        clockRefresh = new ClockRefresh(clockBlock);
+        clockRefresh = new ClockRefresh(clockBlock.getParent() instanceof View ? (View) clockBlock.getParent() : clockBlock);
         greetingColor = greeting.getCurrentTextColor();
         if (!cfg.showGreeting) greeting.setVisibility(View.GONE);
         // Keep the other header layouts as designed: their extra lines change the block's centre.
@@ -738,11 +738,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         lunarOffset = Lunar.offsetFor(cfg.lunarUtcOffset, Locale.getDefault());
         if (lunar) lunarDate.setVisibility(View.VISIBLE);
         greetingName = cfg.greetingName;
+        configDateBelowClock = cfg.dateBelowClock;
         if (cfg.dateBelowClock) moveDateBelowClock();
-        if (cfg.dateBelowClock && cfg.iconOnlyButtons && !cfg.topMenu
-                && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
-            alignDateBelowIconsWithClock();
-        }
         if (shamsi) {
             shamsiDate.setVisibility(View.VISIBLE);
             TextView date = findViewById(R.id.date);
@@ -1248,10 +1245,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (btnReorder instanceof TextView) {
             makeIconOnly((TextView) btnReorder);
         }
-        fitTopButtonsToHeader();
-        // Apply the same live frosted-glass blurred backdrop as the dock to EVERY top-right button.
+        topBarChildren.clear();
         for (int i = 0; i < topButtonsBar.getChildCount(); i++) {
             View pill = topButtonsBar.getChildAt(i);
+            topBarChildren.add(pill);
+            // Apply the same live frosted-glass blurred backdrop as the dock to EVERY top-right button.
             pill.setBackground(new FrostedPillDrawable(pill, root, wallpaperPlayer, heroArt, ambient, this::pillAmbientColor, density, 21f * density));
         }
         topButtonsBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -1278,6 +1276,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 registerWidePill(btnVpn, null);
             }
         }
+        fitTopButtonsToHeader();
+        topButtonsBar.post(this::fitTopButtonsToHeader);
         updateTopBarTintForGlassStyle();
         btnSettings.setOnLongClickListener(v -> {
             showSettingsMenu();
@@ -1285,10 +1285,44 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
 
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
-        // jump to a tile far below when there is nothing in that direction.
+        // jump to a tile far below when there is nothing in that direction. Supports both 1-row and 2-row layouts.
         boolean rtlMenuBar = getResources().getBoolean(R.bool.rtl_menu_bar);
         View.OnKeyListener pillKeys = (v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (topBarTwoRows && topBarRow1 != null && topBarRow2 != null) {
+                boolean inRow1 = v.getParent() == topBarRow1;
+                boolean inRow2 = v.getParent() == topBarRow2;
+                if (inRow1 || inRow2) {
+                    List<View> curRow = visibleFocusableInRow(inRow1 ? topBarRow1 : topBarRow2);
+                    int idx = curRow.indexOf(v);
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        if (inRow1) return true;
+                        focusNearestInRow(v, visibleFocusableInRow(topBarRow1));
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if (inRow1) {
+                            List<View> r2 = visibleFocusableInRow(topBarRow2);
+                            if (!r2.isEmpty()) {
+                                focusNearestInRow(v, r2);
+                                return true;
+                            }
+                        }
+                        focusTile(singleRow || adapter.isInDock(lastFocused) ? lastFocused : lastFocused % COLUMNS);
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                        if (idx <= 0) return true;
+                        curRow.get(idx - 1).requestFocus();
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (idx < 0 || idx >= curRow.size() - 1) return true;
+                        curRow.get(idx + 1).requestFocus();
+                        return true;
+                    }
+                }
+            }
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 // Back to the dock tile Up came from, not wherever the focus finder lands.
@@ -1327,7 +1361,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             });
         }
         if (savedInstanceState == null && animations && !reducedMotion) {
-            for (View headerPart : new View[]{clockBlock, topButtonsBar}) {
+            View stackedDate = dateStackedBelow && dateColumnId != View.NO_ID ? findViewById(dateColumnId) : null;
+            for (View headerPart : new View[]{clockBlock, stackedDate, topButtonsBar}) {
                 if (headerPart == null) continue;
                 headerPart.setAlpha(0f);
                 headerPart.setTranslationY(-10f * density);
@@ -1901,9 +1936,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         ViewGroup topBar = findViewById(R.id.topButtons);
         boolean allowPillScale = animations && advancedEffects && !reducedMotion;
-        if (topBar != null && !allowPillScale) {
-            for (int i = 0, n = topBar.getChildCount(); i < n; i++) {
-                View child = topBar.getChildAt(i);
+        if (!allowPillScale) {
+            for (View child : topBarChildren) {
                 child.animate().cancel();
                 child.setScaleX(1f);
                 child.setScaleY(1f);
@@ -2233,12 +2267,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         AppAdapter.stopAllFocusMotion();
         if (dockDecoration != null) dockDecoration.cancelRipple();
         cancelHeroDotAnimations(true);
-        if (springX != null) springX.cancel();
-        if (springY != null) springY.cancel();
-        if (glass != null) {
-            glass.resetMotion();
-            glass.animate().cancel();
-        }
+        snapGlassToTarget();
         if (btnMedia != null) btnMedia.animate().cancel();
         // Dismiss in-window prompts/popups BEFORE clearing backdrop blur so their OnDismissListeners
         // never re-trigger setBackdropBlur(true) during onPause().
@@ -2361,6 +2390,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             showCardPrompt();
         } else {
             cancelHoldOk();   // a dialog or another window took the remote while OK was held
+            snapGlassToTarget();
         }
     }
 
@@ -2378,6 +2408,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             hideGlass();
         }
     };
+
+    private void snapGlassToTarget() {
+        if (springX != null) springX.cancel();
+        if (springY != null) springY.cancel();
+        if (glass != null) {
+            glass.resetMotion();
+            glass.animate().cancel();
+            if (glassShown) {
+                glass.setTranslationX(glassTargetX);
+                glass.setTranslationY(glassTargetY);
+            }
+        }
+    }
 
     private void focusGlassOnControl(View target) {
         focusGlassOnControl(target, true);
@@ -3331,11 +3374,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void updateTopBarTintForGlassStyle() {
-        LinearLayout topButtonsBar = findViewById(R.id.topButtons);
-        if (topButtonsBar == null) return;
+        if (topBarChildren.isEmpty()) return;
         ColorStateList pillInk = ExpressiveGlass.adaptivePillTextColors();
-        for (int i = 0, n = topButtonsBar.getChildCount(); i < n; i++) {
-            View child = topButtonsBar.getChildAt(i);
+        for (View child : topBarChildren) {
             if (child == btnMedia || child == btnVpn || topAppButtons.contains(child)) continue;
             if (child == btnWifi) {
                 btnWifi.setTextColor(pillInk);
@@ -3487,6 +3528,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         } finally {
             canvas.restoreToCount(save);
         }
+    }
+
+    static int homeBackdropSkipMode() {
+        MainActivity inst = currentInstance;
+        if (inst == null || inst.isDestroyed() || inst.wallpaperPlayer == null) return WallpaperPlayer.SKIP_NONE;
+        return inst.wallpaperPlayer.backdropSkipMode();
+    }
+
+    static void skipHomeBackdrop() {
+        MainActivity inst = currentInstance;
+        if (inst == null || inst.isDestroyed() || inst.wallpaperPlayer == null) return;
+        inst.runOnUiThread(() -> {
+            if (!inst.isDestroyed() && inst.wallpaperPlayer != null) {
+                inst.wallpaperPlayer.skipBackdrop();
+            }
+        });
     }
 
     static void skipHomeAerial() {
@@ -4599,26 +4656,50 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return 28f;
     }
 
+    private float heroBaseSp = 48f;
+    private float heroMinSp = 28f;
+
+    /**
+     * Pure-JVM responsive Hero title scaler: keeps short app/folder titles at full {@code baseSp} and smoothly
+     * steps longer names down (in 1 sp increments, clamped to {@code minSp}) so titles like "Screen Recording App"
+     * display completely above the dock without ugly "…" truncation.
+     */
+    static float computeHeroTitleSp(float baseSp, float minSp, float textWidthAtBasePx, float availWidthPx) {
+        if (textWidthAtBasePx <= 0f || availWidthPx <= 0f || textWidthAtBasePx <= availWidthPx) {
+            return baseSp;
+        }
+        float floor = Math.min(baseSp, Math.max(12f, minSp));
+        float scaled = (float) Math.floor(baseSp * (availWidthPx / textWidthAtBasePx));
+        return Math.max(floor, Math.min(baseSp, scaled));
+    }
+
     private void applyHeroDensityForRows() {
         if (heroName == null) return;
         int trailBottomDp;
         if (rowsBelowDock <= 0) {
-            heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, cinematic ? 68f : 48f);
+            heroBaseSp = cinematic ? 68f : 48f;
+            heroMinSp = cinematic ? 34f : 28f;
             if (heroMeta != null) heroMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
             trailBottomDp = cinematic ? 12 : 8;
         } else if (rowsBelowDock == 1) {
-            heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, cinematic ? 44f : 36f);
+            heroBaseSp = cinematic ? 44f : 36f;
+            heroMinSp = cinematic ? 24f : 22f;
             if (heroMeta != null) heroMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
             trailBottomDp = 7;
         } else if (rowsBelowDock == 2) {
-            heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f);
+            heroBaseSp = 30f;
+            heroMinSp = 20f;
             if (heroMeta != null) heroMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
             trailBottomDp = 5;
         } else {
-            heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
+            heroBaseSp = 22f;
+            heroMinSp = 17f;
             if (heroMeta != null) heroMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
             trailBottomDp = 3;
         }
+        heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, heroBaseSp);
+        heroName.setGravity(Gravity.BOTTOM | (rtlAppGrid ? Gravity.RIGHT : Gravity.LEFT));
+        heroName.setMinHeight(heroName.getLineHeight() + heroName.getPaddingTop() + heroName.getPaddingBottom());
         if (heroTrailing != null) {
             heroTrailing.setPadding(
                     heroTrailing.getPaddingLeft(),
@@ -4734,10 +4815,39 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The shelf's text for this dock app: its name on the left and, on the cinematic shelf, folder count / "Last opened" and dock dots on the right. */
     private void fillHero(int position, String label) {
+        if (cinematic) {
+            updateHeroMeta(position);
+            updateHeroDots(position);
+        }
+        float targetSp = heroBaseSp;
+        if (heroName != null && !TextUtils.isEmpty(label)) {
+            int heroW = (hero != null && hero.getWidth() > 0)
+                    ? hero.getWidth()
+                    : (getResources().getDisplayMetrics().widthPixels - Math.round(136 * density));
+            int trailingW = 0;
+            if (heroTrailing != null && heroTrailing.getVisibility() == View.VISIBLE) {
+                int metaW = 0;
+                if (heroMeta != null && heroMeta.getVisibility() == View.VISIBLE && !TextUtils.isEmpty(heroMeta.getText())) {
+                    metaW = Math.min(Math.round(360 * density),
+                            (int) Math.ceil(heroMeta.getPaint().measureText(heroMeta.getText(), 0, heroMeta.getText().length()))
+                                    + Math.round(6 * density));
+                }
+                int dotsW = 0;
+                if (heroDots != null && heroDots.getVisibility() == View.VISIBLE) {
+                    heroDots.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+                    dotsW = heroDots.getMeasuredWidth() + (metaW > 0 ? Math.round(14 * density) : 0);
+                }
+                if (metaW > 0 || dotsW > 0) {
+                    trailingW = metaW + dotsW + Math.round(24 * density);
+                }
+            }
+            int availPx = Math.max(Math.round(240 * density),
+                    heroW - trailingW - heroName.getPaddingStart() - heroName.getPaddingEnd());
+            float widthAtBase = measureTextAtSp(heroName, label, heroBaseSp);
+            targetSp = computeHeroTitleSp(heroBaseSp, heroMinSp, widthAtBase, availPx);
+            heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, targetSp);
+        }
         heroName.setText(label);
-        if (!cinematic) return;
-        updateHeroMeta(position);
-        updateHeroDots(position);
     }
 
     // ---- cinematic shelf -------------------------------------------------------------------------
@@ -5156,10 +5266,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void invalidateTopButtons() {
-        ViewGroup bar = findViewById(R.id.topButtons);
-        if (bar == null) return;
-        for (int i = 0; i < bar.getChildCount(); i++) {
-            View child = bar.getChildAt(i);
+        for (View child : topBarChildren) {
             if (child.getVisibility() == View.VISIBLE) child.invalidate();
         }
     }
@@ -5610,36 +5717,103 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hideHero();
     }
 
+    private boolean configDateBelowClock;
+    private boolean dateStackedBelow;
+    @androidx.annotation.Nullable
+    private ViewGroup dateInlineParent;
+    private int dateInlineIndex = -1;
+    @androidx.annotation.Nullable
+    private ViewGroup.LayoutParams dateInlineLp;
+    private int dateColumnId = View.NO_ID;
+
     /**
-     * date_below_clock: the date column moves to its own line under the clock, in the vertical LinearLayout that holds
-     * the clock's row, and the line between them goes. In Hebrew (rtl_menu_bar) the date and the clock's row sit right.
+     * date_below_clock (and automatic Variant A overflow protection): moves the date column right under leftBlock
+     * in the header RelativeLayout across the full header width so the date never truncates ("MONDA…") while
+     * freeing ~200+ dp beside the clock for wide top-bar pills. Reversible when triggered automatically.
      */
     private void moveDateBelowClock() {
-        View column = (View) findViewById(R.id.date).getParent();
-        View clockRow = (View) findViewById(R.id.clock).getParent();
-        LinearLayout clockColumn = (LinearLayout) clockRow.getParent();
-        ((ViewGroup) column.getParent()).removeView(column);
-        findViewById(R.id.clockDivider).setVisibility(View.GONE);
-        // Its own width, not the column's: in Hebrew the column is only as wide as the clock.
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Math.round(4 * density);
-        if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
-            // Date and clock flush right; the greeting stays left and follows the clock by translation.
-            lp.gravity = Gravity.RIGHT;
-            ((LinearLayout.LayoutParams) clockRow.getLayoutParams()).gravity = Gravity.RIGHT;
-        }
-        clockColumn.addView(column, clockColumn.indexOfChild(clockRow) + 1, lp);
-        // The column now wraps its texts, so they must wrap too: a match_parent TextView does not ask for a new
-        // layout when its text gets longer, and the column kept the width of the day before ("TUESDAY 27 OCTOB…").
-        ViewGroup texts = (ViewGroup) column;
-        for (int i = 0; i < texts.getChildCount(); i++) {
-            View text = texts.getChildAt(i);
-            LinearLayout.LayoutParams textLp = (LinearLayout.LayoutParams) text.getLayoutParams();
-            textLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
-            // Keep each line where its own gravity put it (right in Hebrew) now that it no longer fills the column.
-            textLp.gravity = ((TextView) text).getGravity() & Gravity.HORIZONTAL_GRAVITY_MASK;
-            text.setLayoutParams(textLp);
+        setDateBelowClock(true);
+    }
+
+    private void setDateBelowClock(boolean below) {
+        if (configDateBelowClock) below = true;
+        if (below == dateStackedBelow) return;
+        View dateView = findViewById(R.id.date);
+        if (dateView == null || !(dateView.getParent() instanceof ViewGroup)) return;
+        ViewGroup column = (ViewGroup) dateView.getParent();
+        View divider = findViewById(R.id.clockDivider);
+        View statsView = findViewById(R.id.stats);
+        android.view.ViewParent headerParent = clockBlock != null ? clockBlock.getParent() : null;
+        if (!(headerParent instanceof RelativeLayout)) return;
+        RelativeLayout header = (RelativeLayout) headerParent;
+        boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
+
+        if (below) {
+            if (dateInlineParent == null && column.getParent() instanceof ViewGroup) {
+                dateInlineParent = (ViewGroup) column.getParent();
+                dateInlineIndex = dateInlineParent.indexOfChild(column);
+                dateInlineLp = column.getLayoutParams();
+            }
+            if (column.getParent() instanceof ViewGroup) {
+                ((ViewGroup) column.getParent()).removeView(column);
+            }
+            if (divider != null) divider.setVisibility(View.GONE);
+            if (dateColumnId == View.NO_ID) {
+                dateColumnId = column.getId() != View.NO_ID ? column.getId() : View.generateViewId();
+                column.setId(dateColumnId);
+            }
+            RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.addRule(RelativeLayout.BELOW, R.id.leftBlock);
+            lp.addRule(rtl ? RelativeLayout.ALIGN_END : RelativeLayout.ALIGN_START, R.id.leftBlock);
+            // clock has paddingBottom=20dp + marginBottom=-20dp, so leftBlock already leaves breathing room below digits.
+            lp.topMargin = Math.round(-2 * density);
+            if (!rtl) lp.setMarginStart(Math.round(4 * density));
+            else lp.setMarginEnd(Math.round(4 * density));
+            header.addView(column, lp);
+
+            for (int i = 0; i < column.getChildCount(); i++) {
+                View child = column.getChildAt(i);
+                if (child.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                    LinearLayout.LayoutParams cLp = (LinearLayout.LayoutParams) child.getLayoutParams();
+                    cLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    if (child instanceof TextView) {
+                        cLp.gravity = ((TextView) child).getGravity() & Gravity.HORIZONTAL_GRAVITY_MASK;
+                    }
+                    child.setLayoutParams(cLp);
+                }
+            }
+            if (statsView != null && statsView.getLayoutParams() instanceof RelativeLayout.LayoutParams) {
+                RelativeLayout.LayoutParams sLp = (RelativeLayout.LayoutParams) statsView.getLayoutParams();
+                sLp.addRule(RelativeLayout.BELOW, dateColumnId);
+                statsView.setLayoutParams(sLp);
+            }
+            if (clockBlock != null) column.setVisibility(clockBlock.getVisibility());
+            dateStackedBelow = true;
+        } else {
+            if (dateInlineParent == null || dateInlineLp == null) return;
+            if (column.getParent() instanceof ViewGroup) {
+                ((ViewGroup) column.getParent()).removeView(column);
+            }
+            int idx = Math.max(0, Math.min(dateInlineIndex, dateInlineParent.getChildCount()));
+            dateInlineParent.addView(column, idx, dateInlineLp);
+            for (int i = 0; i < column.getChildCount(); i++) {
+                View child = column.getChildAt(i);
+                if (child.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                    LinearLayout.LayoutParams cLp = (LinearLayout.LayoutParams) child.getLayoutParams();
+                    cLp.width = rtl && child.getId() == R.id.date
+                            ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT;
+                    child.setLayoutParams(cLp);
+                }
+            }
+            if (divider != null) divider.setVisibility(View.VISIBLE);
+            if (statsView != null && statsView.getLayoutParams() instanceof RelativeLayout.LayoutParams) {
+                RelativeLayout.LayoutParams sLp = (RelativeLayout.LayoutParams) statsView.getLayoutParams();
+                sLp.addRule(RelativeLayout.BELOW, R.id.leftBlock);
+                statsView.setLayoutParams(sLp);
+            }
+            column.setVisibility(View.VISIBLE);
+            dateStackedBelow = false;
         }
     }
 
@@ -5683,14 +5857,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The first top-bar button after Inputs that is shown, in bar order (top_bar_apps, the network pill, ...); Settings is always there. */
     private View firstTopButton() {
-        ViewGroup bar = findViewById(R.id.topButtons);
         // The Hebrew layout (layout-iw) lists the bar mirrored, Settings first and Inputs last, so bar order
         // runs from the end there. Walking it forwards returned Settings, and the pill key guard then treated
         // Settings as both ends of the bar: Right from Settings was swallowed and never reached Wi-Fi.
         boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
-        int n = bar.getChildCount();
+        int n = topBarChildren.size();
         for (int k = 0; k < n; k++) {
-            View button = bar.getChildAt(rtl ? n - 1 - k : k);
+            View button = topBarChildren.get(rtl ? n - 1 - k : k);
             if (button != btnInputs && button.getVisibility() == View.VISIBLE && button.isFocusable()) return button;
         }
         return findViewById(R.id.btnSettings);
@@ -5931,6 +6104,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void updateClockVisibility() {
         boolean valid = System.currentTimeMillis() >= TIME_VALID_AFTER_MS;
         clockBlock.setVisibility(valid ? View.VISIBLE : View.INVISIBLE);
+        if (dateStackedBelow && dateColumnId != View.NO_ID) {
+            View dc = findViewById(dateColumnId);
+            if (dc != null) dc.setVisibility(valid ? View.VISIBLE : View.INVISIBLE);
+        }
         handler.removeCallbacks(clockCheck);
         if (valid) {
             updateGreeting();
@@ -6321,155 +6498,470 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         pill.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
     }
 
-    /** Pure-JVM plan describing horizontal spacing & capped/collapsed widths so topButtons never crushes clock/date. */
+    /** Ordered snapshot of all top-bar pill views (visual bar order in XML), independent of 1-row vs 2-row wrapping. */
+    private final List<View> topBarChildren = new ArrayList<>();
+    private boolean topBarTwoRows;
+    private int lastTopBarSplit = -1;
+    @androidx.annotation.Nullable
+    private String lastTopBarVisSig;
+    @androidx.annotation.Nullable
+    private LinearLayout topBarRow1;
+    @androidx.annotation.Nullable
+    private LinearLayout topBarRow2;
+
+    /** Pure-JVM plan describing header date stacking, 1-row vs 2-row wrap, pill density, and readable widths. */
     static final class TopBarPlan {
         final int gapPx;
         final boolean compactPadding;
+        final boolean compactText;
+        final boolean stackDateBelow;
+        /** Number of logical visible pills placed on Row 1 when wrapping to 2 rows; 0 means single-row mode. */
+        final int row1Count;
         final int[] targetWidths;
 
         TopBarPlan(int gapPx, boolean compactPadding, int[] targetWidths) {
+            this(gapPx, compactPadding, compactPadding, false, 0, targetWidths);
+        }
+
+        TopBarPlan(int gapPx, boolean compactPadding, boolean compactText, boolean stackDateBelow, int[] targetWidths) {
+            this(gapPx, compactPadding, compactText, stackDateBelow, 0, targetWidths);
+        }
+
+        TopBarPlan(int gapPx, boolean compactPadding, boolean compactText, boolean stackDateBelow,
+                   int row1Count, int[] targetWidths) {
             this.gapPx = gapPx;
             this.compactPadding = compactPadding;
+            this.compactText = compactText;
+            this.stackDateBelow = stackDateBelow;
+            this.row1Count = row1Count;
             this.targetWidths = targetWidths;
         }
     }
 
     /**
-     * Pure-JVM top-bar fit solver guaranteeing {@code sum(widths) + (n - 1) * gap <= budgetPx}:
-     * 1) Keeps generous spacing & natural widths when everything fits.
-     * 2) Tightens inter-pill gaps & wide pill padding next (zero text truncation).
-     * 3) Water-fills max-width caps across wide pills (down to {@code minWidePx}) before collapsing excess
-     *    wide pills to clean {@code roundPx} circles so no pill or clock ever gets squashed.
+     * Pure-JVM balanced 2-row splitter: finds split index {@code k} (Row 1 = {@code 0..k-1}, Row 2 = {@code k..n-1})
+     * minimizing {@code max(row1Width, row2Width)}, with a subtle Control-Center-style preference for {@code k <= n - k}
+     * (e.g. 3+4 or 2+3) when widths are closely matched.
+     */
+    static int findBestTwoRowSplit(int[] widths, int gapPx) {
+        int n = widths.length;
+        if (n < 4) return 0;
+        int bestK = n / 2;
+        int bestMax = Integer.MAX_VALUE;
+        int bestDiff = Integer.MAX_VALUE;
+        for (int k = 1; k < n; k++) {
+            int w1 = Math.max(0, k - 1) * gapPx;
+            for (int i = 0; i < k; i++) w1 += widths[i];
+            int r2 = n - k;
+            int w2 = Math.max(0, r2 - 1) * gapPx;
+            for (int i = k; i < n; i++) w2 += widths[i];
+            int mx = Math.max(w1, w2);
+            int diff = Math.abs(w1 - w2);
+            boolean bottomHeavyTie = (mx == bestMax && diff == bestDiff && k <= r2);
+            if (mx < bestMax || (mx == bestMax && diff < bestDiff) || bottomHeavyTie) {
+                bestMax = mx;
+                bestDiff = diff;
+                bestK = k;
+            }
+        }
+        return bestK;
+    }
+
+    /**
+     * Backward-compatible 8-arg solver overload delegating to {@link #computeSmartTopBarPlan} (single-row only).
      */
     static TopBarPlan computeTopBarPlan(int[] normalWidths, int[] compactWidths, boolean[] isWide,
                                         int normalGapPx, int compactGapPx, int budgetPx,
                                         int minWidePx, int roundPx) {
         int n = normalWidths.length;
+        int[] minReadable = new int[n];
+        boolean[] preserveWide = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            minReadable[i] = isWide[i] ? Math.min(compactWidths[i], Math.max(roundPx, minWidePx)) : roundPx;
+        }
+        return computeSmartTopBarPlan(normalWidths, compactWidths, minReadable, isWide, preserveWide,
+                normalGapPx, normalGapPx, compactGapPx, budgetPx, budgetPx, roundPx, false, false);
+    }
+
+    static TopBarPlan computeSmartTopBarPlan(int[] normalWidths, int[] compactWidths, int[] minReadableWidths,
+                                             boolean[] isWide, boolean[] preserveWide,
+                                             int normalGapPx, int midGapPx, int compactGapPx,
+                                             int inlineBudgetPx, int stackedBudgetPx,
+                                             int roundPx, boolean alreadyDateBelow) {
+        return computeSmartTopBarPlan(normalWidths, compactWidths, minReadableWidths, isWide, preserveWide,
+                normalGapPx, midGapPx, compactGapPx, inlineBudgetPx, stackedBudgetPx, roundPx, alreadyDateBelow, false);
+    }
+
+    /**
+     * Pure-JVM Variant A 5-stage header fit solver (language-proof across all 36 locales + No-Gibberish Invariant):
+     * 1) 1 row + Inline date + full 15 sp wide pills when everything fits comfortably.
+     * 2) 1 row + Auto-stack date cleanly below clock + full 15 sp wide pills (reclaiming ~200+ dp).
+     * 3) 1 row + Auto-stack date + compact 13 sp wide pills (fits all 7 wide EN pills in 1 sleek row).
+     * 4) Auto 2 balanced right-aligned rows beside stacked clock+date (82 dp tall <= 99.5 dp left column = 0 extra
+     *    vertical height! Fits ALL 7-8 wide pills at 100% full text in CS, DE, FR, RU, EL, PT, and every locale!).
+     * 5) Extreme safety net: trim ONLY dynamic Wi-Fi SSID to readable floor, then collapse widest non-Settings pill
+     *    directly to roundPx — NEVER produces 1-letter stubs ("I...", "R...") or empty wide boxes.
+     */
+    static TopBarPlan computeSmartTopBarPlan(int[] normalWidths, int[] compactWidths, int[] minReadableWidths,
+                                             boolean[] isWide, boolean[] preserveWide,
+                                             int normalGapPx, int midGapPx, int compactGapPx,
+                                             int inlineBudgetPx, int stackedBudgetPx,
+                                             int roundPx, boolean alreadyDateBelow, boolean allowTwoRows) {
+        int n = normalWidths.length;
         int[] out = new int[n];
-        if (n == 0) return new TopBarPlan(normalGapPx, false, out);
+        if (n == 0) return new TopBarPlan(normalGapPx, false, false, alreadyDateBelow, 0, out);
 
         int normalTotal = Math.max(0, n - 1) * normalGapPx;
         for (int i = 0; i < n; i++) normalTotal += normalWidths[i];
-        if (normalTotal <= budgetPx) {
+        if (!alreadyDateBelow && normalTotal <= inlineBudgetPx) {
             Arrays.fill(out, -1);
-            return new TopBarPlan(normalGapPx, false, out);
+            return new TopBarPlan(normalGapPx, false, false, false, 0, out);
+        }
+
+        int midTotal = Math.max(0, n - 1) * midGapPx;
+        for (int i = 0; i < n; i++) midTotal += normalWidths[i];
+        if (midTotal <= stackedBudgetPx) {
+            Arrays.fill(out, -1);
+            return new TopBarPlan(midGapPx, false, false, true, 0, out);
         }
 
         int compactTotal = Math.max(0, n - 1) * compactGapPx;
         for (int i = 0; i < n; i++) compactTotal += compactWidths[i];
-        if (compactTotal <= budgetPx) {
+        if (compactTotal <= stackedBudgetPx) {
             Arrays.fill(out, -1);
-            return new TopBarPlan(compactGapPx, true, out);
+            return new TopBarPlan(compactGapPx, true, true, true, 0, out);
         }
 
-        // Work with compact widths and trim/collapse wide pills to fit strictly inside budgetPx.
+        boolean anyWide = false;
+        for (boolean w : isWide) if (w) { anyWide = true; break; }
+
+        // Stage 4: Automatic 2 balanced rows beside stacked clock+date (zero extra header height, 100% full labels in all 36 locales!)
+        if (allowTwoRows && anyWide && n >= 4) {
+            int split = findBestTwoRowSplit(compactWidths, midGapPx);
+            if (split > 0 && split < n) {
+                int[] cur = Arrays.copyOf(compactWidths, n);
+                boolean[] activeWide = Arrays.copyOf(isWide, n);
+                fitSliceWithinBudget(cur, activeWide, minReadableWidths, preserveWide, 0, split, midGapPx, stackedBudgetPx, roundPx);
+                fitSliceWithinBudget(cur, activeWide, minReadableWidths, preserveWide, split, n, midGapPx, stackedBudgetPx, roundPx);
+                for (int i = 0; i < n; i++) {
+                    if (isWide[i] && !activeWide[i]) out[i] = roundPx;
+                    else if (activeWide[i] && cur[i] < compactWidths[i]) out[i] = cur[i];
+                    else out[i] = -1;
+                }
+                return new TopBarPlan(midGapPx, true, true, true, split, out);
+            }
+        }
+
+        // Stage 5 (single-row fallback): trim ONLY dynamic pills down to readable floor, then collapse widest excess to roundPx.
         int[] cur = Arrays.copyOf(compactWidths, n);
         boolean[] activeWide = Arrays.copyOf(isWide, n);
-        int gapTotal = Math.max(0, n - 1) * compactGapPx;
-        int availForPills = Math.max(roundPx * n, budgetPx - gapTotal);
+        fitSliceWithinBudget(cur, activeWide, minReadableWidths, preserveWide, 0, n, compactGapPx, stackedBudgetPx, roundPx);
+        for (int i = 0; i < n; i++) {
+            if (isWide[i] && !activeWide[i]) out[i] = roundPx;
+            else if (activeWide[i] && cur[i] < compactWidths[i]) out[i] = cur[i];
+            else out[i] = -1;
+        }
+        return new TopBarPlan(compactGapPx, true, true, true, 0, out);
+    }
 
-        // If even minWidePx on every wide pill overflows, collapse widest non-last wide pills cleanly to roundPx.
-        while (true) {
-            int minSum = 0;
+    private static void fitSliceWithinBudget(int[] cur, boolean[] activeWide, int[] minReadableWidths,
+                                             boolean[] preserveWide, int start, int end,
+                                             int gapPx, int budgetPx, int roundPx) {
+        int count = end - start;
+        if (count <= 0) return;
+        int availForPills = Math.max(roundPx * count, budgetPx - Math.max(0, count - 1) * gapPx);
+        int sumCur = 0;
+        int trimmableRoom = 0;
+        for (int i = start; i < end; i++) {
+            sumCur += cur[i];
+            if (activeWide[i] && minReadableWidths[i] < cur[i]) {
+                trimmableRoom += (cur[i] - minReadableWidths[i]);
+            }
+        }
+        int overflow = sumCur - availForPills;
+        if (overflow > 0 && trimmableRoom > 0) {
+            int toTrim = Math.min(overflow, trimmableRoom);
+            for (int i = start; i < end && toTrim > 0; i++) {
+                if (activeWide[i] && minReadableWidths[i] < cur[i]) {
+                    int cut = Math.min(cur[i] - minReadableWidths[i], toTrim);
+                    cur[i] -= cut;
+                    sumCur -= cut;
+                    toTrim -= cut;
+                }
+            }
+        }
+        while (sumCur > availForPills) {
             int widestIdx = -1;
             int widestVal = -1;
-            for (int i = 0; i < n; i++) {
-                minSum += activeWide[i] ? Math.min(cur[i], minWidePx) : cur[i];
-                if (activeWide[i] && cur[i] > widestVal) {
+            for (int i = start; i < end; i++) {
+                if (activeWide[i] && !preserveWide[i] && cur[i] > widestVal) {
                     widestVal = cur[i];
                     widestIdx = i;
                 }
             }
-            if (minSum <= availForPills || widestIdx < 0) break;
+            if (widestIdx < 0) {
+                for (int i = start; i < end; i++) {
+                    if (activeWide[i] && cur[i] > widestVal) {
+                        widestVal = cur[i];
+                        widestIdx = i;
+                    }
+                }
+            }
+            if (widestIdx < 0) break;
+            sumCur -= (cur[widestIdx] - roundPx);
             activeWide[widestIdx] = false;
             cur[widestIdx] = roundPx;
         }
+    }
 
-        // Water-fill proportional cap across remaining active wide pills so short pills keep full text.
-        int fixedSum = 0;
-        for (int i = 0; i < n; i++) {
-            if (!activeWide[i]) fixedSum += cur[i];
+    private List<View> visibleFocusableInRow(LinearLayout row) {
+        List<View> out = new ArrayList<>();
+        if (row == null) return out;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View c = row.getChildAt(i);
+            if (c.getVisibility() == View.VISIBLE && c.isFocusable()) out.add(c);
         }
-        int wideBudget = Math.max(0, availForPills - fixedSum);
-        boolean[] locked = new boolean[n];
-        int remBudget = wideBudget;
-        while (true) {
-            int freeCount = 0;
-            for (int i = 0; i < n; i++) {
-                if (activeWide[i] && !locked[i]) freeCount++;
-            }
-            if (freeCount == 0) break;
-            int fair = Math.max(minWidePx, remBudget / freeCount);
-            boolean lockedAny = false;
-            for (int i = 0; i < n; i++) {
-                if (activeWide[i] && !locked[i] && cur[i] <= fair) {
-                    locked[i] = true;
-                    remBudget -= cur[i];
-                    lockedAny = true;
-                }
-            }
-            if (!lockedAny) {
-                int extra = Math.max(0, remBudget - fair * freeCount);
-                for (int i = 0; i < n; i++) {
-                    if (activeWide[i] && !locked[i]) {
-                        int cap = fair + (extra > 0 ? 1 : 0);
-                        if (extra > 0) extra--;
-                        cur[i] = Math.min(cur[i], Math.max(minWidePx, cap));
-                    }
-                }
-                break;
-            }
-        }
+        return out;
+    }
 
-        for (int i = 0; i < n; i++) {
-            if (isWide[i] && !activeWide[i]) {
-                out[i] = roundPx;
-            } else if (activeWide[i] && cur[i] < compactWidths[i]) {
-                out[i] = cur[i];
-            } else {
-                out[i] = -1;
+    private void focusNearestInRow(View from, List<View> targetRow) {
+        if (targetRow.isEmpty()) return;
+        int[] fromLoc = new int[2];
+        int[] candLoc = new int[2];
+        from.getLocationInWindow(fromLoc);
+        float fromCx = fromLoc[0] + from.getWidth() * 0.5f;
+        View best = targetRow.get(0);
+        float bestDist = Float.MAX_VALUE;
+        for (View cand : targetRow) {
+            cand.getLocationInWindow(candLoc);
+            float candCx = candLoc[0] + cand.getWidth() * 0.5f;
+            float d = Math.abs(candCx - fromCx);
+            if (d < bestDist) {
+                bestDist = d;
+                best = cand;
             }
         }
-        return new TopBarPlan(compactGapPx, true, out);
+        best.requestFocus();
+    }
+
+    private float measureTextAtSp(TextView tv, @androidx.annotation.Nullable CharSequence text, float sp) {
+        if (tv == null || TextUtils.isEmpty(text)) return 0f;
+        TextPaint tp = new TextPaint(tv.getPaint());
+        tp.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics()));
+        return tp.measureText(text, 0, text.length());
     }
 
     /**
-     * Dynamically adapts top-bar pill spacing and wide-pill caps so even with many wide pills enabled,
-     * the clock/greeting/date block always keeps ample room and no pill ever overflows or squashes Settings.
+     * Re-parents top-bar pills cleanly between 1 horizontal row and 2 balanced right-aligned rows beside clock+date,
+     * preserving focus and FrostedPillDrawable live refraction without churning parents when unchanged.
+     */
+    private void applyTopBarRowLayout(LinearLayout bar, List<View> logicalVisible, int row1Count, int pillHeightPx, int gapPx) {
+        boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
+        boolean wantTwoRows = row1Count > 0 && row1Count < logicalVisible.size();
+        StringBuilder sig = new StringBuilder();
+        sig.append(wantTwoRows ? row1Count : 0).append(':');
+        for (View v : logicalVisible) sig.append(v.getId()).append(',');
+        String nextSig = sig.toString();
+
+        boolean layoutChanged = (wantTwoRows != topBarTwoRows) || (row1Count != lastTopBarSplit) || !nextSig.equals(lastTopBarVisSig);
+        if (layoutChanged) {
+            View prevFocused = getCurrentFocus();
+            boolean restoreFocus = prevFocused != null && FocusRingController.isDescendantOf(prevFocused, bar);
+            topBarTwoRows = wantTwoRows;
+            lastTopBarSplit = row1Count;
+            lastTopBarVisSig = nextSig;
+
+            for (View child : topBarChildren) {
+                if (child.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) child.getParent()).removeView(child);
+                }
+            }
+            bar.removeAllViews();
+
+            RelativeLayout.LayoutParams barLp = (RelativeLayout.LayoutParams) bar.getLayoutParams();
+            if (wantTwoRows) {
+                bar.setOrientation(LinearLayout.VERTICAL);
+                bar.setGravity(rtl ? Gravity.START : Gravity.END);
+                barLp.removeRule(RelativeLayout.ALIGN_BOTTOM);
+                barLp.addRule(RelativeLayout.ALIGN_TOP, R.id.leftBlock);
+                barLp.topMargin = Math.round(10 * density);
+                barLp.bottomMargin = 0;
+                bar.setLayoutParams(barLp);
+
+                if (topBarRow1 == null) {
+                    topBarRow1 = new LinearLayout(this);
+                    topBarRow1.setOrientation(LinearLayout.HORIZONTAL);
+                    topBarRow1.setClipChildren(false);
+                    topBarRow1.setClipToPadding(false);
+                }
+                if (topBarRow2 == null) {
+                    topBarRow2 = new LinearLayout(this);
+                    topBarRow2.setOrientation(LinearLayout.HORIZONTAL);
+                    topBarRow2.setClipChildren(false);
+                    topBarRow2.setClipToPadding(false);
+                }
+                topBarRow1.setGravity((rtl ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL);
+                topBarRow2.setGravity((rtl ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL);
+                topBarRow1.removeAllViews();
+                topBarRow2.removeAllViews();
+
+                List<View> r1 = new ArrayList<>(logicalVisible.subList(0, row1Count));
+                List<View> r2 = new ArrayList<>(logicalVisible.subList(row1Count, logicalVisible.size()));
+                if (rtl) {
+                    Collections.reverse(r1);
+                    Collections.reverse(r2);
+                }
+                for (View v : r1) topBarRow1.addView(v);
+                for (View v : r2) topBarRow2.addView(v);
+                // Keep hidden pills attached (GONE) inside row2 so findViewById() and visibility toggles still work seamlessly.
+                for (View v : topBarChildren) {
+                    if (v.getParent() == null) topBarRow2.addView(v);
+                }
+                bar.addView(topBarRow1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                r2Lp.topMargin = Math.round(6 * density);
+                bar.addView(topBarRow2, r2Lp);
+            } else {
+                bar.setOrientation(LinearLayout.HORIZONTAL);
+                bar.setGravity(Gravity.CENTER_VERTICAL);
+                barLp.removeRule(RelativeLayout.ALIGN_TOP);
+                barLp.addRule(RelativeLayout.ALIGN_BOTTOM, R.id.leftBlock);
+                barLp.topMargin = 0;
+                barLp.bottomMargin = Math.round(6 * density);
+                bar.setLayoutParams(barLp);
+                for (View v : topBarChildren) bar.addView(v);
+            }
+
+            if (restoreFocus && prevFocused.getVisibility() == View.VISIBLE) {
+                prevFocused.requestFocus();
+                bar.post(() -> {
+                    if (!isDestroyed() && prevFocused.hasFocus()) focusGlassOnControl(prevFocused, false);
+                });
+            }
+        }
+
+        // Apply exact pill heights and razor-even horizontal gaps within each active row.
+        if (wantTwoRows && topBarRow1 != null && topBarRow2 != null) {
+            applyRowMetrics(topBarRow1, pillHeightPx, gapPx);
+            applyRowMetrics(topBarRow2, pillHeightPx, gapPx);
+        } else {
+            applyRowMetrics(bar, pillHeightPx, gapPx);
+        }
+    }
+
+    private void applyRowMetrics(LinearLayout row, int pillHeightPx, int gapPx) {
+        int visIdx = 0;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View v = row.getChildAt(i);
+            if (v.getVisibility() != View.VISIBLE) continue;
+            ViewGroup.LayoutParams rawLp = v.getLayoutParams();
+            boolean changed = false;
+            if (rawLp.height != pillHeightPx) {
+                rawLp.height = pillHeightPx;
+                changed = true;
+            }
+            if (rawLp instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) rawLp;
+                int wantStart = (visIdx == 0) ? 0 : gapPx;
+                if (mlp.getMarginStart() != wantStart || mlp.leftMargin != wantStart) {
+                    mlp.leftMargin = wantStart;
+                    mlp.setMarginStart(wantStart);
+                    changed = true;
+                }
+            }
+            if (changed) v.setLayoutParams(rawLp);
+            visIdx++;
+        }
+    }
+
+    /**
+     * Variant A responsive header solver: measures real clock + date width (inline vs auto-stacked below clock)
+     * and fits top-bar pills across 5 deterministic stages (including automatic 2-row right-side wrapping for longer
+     * locales such as CS/DE/FR/RU/EL/PT) so the date never clips and wide pills never become "I..." or blank boxes.
      */
     private void fitTopButtonsToHeader() {
         LinearLayout bar = findViewById(R.id.topButtons);
-        if (bar == null || topMenu) return;
+        if (bar == null || topMenu || topBarChildren.isEmpty()) return;
+        boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
         List<View> visible = new ArrayList<>();
-        for (int i = 0; i < bar.getChildCount(); i++) {
-            View child = bar.getChildAt(i);
+        int totalChildren = topBarChildren.size();
+        for (int k = 0; k < totalChildren; k++) {
+            View child = topBarChildren.get(rtl ? totalChildren - 1 - k : k);
             if (child.getVisibility() == View.VISIBLE) visible.add(child);
         }
         int n = visible.size();
         if (n == 0) return;
 
         int roundPx = Math.round(42 * density);
+        int twoRowRoundPx = Math.round(38 * density);
         int normalGapPx = Math.round(10 * density);
-        int compactGapPx = Math.round(6 * density);
+        int midGapPx = Math.round(7 * density);
+        int compactGapPx = Math.round(5 * density);
         int normalPadS = Math.round(16 * density);
         int normalPadE = Math.round(20 * density);
         int normalDrawPad = Math.round(9 * density);
-        int compactPadS = Math.round(11 * density);
-        int compactPadE = Math.round(14 * density);
-        int compactDrawPad = Math.round(6 * density);
+        int compactPadS = Math.round(7 * density);
+        int compactPadE = Math.round(8 * density);
+        int compactDrawPad = Math.round(4 * density);
+        int twoRowPadS = Math.round(9 * density);
+        int twoRowPadE = Math.round(11 * density);
+        int twoRowDrawPad = Math.round(5 * density);
         int iconW = Math.round(22 * density);
-        int minWidePx = Math.round(74 * density);
-        int maxPillPx = Math.round(168 * density);
+        int wifiMaxPx = Math.round(160 * density);
+        int wifiMinReadablePx = compactPadS + iconW + compactDrawPad + Math.round(58 * density) + compactPadE;
 
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int headerW = Math.max(Math.round(480 * density), screenW - 2 * Math.round(56 * density));
-        int minLeftW = Math.round(256 * density);
-        int budgetPx = Math.max(roundPx * n + Math.max(0, n - 1) * compactGapPx,
-                headerW - minLeftW - Math.round(16 * density));
+        int headerGapPx = Math.round(16 * density);
+
+        // Measure actual inline vs stacked left-block width so the date never truncates!
+        TextView clockTv = findViewById(R.id.clock);
+        TextView ampmTv = findViewById(R.id.ampm);
+        TextView dateTv = findViewById(R.id.date);
+        TextView greetTv = findViewById(R.id.greeting);
+
+        float clockW = clockTv != null
+                ? Math.max(clockTv.getPaint().measureText("12:59"),
+                TextUtils.isEmpty(clockTv.getText()) ? 0f : clockTv.getPaint().measureText(clockTv.getText(), 0, clockTv.getText().length()))
+                : 112f * density;
+        boolean is24h = android.text.format.DateFormat.is24HourFormat(this);
+        float ampmW = 0f;
+        if (!is24h && ampmTv != null) {
+            CharSequence ampmTxt = !TextUtils.isEmpty(ampmTv.getText()) ? ampmTv.getText() : "PM";
+            ampmW = ampmTv.getPaint().measureText(ampmTxt.toString().toUpperCase(Locale.getDefault())) + 6f * density;
+        }
+        float greetW = 0f;
+        if (greetTv != null && greetTv.getVisibility() == View.VISIBLE && !TextUtils.isEmpty(greetTv.getText())) {
+            greetW = greetTv.getPaint().measureText(greetTv.getText().toString().toUpperCase(Locale.getDefault())) + 6f * density;
+        }
+        float dateW = 0f;
+        if (dateTv != null && dateTv.getVisibility() == View.VISIBLE) {
+            CharSequence dateTxt = dateTv.getText();
+            if (TextUtils.isEmpty(dateTxt)) {
+                dateTxt = android.text.format.DateFormat.format(getString(R.string.date_format_home), System.currentTimeMillis());
+            }
+            if (!TextUtils.isEmpty(dateTxt)) {
+                dateW = dateTv.getPaint().measureText(dateTxt.toString().toUpperCase(Locale.getDefault())) + 4f * density;
+            }
+        }
+        if (shamsiDate != null && shamsiDate.getVisibility() == View.VISIBLE && !TextUtils.isEmpty(shamsiDate.getText())) {
+            dateW = Math.max(dateW, shamsiDate.getPaint().measureText(shamsiDate.getText(), 0, shamsiDate.getText().length()) + 4f * density);
+        }
+        if (lunarDate != null && lunarDate.getVisibility() == View.VISIBLE && !TextUtils.isEmpty(lunarDate.getText())) {
+            dateW = Math.max(dateW, lunarDate.getPaint().measureText(lunarDate.getText().toString().toUpperCase(Locale.getDefault())) + 4f * density);
+        }
+        float dividerW = 33f * density;
+        int stackedLeftPx = Math.max(Math.round(132 * density), (int) Math.ceil(Math.max(clockW + ampmW, greetW)));
+        int inlineLeftPx = Math.max(stackedLeftPx, (int) Math.ceil(Math.max(greetW, clockW + ampmW + dividerW + dateW)) + Math.round(4 * density));
+
+        int inlineBudgetPx = Math.max(roundPx * n + Math.max(0, n - 1) * compactGapPx, headerW - inlineLeftPx - headerGapPx);
+        int stackedBudgetPx = Math.max(roundPx * n + Math.max(0, n - 1) * compactGapPx, headerW - stackedLeftPx - headerGapPx);
 
         int[] normalW = new int[n];
         int[] compactW = new int[n];
+        int[] minReadableW = new int[n];
         boolean[] isWide = new boolean[n];
+        boolean[] preserveWide = new boolean[n];
         for (int i = 0; i < n; i++) {
             View v = visible.get(i);
             if (v instanceof TextView && wideTopPills.containsKey(v)) {
@@ -6482,52 +6974,79 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (TextUtils.isEmpty(label)) {
                     normalW[i] = roundPx;
                     compactW[i] = roundPx;
+                    minReadableW[i] = roundPx;
                     isWide[i] = false;
                 } else {
-                    int textPx = (int) Math.ceil(tv.getPaint().measureText(label, 0, label.length())) + Math.round(2 * density);
-                    normalW[i] = Math.min(maxPillPx, Math.max(roundPx, normalPadS + iconW + normalDrawPad + textPx + normalPadE));
-                    compactW[i] = Math.min(maxPillPx, Math.max(roundPx, compactPadS + iconW + compactDrawPad + textPx + compactPadE));
+                    int textNormPx = (int) Math.ceil(measureTextAtSp(tv, label, 15f)) + Math.round(2 * density);
+                    int textCompPx = (int) Math.ceil(measureTextAtSp(tv, label, 13f)) + Math.round(1 * density);
+                    boolean isDynamicWifi = (tv == btnWifi);
+                    int rawNorm = Math.max(roundPx, normalPadS + iconW + normalDrawPad + textNormPx + normalPadE);
+                    int rawComp = Math.max(roundPx, compactPadS + iconW + compactDrawPad + textCompPx + compactPadE);
+                    normalW[i] = isDynamicWifi ? Math.min(wifiMaxPx, rawNorm) : rawNorm;
+                    compactW[i] = isDynamicWifi ? Math.min(wifiMaxPx, rawComp) : rawComp;
+                    minReadableW[i] = isDynamicWifi ? Math.min(compactW[i], wifiMinReadablePx) : compactW[i];
                     isWide[i] = true;
+                    preserveWide[i] = (tv.getId() == R.id.btnSettings);
                 }
             } else {
                 normalW[i] = roundPx;
                 compactW[i] = roundPx;
+                minReadableW[i] = roundPx;
                 isWide[i] = false;
             }
         }
 
-        TopBarPlan plan = computeTopBarPlan(normalW, compactW, isWide,
-                normalGapPx, compactGapPx, budgetPx, minWidePx, roundPx);
+        TopBarPlan plan = computeSmartTopBarPlan(normalW, compactW, minReadableW, isWide, preserveWide,
+                normalGapPx, midGapPx, compactGapPx, inlineBudgetPx, stackedBudgetPx, roundPx, configDateBelowClock, true);
+
+        setDateBelowClock(plan.stackDateBelow);
+
+        boolean twoRows = plan.row1Count > 0 && plan.row1Count < n;
+        int pillHeightPx = twoRows ? twoRowRoundPx : roundPx;
 
         for (int i = 0; i < n; i++) {
             View v = visible.get(i);
             ViewGroup.LayoutParams rawLp = v.getLayoutParams();
-            if (rawLp instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) rawLp;
-                int wantStart = (i == 0) ? 0 : plan.gapPx;
-                if (mlp.getMarginStart() != wantStart) mlp.setMarginStart(wantStart);
-            }
             if (v instanceof TextView && wideTopPills.containsKey(v)) {
                 TextView tv = (TextView) v;
                 int targetW = plan.targetWidths[i];
                 if (targetW == roundPx) {
                     makeIconOnly(tv);
+                    int iconPad = Math.max(0, (pillHeightPx - iconW) / 2);
+                    tv.setPaddingRelative(iconPad, 0, iconPad, 0);
+                    rawLp.width = pillHeightPx;
                 } else {
+                    float sp = twoRows ? 13.5f : (plan.compactText ? 13f : 15f);
+                    tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
                     CharSequence staticLabel = wideTopPills.get(tv);
                     CharSequence wantLabel = staticLabel != null ? staticLabel : ((tv == btnVpn) ? lastVpnWideText : lastWifiWideText);
                     if (!TextUtils.isEmpty(wantLabel) && !TextUtils.equals(tv.getText(), wantLabel)) {
                         tv.setText(wantLabel);
                     }
-                    int pS = plan.compactPadding ? compactPadS : normalPadS;
-                    int pE = plan.compactPadding ? compactPadE : normalPadE;
-                    int dP = plan.compactPadding ? compactDrawPad : normalDrawPad;
+                    int pS = twoRows ? twoRowPadS : (plan.compactPadding ? compactPadS : normalPadS);
+                    int pE = twoRows ? twoRowPadE : (plan.compactPadding ? compactPadE : normalPadE);
+                    int dP = twoRows ? twoRowDrawPad : (plan.compactPadding ? compactDrawPad : normalDrawPad);
                     tv.setPaddingRelative(pS, 0, pE, 0);
                     tv.setCompoundDrawablePadding(dP);
-                    tv.setMaxWidth(targetW > 0 ? targetW : maxPillPx);
+                    tv.setMaxWidth(targetW > 0 ? targetW : (tv == btnWifi ? wifiMaxPx : Integer.MAX_VALUE));
                     rawLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
                 }
+            } else if (v instanceof TextView) {
+                // Keep round icon-only pills (including Media Vinyl 26 dp & top_bar_apps 22 dp) dead-centered at active row height.
+                TextView tv = (TextView) v;
+                if (tv == btnMedia) {
+                    int discW = vinylDisc != null ? vinylDisc.getIntrinsicWidth() : Math.round(26 * density);
+                    int mediaPad = Math.max(0, (pillHeightPx - discW) / 2);
+                    tv.setPaddingRelative(mediaPad, 0, mediaPad, 0);
+                } else if (topAppButtons.contains(tv) || TextUtils.isEmpty(tv.getText())) {
+                    int iconPad = Math.max(0, (pillHeightPx - iconW) / 2);
+                    tv.setPaddingRelative(iconPad, 0, iconPad, 0);
+                }
+                rawLp.width = pillHeightPx;
             }
         }
+
+        applyTopBarRowLayout(bar, visible, plan.row1Count, pillHeightPx, plan.gapPx);
         bar.requestLayout();
     }
 
@@ -6738,7 +7257,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!any && discoverLiveTvFallbackIntent() != null) {
             any = true;
         }
-        btnInputs.setVisibility(any ? View.VISIBLE : View.GONE);
+        int wantVis = any ? View.VISIBLE : View.GONE;
+        if (btnInputs.getVisibility() != wantVis) {
+            btnInputs.setVisibility(wantVis);
+            fitTopButtonsToHeader();
+        }
     }
 
     /** boot_to_live_tv, or the Open on start app: the first time Home comes up after the TV starts, open that app

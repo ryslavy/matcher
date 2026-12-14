@@ -330,6 +330,103 @@ public class V128FeaturesTest {
     }
 
     @Test
+    public void smartTopBarPlanAutoStacksDateAndNeverProducesGibberishPills() {
+        // 1080p @ 2.0x density: headerW=1696px, inlineBudget=880px, stackedBudget=1352px, round=84px
+        int roundPx = 84;
+        int normalGap = 20, midGap = 16, compactGap = 10;
+        int inlineBudget = 880;
+        int stackedBudget = 1352;
+
+        // Stage 1: 2 wide pills + 4 round pills -> fits inline without stacking date
+        int[] norm1 = {196, 210, 84, 84, 84, 84};
+        int[] comp1 = {166, 180, 84, 84, 84, 84};
+        int[] min1 = {166, 180, 84, 84, 84, 84};
+        boolean[] wide1 = {true, true, false, false, false, false};
+        boolean[] pres1 = {false, false, false, false, false, false};
+        MainActivity.TopBarPlan p1 = MainActivity.computeSmartTopBarPlan(
+                norm1, comp1, min1, wide1, pres1, normalGap, midGap, compactGap, inlineBudget, stackedBudget, roundPx, false);
+        assertFalse(p1.stackDateBelow);
+        assertFalse(p1.compactText);
+
+        // Stage 3: All 7 wide pills (Inputs, Ryslavy, VPN off, Discover, Recents, Apps, Settings) ->
+        // auto-stacks date below clock and keeps ALL 7 pills at 100% full readable compact text (zero truncation!)
+        int[] norm7 = {196, 214, 212, 232, 224, 182, 224};
+        int[] comp7 = {168, 184, 182, 198, 190, 154, 192};
+        int[] min7 = {168, 184, 182, 198, 190, 154, 192};
+        boolean[] wide7 = {true, true, true, true, true, true, true};
+        boolean[] pres7 = {false, false, false, false, false, false, true};
+        MainActivity.TopBarPlan p7 = MainActivity.computeSmartTopBarPlan(
+                norm7, comp7, min7, wide7, pres7, normalGap, midGap, compactGap, inlineBudget, stackedBudget, roundPx, false);
+        assertTrue("7 wide pills must auto-stack date below clock", p7.stackDateBelow);
+        assertTrue("7 wide pills should use compact 13sp text", p7.compactText);
+        for (int w : p7.targetWidths) assertEquals("All 7 wide pills fit at full text", -1, w);
+
+        // Stage 4: Extreme German 7 wide pills + Media vinyl -> trims ONLY dynamic Wi-Fi down to readable floor,
+        // then collapses widest non-Settings pills directly to roundPx (NEVER between roundPx+1 and minReadable-1!)
+        int[] normDe = {240, 84, 320, 220, 260, 230, 190, 290};
+        int[] compDe = {210, 84, 300, 190, 226, 200, 160, 250};
+        int[] minDe = {210, 84, 204, 190, 226, 200, 160, 250};
+        boolean[] wideDe = {true, false, true, true, true, true, true, true};
+        boolean[] presDe = {false, false, false, false, false, false, false, true};
+        MainActivity.TopBarPlan pDe = MainActivity.computeSmartTopBarPlan(
+                normDe, compDe, minDe, wideDe, presDe, normalGap, midGap, compactGap, inlineBudget, stackedBudget, roundPx, false);
+        assertTrue(pDe.stackDateBelow);
+        assertTrue(pDe.compactText);
+        int totalDe = (normDe.length - 1) * pDe.gapPx;
+        for (int i = 0; i < normDe.length; i++) {
+            int eff = pDe.targetWidths[i] > 0 ? pDe.targetWidths[i] : compDe[i];
+            assertTrue("No-Gibberish Invariant violated at index " + i + ": eff=" + eff + ", minReadable=" + minDe[i],
+                    eff == roundPx || eff >= minDe[i]);
+            totalDe += eff;
+        }
+        assertTrue("Total (" + totalDe + ") must fit <= stackedBudget (" + stackedBudget + ")", totalDe <= stackedBudget);
+        assertEquals("Settings stays wide when preserved", -1, pDe.targetWidths[7]);
+
+        // Stage 4 (two-row wrap enabled): Czech / Portuguese 7 wide pills + Media vinyl (8 pills) ->
+        // wraps cleanly into 2 balanced rows beside clock+date keeping ALL wide pills at 100% full text!
+        int[] normPt = {220, 84, 240, 290, 250, 240, 190, 290};
+        int[] compPt = {196, 84, 212, 260, 224, 214, 168, 260};
+        int[] minPt = {196, 84, 204, 260, 224, 214, 168, 260};
+        MainActivity.TopBarPlan pPt = MainActivity.computeSmartTopBarPlan(
+                normPt, compPt, minPt, wideDe, presDe, normalGap, midGap, compactGap, inlineBudget, stackedBudget, roundPx, false, true);
+        assertTrue("Long locale 8 pills must wrap into 2 rows", pPt.row1Count > 0 && pPt.row1Count < normPt.length);
+        assertTrue(pPt.stackDateBelow);
+        for (int w : pPt.targetWidths) assertEquals("Every wide pill keeps 100% full text in 2-row mode", -1, w);
+    }
+
+    @Test
+    public void heroTitleAutoSizeScalesLongAppNamesWithoutTruncatingShortOnes() {
+        // Short title fits at full 68 sp
+        assertEquals(68f, MainActivity.computeHeroTitleSp(68f, 34f, 240f, 1000f), 0.01f);
+        // "Screen Recording App" (1290 px at 68 sp inside 1005 px room) smoothly scales to 52 sp
+        assertEquals(52f, MainActivity.computeHeroTitleSp(68f, 34f, 1290f, 1005f), 0.01f);
+        // Extreme 60-char name clamps gracefully at minSp (34 sp) instead of shrinking unreadably
+        assertEquals(34f, MainActivity.computeHeroTitleSp(68f, 34f, 3800f, 1000f), 0.01f);
+    }
+
+    @Test
+    public void backdropSkipModeCoversAllRotatableWallpaperAndVideoTypes() {
+        assertEquals(WallpaperPlayer.SKIP_NONE,
+                WallpaperPlayer.resolveBackdropSkipMode(false, true, false, 0, false, false, 0, 0));
+        assertEquals(WallpaperPlayer.SKIP_AERIAL,
+                WallpaperPlayer.resolveBackdropSkipMode(true, true, false, 0, false, false, 0, 0));
+        assertEquals(WallpaperPlayer.SKIP_NONE,
+                WallpaperPlayer.resolveBackdropSkipMode(true, false, true, 1, false, false, 0, 0));
+        assertEquals(WallpaperPlayer.SKIP_LOCAL_VIDEO,
+                WallpaperPlayer.resolveBackdropSkipMode(true, false, true, 3, false, false, 0, 0));
+        assertEquals(WallpaperPlayer.SKIP_PICSUM,
+                WallpaperPlayer.resolveBackdropSkipMode(true, false, false, 0, true, false, 0, 0));
+        assertEquals(WallpaperPlayer.SKIP_NONE,
+                WallpaperPlayer.resolveBackdropSkipMode(true, false, false, 0, false, true, 1, 0));
+        assertEquals(WallpaperPlayer.SKIP_LOCAL_PHOTO,
+                WallpaperPlayer.resolveBackdropSkipMode(true, false, false, 0, false, true, 4, 0));
+        assertEquals(WallpaperPlayer.SKIP_NONE,
+                WallpaperPlayer.resolveBackdropSkipMode(true, false, false, 0, false, false, 0, 1));
+        assertEquals(WallpaperPlayer.SKIP_THEME_WALLPAPER,
+                WallpaperPlayer.resolveBackdropSkipMode(true, false, false, 0, false, false, 0, 5));
+    }
+
+    @Test
     public void folderGridAdaptsColumnsAndCardSizeUpToSixPerRow() {
         FolderDialog.GridMetrics m1 = FolderDialog.computeGridMetrics(1, 960);
         FolderDialog.GridMetrics m2 = FolderDialog.computeGridMetrics(2, 960);

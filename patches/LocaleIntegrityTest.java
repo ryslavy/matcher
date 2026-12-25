@@ -47,10 +47,21 @@ public class LocaleIntegrityTest {
         File res = resDir();
         File baseFile = new File(res, "values/strings_matcher.xml");
         assertTrue("Missing base values/strings_matcher.xml at " + baseFile.getAbsolutePath(), baseFile.isFile());
+        assertFalse("Base values/strings_matcher.xml must not contain UTF-8 BOM", hasUtf8Bom(baseFile));
 
         ParsedStrings base = parseXml(baseFile);
         assertTrue("Expected at least 180 translatable Matcher strings", base.translatableStrings.size() >= 180);
         assertTrue("Expected recents_closed_all_toast plural", base.plurals.containsKey("recents_closed_all_toast"));
+
+        List<String> failures = new ArrayList<>();
+        for (Map.Entry<String, String> e : base.allStrings.entrySet()) {
+            if (hasUnescapedApostrophe(e.getValue())) {
+                failures.add("values: unescaped apostrophe in '" + e.getKey() + "': " + e.getValue());
+            }
+            if (hasStrayPercentInFormattedString(e.getValue())) {
+                failures.add("values: stray unescaped '%' in formatted string '" + e.getKey() + "': " + e.getValue());
+            }
+        }
 
         // Verify base Matcher overlay has zero duplicate keys against upstream values/strings.xml
         File upstreamEn = new File(res, "values/strings.xml");
@@ -70,12 +81,14 @@ public class LocaleIntegrityTest {
         assertTrue("Expected locale resource directories under " + res.getAbsolutePath(), dirs != null && dirs.length >= 30);
 
         int checked = 0;
-        List<String> failures = new ArrayList<>();
         for (File dir : dirs) {
             File overlay = new File(dir, "strings_matcher.xml");
             if (!overlay.isFile()) {
                 failures.add(dir.getName() + ": missing strings_matcher.xml");
                 continue;
+            }
+            if (hasUtf8Bom(overlay)) {
+                failures.add(dir.getName() + ": UTF-8 BOM found in strings_matcher.xml");
             }
             checked++;
             ParsedStrings loc = parseXml(overlay);
@@ -93,11 +106,18 @@ public class LocaleIntegrityTest {
                 if (hasUnescapedApostrophe(locVal)) {
                     failures.add(locName + ": unescaped apostrophe in '" + key + "': " + locVal);
                 }
+                if (hasStrayPercentInFormattedString(locVal)) {
+                    failures.add(locName + ": stray unescaped '%' in formatted string '" + key + "': " + locVal);
+                }
                 List<String> enFmt = formatSpecs(enVal);
                 List<String> locFmt = formatSpecs(locVal);
                 if (!enFmt.equals(locFmt)) {
                     failures.add(locName + ": format specifier mismatch in '" + key + "' (expected "
                             + enFmt + ", got " + locFmt + ")");
+                }
+                if (!enFmt.isEmpty() && countLiteralPercents(enVal) != countLiteralPercents(locVal)) {
+                    failures.add(locName + ": '%%' count mismatch in '" + key + "' (expected "
+                            + countLiteralPercents(enVal) + ", got " + countLiteralPercents(locVal) + ")");
                 }
             }
 
@@ -116,6 +136,9 @@ public class LocaleIntegrityTest {
                     }
                     if (hasUnescapedApostrophe(item.getValue())) {
                         failures.add(locName + ": unescaped apostrophe in plural '" + pKey + "/" + item.getKey() + "'");
+                    }
+                    if (hasStrayPercentInFormattedString(item.getValue())) {
+                        failures.add(locName + ": stray unescaped '%' in plural '" + pKey + "/" + item.getKey() + "'");
                     }
                     List<String> gotFmt = formatSpecs(item.getValue());
                     if (!expectedFmt.equals(gotFmt)) {
@@ -140,6 +163,31 @@ public class LocaleIntegrityTest {
         assertTrue("Expected at least 35 localized strings_matcher.xml overlays (36 languages incl. English), found " + checked, checked >= 35);
         assertEquals("Locale integrity issues:\n" + String.join("\n", failures),
                 Collections.emptyList(), failures);
+    }
+
+    private static boolean hasUtf8Bom(File file) throws Exception {
+        try (java.io.FileInputStream fis = new java.io.FileInputStream(file)) {
+            byte[] b = new byte[3];
+            int n = fis.read(b);
+            return n == 3 && (b[0] & 0xFF) == 0xEF && (b[1] & 0xFF) == 0xBB && (b[2] & 0xFF) == 0xBF;
+        }
+    }
+
+    private static boolean hasStrayPercentInFormattedString(String text) {
+        if (text == null || text.indexOf('%') < 0) return false;
+        if (formatSpecs(text).isEmpty()) return false;
+        String stripped = FORMAT_SPEC.matcher(text).replaceAll("");
+        return stripped.indexOf('%') >= 0;
+    }
+
+    private static int countLiteralPercents(String text) {
+        if (text == null) return 0;
+        int count = 0;
+        Matcher m = FORMAT_SPEC.matcher(text);
+        while (m.find()) {
+            if ("%%".equals(m.group(0))) count++;
+        }
+        return count;
     }
 
     private static boolean hasUnescapedApostrophe(String text) {

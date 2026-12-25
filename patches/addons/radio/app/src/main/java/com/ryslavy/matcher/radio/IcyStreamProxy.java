@@ -107,7 +107,10 @@ final class IcyStreamProxy {
                 return;
             }
             String contentType = conn.getContentType();
-            if (contentType == null || contentType.trim().isEmpty()) {
+            if (contentType != null) {
+                contentType = contentType.replace("\r", "").replace("\n", "").trim();
+            }
+            if (contentType == null || contentType.isEmpty()) {
                 contentType = "audio/mpeg";
             }
             int metaInt = parsePositiveInt(conn.getHeaderField("icy-metaint"));

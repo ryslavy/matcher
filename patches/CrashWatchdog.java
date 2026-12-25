@@ -243,10 +243,11 @@ final class CrashWatchdog {
 
     static int recentCrashCount(Context ctx) {
         File file = new File(ctx.getApplicationContext().getFilesDir(), CRASH_FILE);
-        long cutoff = System.currentTimeMillis() - WINDOW_MS;
+        long now = System.currentTimeMillis();
+        long cutoff = now - WINDOW_MS;
         int count = 0;
         for (Long ts : readTimestamps(file)) {
-            if (ts != null && ts >= cutoff) count++;
+            if (ts != null && ts >= cutoff && ts <= now + 60_000L) count++;
         }
         return count;
     }

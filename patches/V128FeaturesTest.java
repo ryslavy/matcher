@@ -2,12 +2,17 @@ package com.gathin.tvhome;
 
 import android.view.KeyEvent;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -18,6 +23,9 @@ import static org.junit.Assert.assertTrue;
  * - Scrollable overflow Dock indicator math ({@link DockOverflowIndicatorView})
  */
 public class V128FeaturesTest {
+
+    @Rule
+    public TemporaryFolder tmpFolder = new TemporaryFolder();
 
     @Test
     public void screensaverRoutesMediaAerialAndVolumeIdentically() {
@@ -765,5 +773,216 @@ public class V128FeaturesTest {
         String fallback = PicsumWallpapers.buildSavedFileName("///", png, 1700000000000L);
         assertTrue("Fallback uses timestamp and png ext: " + fallback,
                 fallback.startsWith("picsum-") && fallback.endsWith(".png") && fallback.length() >= 26);
+    }
+
+    @Test
+    public void wallpaperMotionOnlyRunsForStaticFullBleedWallpapersAndNeverExposesEdges() {
+        // Gate strictly rejects videos, disabled wallpapers, reduced motion, FIT_CENTER portraits, and opt-out
+        assertTrue(WallpaperMotion.shouldAnimate(true, true, false, false, true));
+        assertFalse(WallpaperMotion.shouldAnimate(false, true, false, false, true));
+        assertFalse(WallpaperMotion.shouldAnimate(true, false, false, false, true));
+        assertFalse("Must never animate live Aerial/Local videos",
+                WallpaperMotion.shouldAnimate(true, true, true, false, true));
+        assertFalse(WallpaperMotion.shouldAnimate(true, true, false, true, true));
+        assertFalse("Must never animate FIT_CENTER portraits",
+                WallpaperMotion.shouldAnimate(true, true, false, false, false));
+
+        // Zero/negative dimensions return exact identity
+        float[] id = new float[3];
+        WallpaperMotion.computeTransform(12_000L, 0, 1080, 0.5, id);
+        assertEquals(1f, id[0], 1e-6f);
+        assertEquals(0f, id[1], 1e-6f);
+        assertEquals(0f, id[2], 1e-6f);
+
+        // Brute-force edge-safety sweep across 720p, 1080p, 4K, multiple phase seeds & 3+ minutes
+        int[][] dims = {{1280, 720}, {1920, 1080}, {3840, 2160}};
+        float[] out = new float[3];
+        for (int[] d : dims) {
+            int w = d[0], h = d[1];
+            float minScaleSeen = Float.MAX_VALUE, maxScaleSeen = 0f;
+            float minTx = Float.MAX_VALUE, maxTx = -Float.MAX_VALUE;
+            for (int seedIdx = 0; seedIdx < 5; seedIdx++) {
+                double seed = seedIdx * 1.23;
+                for (long ms = 0; ms <= 180_000L; ms += 900L) {
+                    WallpaperMotion.computeTransform(ms, w, h, seed, out);
+                    float s = out[0], tx = out[1], ty = out[2];
+                    assertTrue("Scale in bounds: " + s,
+                            s >= WallpaperMotion.MIN_SCALE - 1e-4f && s <= WallpaperMotion.MAX_SCALE + 1e-4f);
+                    float safeX = WallpaperMotion.maxSafePanPx(w, s);
+                    float safeY = WallpaperMotion.maxSafePanPx(h, s);
+                    assertTrue("Zero horizontal edge exposure: |tx|=" + Math.abs(tx) + " safe=" + safeX,
+                            Math.abs(tx) < safeX);
+                    assertTrue("Zero vertical edge exposure: |ty|=" + Math.abs(ty) + " safe=" + safeY,
+                            Math.abs(ty) < safeY);
+                    minScaleSeen = Math.min(minScaleSeen, s);
+                    maxScaleSeen = Math.max(maxScaleSeen, s);
+                    minTx = Math.min(minTx, tx);
+                    maxTx = Math.max(maxTx, tx);
+                }
+            }
+            assertTrue("Scale smoothly breathes across range", maxScaleSeen - minScaleSeen > 0.06f);
+            assertTrue("Pan drifts both left and right", minTx < -5f && maxTx > 5f);
+        }
+    }
+
+    @Test
+    public void upstreamCleanYourTvFixesWorkAsExpected() throws Exception {
+        // 1. Config.dir skips getExternalFilesDir when primary folder already exists (#4868)
+        File primary = tmpFolder.newFolder("files");
+        assertSame(primary, Config.dir(primary, () -> {
+            throw new AssertionError("fallback must not run when primary folder exists");
+        }));
+        File fallback = new File(tmpFolder.getRoot(), "fb");
+        assertSame(fallback, Config.dir(new File(tmpFolder.getRoot(), "missing"), () -> fallback));
+        File notDir = tmpFolder.newFile("regular");
+        assertEquals(fallback, Config.dir(notDir, () -> fallback));
+        assertNull(Config.dir(new File(tmpFolder.getRoot(), "none"), () -> null));
+
+        // 2. HomeKeyService voice search deep-link preservation & holdOnlyHome
+        String stock = "com.google.android.apps.tv.launcherx";
+        assertTrue(HomeKeyService.opensStockHome(HomeKeyService.ASSISTANT_PACKAGE, stock));
+        assertTrue(HomeKeyService.opensStockHome(stock, stock));
+        assertFalse(HomeKeyService.opensStockHome("com.netflix.ninja", stock));
+        assertTrue(HomeKeyService.deepLinked(1000L, 1000L + HomeKeyService.DEEP_LINK_WINDOW_MS));
+        assertFalse(HomeKeyService.deepLinked(6000L, 6000L));
+        assertTrue(HomeKeyService.DEEP_LINK_BURST_MS < HomeKeyService.DEEP_LINK_WINDOW_MS);
+        assertTrue(HomeKeyService.holdOnlyHome(true, KeyEvent.KEYCODE_HOME, null, "notifications"));
+        assertFalse(HomeKeyService.holdOnlyHome(true, KeyEvent.KEYCODE_HOME, "tap.app", "notifications"));
+        assertFalse(HomeKeyService.holdOnlyHome(false, KeyEvent.KEYCODE_HOME, null, "notifications"));
+
+        // 3. InputKeyService falls back to VIEW_INPUTS when panel is empty or fails to start
+        assertTrue(InputKeyService.needsInputsFallback("", () -> {
+            throw new AssertionError("empty panel must not be tried");
+        }));
+        assertTrue(InputKeyService.needsInputsFallback("com.tv/.Panel", () -> false));
+        assertFalse(InputKeyService.needsInputsFallback("com.tv/.Panel", () -> true));
+
+        // 4. MainActivity.CpuDisplay keeps last valid CPU % across Home resume (#4933)
+        MainActivity.CpuDisplay display = new MainActivity.CpuDisplay();
+        assertEquals(-1, display.update(-1));
+        assertEquals(6, display.update(6));
+        assertEquals(6, display.update(-1));
+        assertEquals(11, display.update(11));
+    }
+
+    @Test
+    public void modalMotionHzAndResolutionTiersRespectQualitySliders() {
+        boolean prevOptics = ExpressiveGlass.isHomeLiquidOpticsEnabled();
+        boolean prevLive = ExpressiveGlass.isLiveMotionRefractionEnabled();
+        int prevModal = ExpressiveGlass.refractModalHz();
+        int prevBasic = ExpressiveGlass.refractBasicHz();
+        try {
+            ExpressiveGlass.setHomeLiquidOpticsEnabled(true);
+            ExpressiveGlass.setLiveMotionRefractionEnabled(true);
+            ExpressiveGlass.setRefractModalHz(5);
+            assertEquals(5, ExpressiveGlass.effectiveModalMotionHz());
+            ExpressiveGlass.setRefractModalHz(15);
+            assertEquals(15, ExpressiveGlass.effectiveModalMotionHz());
+
+            ExpressiveGlass.setLiveMotionRefractionEnabled(false);
+            assertEquals(2, ExpressiveGlass.effectiveModalMotionHz());
+
+            ExpressiveGlass.setHomeLiquidOpticsEnabled(false);
+            ExpressiveGlass.setRefractBasicHz(8);
+            assertEquals(4, ExpressiveGlass.effectiveModalMotionHz());
+
+            // All 7 resolution tiers scale cleanly from 240x135 to Native 1920x1080
+            assertEquals(240, ExpressiveGlass.aerialSampleWidthForTier(0, 1920, 1080));
+            assertEquals(135, ExpressiveGlass.aerialSampleHeightForTier(0, 1920, 1080));
+            assertEquals(960, ExpressiveGlass.aerialSampleWidthForTier(4, 1920, 1080));
+            assertEquals(1920, ExpressiveGlass.aerialSampleWidthForTier(6, 1920, 1080));
+            assertEquals(1080, ExpressiveGlass.aerialSampleHeightForTier(6, 1920, 1080));
+        } finally {
+            ExpressiveGlass.setHomeLiquidOpticsEnabled(prevOptics);
+            ExpressiveGlass.setLiveMotionRefractionEnabled(prevLive);
+            ExpressiveGlass.setRefractModalHz(prevModal);
+            ExpressiveGlass.setRefractBasicHz(prevBasic);
+        }
+    }
+
+    @Test
+    public void wallpaperMotionYieldResumesWithoutSkippingAhead() {
+        WallpaperMotion motion = new WallpaperMotion(0.5);
+        motion.resetClockForTest(10_000L);
+        motion.setMinFrameIntervalMs(66L);
+
+        // Normal progression before modal focus-ring yield
+        assertEquals(0L, motion.advanceClockForFrame(10_000L, false));
+        assertEquals(-1L, motion.advanceClockForFrame(10_030L, false));
+        assertEquals(100L, motion.advanceClockForFrame(10_100L, false));
+
+        // User scrolls inside Settings / Folder / App Library for 12 full seconds
+        assertEquals(-1L, motion.advanceClockForFrame(10_150L, true));
+        assertEquals(-1L, motion.advanceClockForFrame(15_000L, true));
+        assertEquals(-1L, motion.advanceClockForFrame(22_150L, true));
+
+        // On resume at 22_200 ms, elapsed must continue from 150 ms (exact yield start), NOT jump to 12_200 ms!
+        long resumed = motion.advanceClockForFrame(22_200L, false);
+        assertEquals(150L, resumed);
+        assertEquals(22_050L, motion.startUptimeMs());
+
+        // Subsequent frame continues smoothly at +100 ms -> 250 ms
+        assertEquals(250L, motion.advanceClockForFrame(22_300L, false));
+
+        // A second yield pause also accumulates cleanly with zero jump
+        assertEquals(-1L, motion.advanceClockForFrame(22_360L, true));
+        assertEquals(310L, motion.advanceClockForFrame(30_360L, false));
+    }
+
+    @Test
+    public void behindModalRefreshSliderSupportsPausedZeroAndCustomHz() {
+        int prevBehind = ExpressiveGlass.refractBehindHz();
+        try {
+            assertEquals(0, ExpressiveGlass.clampToStep(0, ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS));
+            assertEquals(0, ExpressiveGlass.clampToStep(-10, ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS));
+            assertEquals(0, ExpressiveGlass.stepIndex(0, ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS));
+            assertEquals(2, ExpressiveGlass.clampToStep(2, ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS));
+            assertEquals(60, ExpressiveGlass.clampToStep(120, ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS));
+
+            ExpressiveGlass.setRefractBehindHz(0);
+            assertEquals(0, ExpressiveGlass.refractBehindHz());
+            assertEquals(Long.MAX_VALUE, ExpressiveGlass.refractBehindIntervalMs());
+
+            ExpressiveGlass.setRefractBehindHz(2);
+            assertEquals(2, ExpressiveGlass.refractBehindHz());
+            assertEquals(500L, ExpressiveGlass.refractBehindIntervalMs());
+
+            ExpressiveGlass.setRefractBehindHz(60);
+            assertEquals(60, ExpressiveGlass.refractBehindHz());
+            assertEquals(0L, ExpressiveGlass.refractBehindIntervalMs());
+        } finally {
+            ExpressiveGlass.setRefractBehindHz(prevBehind);
+        }
+    }
+
+    @Test
+    public void staticWallpaperMotionPausesBehindLargeMenusAndAddonsNotMiniPlayer() {
+        // Home idle or compact Media Mini-Player -> keep static wallpaper motion running!
+        assertFalse(MainActivity.shouldPauseStaticMotionForModal(false, false, false, false, false, false, false, false));
+
+        // Large menus, dropdown menus & add-ons -> pause static wallpaper motion & preserve full ambient glow capture!
+        assertTrue(MainActivity.shouldPauseStaticMotionForModal(true, false, false, false, false, false, false, false));  // Control Center
+        assertTrue(MainActivity.shouldPauseStaticMotionForModal(false, true, false, false, false, false, false, false));  // App Library / Recents / Discover / Folder overlay
+        assertTrue(MainActivity.shouldPauseStaticMotionForModal(false, false, true, false, false, false, false, false));  // Launcher Settings
+        assertTrue(MainActivity.shouldPauseStaticMotionForModal(false, false, false, true, false, false, false, false));  // Modular Add-ons
+        assertTrue(MainActivity.shouldPauseStaticMotionForModal(false, false, false, false, true, false, false, false));  // Folder dialog
+        assertTrue(MainActivity.shouldPauseStaticMotionForModal(false, false, false, false, false, true, false, false));  // Folder prompt
+        assertTrue(MainActivity.shouldPauseStaticMotionForModal(false, false, false, false, false, false, true, false));  // Card prompt
+        assertTrue(MainActivity.shouldPauseStaticMotionForModal(false, false, false, false, false, false, false, true));  // Settings/Inputs dropdown popup
+    }
+
+    @Test
+    public void videoWallpaperPlaybackPausesBehindLargeMenusAndDuringCompactFocusMoves() {
+        // Home idle & Home focus movement: video plays freely
+        assertFalse(WallpaperPlayer.shouldPauseAerialPlayback(false, false, false));
+        assertFalse(WallpaperPlayer.shouldPauseAerialPlayback(false, false, true));
+
+        // Large menus & full add-ons: video pauses cleanly in-place (matching static photo motion)
+        assertTrue(WallpaperPlayer.shouldPauseAerialPlayback(true, false, false));
+        assertTrue(WallpaperPlayer.shouldPauseAerialPlayback(true, false, true));
+
+        // Compact Media Mini-Player: plays smoothly while idle, pauses in lockstep while wobbly focus moves
+        assertFalse(WallpaperPlayer.shouldPauseAerialPlayback(false, true, false));
+        assertTrue(WallpaperPlayer.shouldPauseAerialPlayback(false, true, true));
     }
 }

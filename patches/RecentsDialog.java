@@ -398,7 +398,12 @@ final class RecentsDialog {
 
             list = new FadingHorizontalRecyclerView(activity, 36f * density);
             list.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-            list.setLayoutManager(new LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false));
+            list.setLayoutManager(new LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false) {
+                @Override
+                protected boolean isLayoutRTL() {
+                    return rtl;
+                }
+            });
             if (animations && !reducedMotion) {
                 DefaultItemAnimator animator = new DefaultItemAnimator();
                 animator.setRemoveDuration(0L);
@@ -440,7 +445,7 @@ final class RecentsDialog {
         });
         springY = new SpringAnimation(highlight, SpringAnimation.TRANSLATION_Y);
         for (SpringAnimation s : new SpringAnimation[]{springX, springY}) {
-            if (reducedMotion) Motion.reduce(s);
+            if (reducedMotion || !animations) Motion.reduce(s);
             else s.setSpring(new SpringForce().setStiffness(290f).setDampingRatio(0.66f));
         }
         springX.addUpdateListener((anim, value, velocity) -> highlight.setVelocityX(velocity));
@@ -451,6 +456,7 @@ final class RecentsDialog {
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                if (dx != 0 || dy != 0) ExpressiveGlass.noteModalInteraction();
                 if (highlightOnBar) return;
                 if (gridMode) {
                     snapHighlightGrid();
@@ -502,7 +508,7 @@ final class RecentsDialog {
         for (int i = 0; i < pills.length; i++) {
             final int idx = i;
             pills[i].setOnFocusChangeListener((v, focused) -> {
-                Motion.animateFocus(v, focused, 1.06f, 1.5f, density, reducedMotion);
+                Motion.animateFocus(v, focused, 1.06f, 1.5f, density, reducedMotion || !animations);
                 if (focused) {
                     clearArmedClose();
                     highlightPill(v);
@@ -632,6 +638,9 @@ final class RecentsDialog {
         highlight.setAccent(accent);
         float x = rect.exactCenterX() - w / 2f + scrollOffsetX;
         float y = rect.exactCenterY() - h / 2f - liftPx;
+        if (highlightShown && animate) {
+            ExpressiveGlass.noteModalInteraction();
+        }
         if (!highlightShown || !animate || !animations) {
             springX.cancel();
             springY.cancel();
@@ -675,6 +684,9 @@ final class RecentsDialog {
         highlight.setAccent(0);
         float x = rect.exactCenterX() - w / 2f + scrollOffsetX;
         float y = rect.exactCenterY() - h / 2f - liftPx;
+        if (highlightShown) {
+            ExpressiveGlass.noteModalInteraction();
+        }
         if (!highlightShown || !animations) {
             springX.cancel();
             springY.cancel();
@@ -892,7 +904,7 @@ final class RecentsDialog {
         dismissActions();
         clearArmedClose();
         View menuPanel = activity.getLayoutInflater().inflate(R.layout.popup_inputs, panel, false);
-        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, true, false);
+        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
         LinearLayout rows = menuPanel.findViewById(R.id.rows);
         int menuPad = FocusRingController.wrapInsetPx(density);
         FrameLayout ringHost = FocusRingController.wrapPopup(menuPanel, density, animations, reducedMotion);
@@ -907,7 +919,7 @@ final class RecentsDialog {
                         if (!dismissingMenu[0] && m != null && m.isShowing()) {
                             dismissingMenu[0] = true;
                             setPanelContentBlur(false);
-                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion, m::dismiss);
+                            Motion.dismissDropdown(this, density, false, menuPad, reducedMotion || !animations, m::dismiss);
                         }
                     }
                     return true;
@@ -947,6 +959,9 @@ final class RecentsDialog {
 
         addActionRow(rows, activity.getString(R.string.recents_switch), () -> {
             suppressRefocus[0] = true;
+            if (MainActivity.isGlassAddon(item.pkg) && MainActivity.isHomeVisible()) {
+                MainActivity.setAddonModalOpen(true);
+            }
             close();
             switchToAppAnimated(item.pkg);
         });
@@ -1020,7 +1035,7 @@ final class RecentsDialog {
         row.findViewById(R.id.dot).setVisibility(View.GONE);
         row.findViewById(R.id.status).setVisibility(View.GONE);
         row.setOnClickListener(v -> action.run());
-        Motion.attachRowFocus(row, density, reducedMotion);
+        Motion.attachRowFocus(row, density, reducedMotion || !animations);
         ExpressiveGlass.applyAdaptiveContentTheme(row);
         rows.addView(row);
         row.setOnKeyListener((v, key, event) -> {
@@ -1186,7 +1201,7 @@ final class RecentsDialog {
             FrameLayout closeOverlay = new FrameLayout(activity);
             GradientDrawable armedRim = new GradientDrawable();
             armedRim.setColor(0x73000000);
-            armedRim.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(16)));
+            armedRim.setCornerRadius(ExpressiveGlass.effectiveRadiusPx(dp(cardRadiusDp)));
             armedRim.setStroke(dp(2), 0xE6EF4444);
             closeOverlay.setBackground(armedRim);
             closeOverlay.setVisibility(View.GONE);
@@ -1290,6 +1305,9 @@ final class RecentsDialog {
 
             h.itemView.setOnClickListener(v -> {
                 clearArmedClose();
+                if (MainActivity.isGlassAddon(item.pkg) && MainActivity.isHomeVisible()) {
+                    MainActivity.setAddonModalOpen(true);
+                }
                 close();
                 switchToAppAnimated(item.pkg);
             });

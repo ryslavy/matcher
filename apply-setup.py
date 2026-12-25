@@ -4,8 +4,8 @@
 Pure Python 3 standard library — no third-party packages required to run this script.
 Bootstraps Google Platform-Tools (if adb is not on PATH), portable Microsoft OpenJDK 17
 (if JDK 17 with jlink is not already installed), Android SDK 34 licenses, the pinned
-Gathin23/cleanyourtv base, Matcher v1.2.2+ patches, optional debloat with Android 14
-setupwraith Wi-Fi ownership guard, launcher + 8 Liquid Glass add-ons, and theme deployment.
+Gathin23/cleanyourtv base, Matcher patches, optional debloat with Android 14
+setupwraith Wi-Fi ownership guard, launcher + 9 Liquid Glass add-ons, and theme deployment.
 
 Examples:
   python3 apply-setup.py 192.168.1.50 --skip-debloat
@@ -24,11 +24,12 @@ import stat
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
 
-DEFAULT_UPSTREAM_REF = "b3ba652f81ef752d45ac93a950dd9256a09b3ada"
+DEFAULT_UPSTREAM_REF = "e48b61303a96f5b1af30b9b879355d3d8863c72a"
 UPSTREAM_REPO_URL = "https://github.com/Gathin23/cleanyourtv.git"
 ANDROID_SDK_LICENSE = (
     "8933bad161af4178b1185d1a37fbf41ea5269c55\n"
@@ -42,14 +43,15 @@ JAVA_FILES = [
     "TopFade.java", "VinylDiscDrawable.java", "MediaSessionTracker.java",
     "MediaMiniPlayerDialog.java", "AppForceStopper.java", "RecentApps.java",
     "RecentsDialog.java", "AmbientWeather.java", "AerialCatalog.java",
+    "LocalVideoCatalog.java", "LocalPhotoCatalog.java",
     "NightAudioController.java", "TileSheenDrawable.java", "ClockScene.java",
-    "ClockActivity.java", "ClockDream.java", "QuickSettingsActivity.java",
+    "ClockActivity.java", "ClockDream.java", "ClockInputController.java", "QuickSettingsActivity.java",
     "OverlayActivity.java", "LauncherSettingsActivity.java", "RemoteKeys.java",
     "RemoteMapperDialog.java", "GamepadPassthrough.java", "HomeKeyService.java",
     "InputKeyService.java", "ServiceRepair.java", "ReloadReceiver.java",
     "AppAdapter.java", "LibraryApps.java", "WallpaperMood.java",
-    "PicsumWallpapers.java", "WallpaperPlayer.java", "DockDecoration.java",
-    "GlassView.java", "AppLibraryDialog.java", "MainActivity.java",
+    "PicsumWallpapers.java", "WallpaperMotion.java", "WallpaperPlayer.java", "DockDecoration.java",
+    "DockOverflowIndicatorView.java", "GlassView.java", "AppLibraryDialog.java", "MainActivity.java",
     "FeaturePrefs.java", "LiquidClockView.java", "UiClickSound.java",
     "PointerSupport.java", "LocalAdbClient.java", "CrashWatchdog.java",
     "TvHomeApp.java", "QrBitmap.java", "QrConfigServer.java", "QrSetupDialog.java",
@@ -65,7 +67,7 @@ TEST_FILES = [
     "RecentAppsTest.java", "AmbientScreensaverTest.java", "TvOsFeaturesTest.java",
     "WallpaperMoodTest.java", "NewFeaturesTest.java", "RemoteKeysTest.java",
     "LocaleIntegrityTest.java", "TileFitTest.java", "UiFontTest.java", "ReliabilityAndBackupTest.java",
-    "TvTunerInputsTest.java",
+    "TvTunerInputsTest.java", "V128FeaturesTest.java", "DockOpacityTest.java",
 ]
 
 ANIM_FILES = [
@@ -428,6 +430,7 @@ def apply_launcher_patches(root: Path, cyt: Path, sdk_dir: Path) -> None:
     copy_file(patches / "ic_launcher.jpg", res / "mipmap-xhdpi" / "ic_launcher.jpg")
     copy_file(patches / "ic_launcher_fg.jpg", res / "drawable-nodpi" / "ic_launcher_fg.jpg")
     copy_file(patches / "banner.jpg", res / "drawable-nodpi" / "banner.jpg")
+    copy_file(patches / "ic_matcher_squircle.png", res / "drawable-nodpi" / "ic_matcher_squircle.png")
     copy_file(patches / "adaptive_ic_launcher.xml", res / "mipmap-anydpi-v26" / "ic_launcher.xml")
 
     for name in LAYOUT_FILES:
@@ -522,7 +525,17 @@ def build_and_install_addons(
         apk = addons_root / name / "app" / "build" / "outputs" / "apk" / "release" / "app-release.apk"
         print(f"Installing add-on: {name}...")
         run([adb, "-s", dev, "push", str(apk), "/data/local/tmp/addon.apk"])
-        run([adb, "-s", dev, "shell", "pm install -r /data/local/tmp/addon.apk; rm -f /data/local/tmp/addon.apk"])
+        inst = run(
+            [
+                adb, "-s", dev, "shell",
+                "pm install -r /data/local/tmp/addon.apk; rc=$?; rm -f /data/local/tmp/addon.apk; exit $rc",
+            ],
+            check=False,
+            capture=True,
+        )
+        out = ((inst.stdout or "") + "\n" + (inst.stderr or "")).strip()
+        if inst.returncode != 0 or "Success" not in out:
+            raise RuntimeError(f"Install failed for add-on {name}: {out}")
 
     grants = [
         "pm grant io.github.maxhayim.headphones android.permission.BLUETOOTH_CONNECT",
@@ -531,9 +544,7 @@ def build_and_install_addons(
         "cmd appops set io.github.maxhayim.quiethours APP_AUTO_START allow 2>/dev/null; true",
         "appops set io.github.maxhayim.brightness SYSTEM_ALERT_WINDOW allow",
         "cmd appops set io.github.maxhayim.brightness APP_AUTO_START allow 2>/dev/null; true",
-        "cmd notification allow_listener com.gathin.tvhome/.GuardRevival",
-        "cmd appops set com.gathin.tvhome GET_USAGE_STATS allow",
-        "pm grant com.gathin.tvhome android.permission.READ_TV_LISTINGS 2>/dev/null; true",
+        "cmd appops set com.ryslavy.matcher.radio APP_AUTO_START allow 2>/dev/null; true",
     ]
     for g in grants:
         run([adb, "-s", dev, "shell", g], check=False)
@@ -590,7 +601,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skip-addons",
         action="store_true",
-        help="Skip building and installing the 8 optional Liquid Glass add-ons",
+        help="Skip building and installing the 9 optional Liquid Glass add-ons",
     )
     parser.add_argument(
         "--skip-theme",
@@ -632,8 +643,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.skip_debloat:
         wifi_proc = run([adb, "-s", dev, "shell", "dumpsys wifi"], check=False, capture=True)
+        if wifi_proc.returncode != 0 or not (wifi_proc.stdout or "").strip():
+            raise RuntimeError(
+                "STOP: Could not verify Wi-Fi profile ownership (dumpsys wifi failed). "
+                "Refusing to run debloat for safety."
+            )
         for line in (wifi_proc.stdout or "").splitlines():
-            if "cname=" in line and "setupwraith" in line:
+            if ("cname=" in line or "creatorName" in line) and "setupwraith" in line:
                 raise RuntimeError(
                     "STOP: Your Wi-Fi profile is owned by com.google.android.tungsten.setupwraith! "
                     "Forget and reconnect your Wi-Fi network in TV Settings -> Network & Internet first, "
@@ -680,8 +696,20 @@ def main(argv: list[str] | None = None) -> int:
 
     # 6. Patch, build & install Matcher launcher
     apply_launcher_patches(root, cyt, sdk_dir)
-    # Dismiss any active ClockDream & reset userActivity timeout so installing the launcher
-    # cannot trigger immediate sleep + HDMI-CEC Standby on idle TVs.
+    gradle_bin = "gradlew.bat" if is_windows() else "./gradlew"
+    launcher_dir = cyt / "launcher"
+    print("Building Matcher launcher...")
+    build_proc = run(
+        [str(launcher_dir / gradle_bin) if is_windows() else gradle_bin,
+         "assembleRelease", "--no-daemon", "-q", "--console=plain"],
+        cwd=launcher_dir,
+        env=build_env,
+        check=False,
+    )
+    if build_proc.returncode != 0:
+        raise RuntimeError("Matcher launcher compilation failed.")
+    # Dismiss any active ClockDream & reset userActivity timeout right before install so
+    # force-stopping the launcher cannot trigger immediate sleep + HDMI-CEC Standby on idle TVs.
     run([adb, "connect", dev], check=False, capture=True)
     run([adb, "-s", dev, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], check=False, capture=True)
     time.sleep(0.5)
@@ -689,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
     launcher_env = dict(build_env)
     launcher_env["HOME_KEY_SERVICE"] = "1"
     launcher_env["RESTORE_KEY_SERVICES"] = "1"
+    launcher_env["SKIP_BUILD"] = "1"
     run_upstream_script(
         cyt / "launcher" / "build-and-install.sh",
         cyt / "launcher" / "build-and-install.ps1",
@@ -697,7 +726,17 @@ def main(argv: list[str] | None = None) -> int:
         extra_env=launcher_env,
     )
 
-    # 7. Optional 8 Liquid Glass add-ons
+    # Always grant launcher runtime permissions regardless of --skip-addons
+    run([adb, "connect", dev], check=False, capture=True)
+    for g in (
+        "cmd notification allow_listener com.gathin.tvhome/.GuardRevival 2>/dev/null; true",
+        "cmd appops set com.gathin.tvhome GET_USAGE_STATS allow 2>/dev/null; true",
+        "cmd appops set com.gathin.tvhome APP_AUTO_START allow 2>/dev/null; true",
+        "pm grant com.gathin.tvhome android.permission.READ_TV_LISTINGS 2>/dev/null; true",
+    ):
+        run([adb, "-s", dev, "shell", g], check=False, capture=True)
+
+    # 7. Optional 9 Liquid Glass add-ons
     if not args.skip_addons:
         build_and_install_addons(root, cyt, sdk_dir, adb, tv_host, dev, build_env)
 
@@ -714,6 +753,8 @@ def main(argv: list[str] | None = None) -> int:
             extra_env=build_env,
         )
 
+    run([adb, "connect", dev], check=False, capture=True)
+    run([adb, "-s", dev, "shell", "sync"], check=False, capture=True)
     print("Done! Wait 15 seconds before rebooting your TV box so Android flushes package & settings state to disk.")
     return 0
 

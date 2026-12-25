@@ -29,6 +29,7 @@ import urllib.request
 from pathlib import Path
 
 DEFAULT_REPO = "ryslavy/matcher"
+LAUNCHER_SVC = "com.gathin.tvhome/.HomeKeyService"
 SLEEP_TIMER_PKG = "io.github.luyzfernando08.sleeptimer"
 SLEEP_TIMER_SVC = f"{SLEEP_TIMER_PKG}/.SleepService"
 
@@ -121,6 +122,8 @@ def grant_addon_permissions(adb: str, target: str, installed_pkgs: set[str]) -> 
             "appops set io.github.maxhayim.brightness SYSTEM_ALERT_WINDOW allow 2>/dev/null; true",
             "cmd appops set io.github.maxhayim.brightness APP_AUTO_START allow 2>/dev/null; true",
         ])
+    if "com.ryslavy.matcher.radio" in installed_pkgs:
+        cmds.append("cmd appops set com.ryslavy.matcher.radio APP_AUTO_START allow 2>/dev/null; true")
     if SLEEP_TIMER_PKG in installed_pkgs:
         cmds.extend([
             f"appops set {SLEEP_TIMER_PKG} SYSTEM_ALERT_WINDOW allow 2>/dev/null; true",
@@ -132,9 +135,11 @@ def grant_addon_permissions(adb: str, target: str, installed_pkgs: set[str]) -> 
         run_adb(adb, ["-s", target, "shell", cmd])
 
 
-def merge_accessibility_services(prev: str, add_sleep_timer: bool) -> str:
+def merge_accessibility_services(prev: str, add_sleep_timer: bool, add_home_key: bool = False) -> str:
     raw = (prev or "").strip()
     services = [] if raw in ("", "null") else [s for s in raw.split(":") if s]
+    if add_home_key and not any("HomeKeyService" in s for s in services):
+        services.insert(0, LAUNCHER_SVC)
     if add_sleep_timer and not any("SleepService" in s for s in services):
         services.append(SLEEP_TIMER_SVC)
     return ":".join(services)
@@ -176,7 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--install-addons",
         action="store_true",
-        help="Also install any of the 8 Liquid Glass add-ons that are not yet installed (plus their permissions)",
+        help="Also install any of the 9 Liquid Glass add-ons that are not yet installed (plus their permissions)",
     )
     parser.add_argument(
         "--force",
@@ -229,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
 
     updated_count = 0
     installed_addons: set[str] = set()
+    newly_installed_launcher = False
     newly_installed_sleep_timer = False
 
     with tempfile.TemporaryDirectory(prefix="matcher-update-") as tmp:
@@ -255,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
                     "the installed build uses a different signing key."
                 )
             updated_count += 1
+            if cur_code < 0:
+                newly_installed_launcher = True
         else:
             print(f"Launcher is already up to date (versionCode {cur_code}).")
 
@@ -297,13 +305,16 @@ def main(argv: list[str] | None = None) -> int:
                 "pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION 2>/dev/null; "
                 "cmd notification allow_listener com.gathin.tvhome/.GuardRevival 2>/dev/null; "
                 "cmd appops set com.gathin.tvhome GET_USAGE_STATS allow 2>/dev/null; "
+                "cmd appops set com.gathin.tvhome APP_AUTO_START allow 2>/dev/null; "
                 "pm grant com.gathin.tvhome android.permission.READ_TV_LISTINGS 2>/dev/null; true",
             ],
         )
         if installed_addons:
             grant_addon_permissions(adb, target, installed_addons)
 
-        merged_a11y = merge_accessibility_services(prev_a11y, newly_installed_sleep_timer)
+        merged_a11y = merge_accessibility_services(
+            prev_a11y, newly_installed_sleep_timer, add_home_key=newly_installed_launcher
+        )
         if merged_a11y:
             print(f"Re-binding Accessibility services: {merged_a11y}")
             run_adb(adb, ["-s", target, "shell", "settings put secure enabled_accessibility_services ''"])

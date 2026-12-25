@@ -417,4 +417,39 @@ public class RemoteKeysTest {
         // Sony: keycode 196 shared, scancodes 485/490 tell the buttons apart.
         assertFalse(RemoteKeys.sharedScan(196, 490));
     }
+
+    @Test public void aHoldRightAfterAReleaseRunsOnce() {
+        // Equal timestamp DOWN right after UP must not re-fire hold using stale downAt (#4920).
+        Remote remote = new Remote();
+        remote.down("1:190:0", 1000, "hold");
+        remote.holdTimeout();
+        remote.up("1:190:0", 1800, 1000, "tap", "hold");
+        remote.down("1:190:0", 1800, "hold");
+        remote.holdTimeout();
+        remote.up("1:190:0", 2600, 1800, "tap", "hold");
+        assertEquals(Arrays.asList("hold", "hold"), remote.opened);
+    }
+
+    @Test public void aTapRightAfterAReleaseRunsOnce() {
+        Remote remote = new Remote();
+        remote.down("1:190:0", 1000, "hold");
+        remote.up("1:190:0", 1100, 1000, "tap", "hold");
+        remote.down("1:190:0", 1100, "hold");
+        remote.up("1:190:0", 1200, 1100, "tap", "hold");
+        assertEquals(Arrays.asList("tap", "tap"), remote.opened);
+    }
+
+    @Test public void heldTracksWhetherThePressRanItsHoldEntry() {
+        Remote remote = new Remote();
+        remote.down("1:3:0", 1000, "notifications");
+        assertFalse(remote.presses.held("1:3:0"));
+        remote.holdTimeout();
+        assertTrue(remote.presses.held("1:3:0"));
+        remote.up("1:3:0", 1600, 1000, null, "notifications");
+        assertTrue(remote.presses.held("1:3:0"));
+        // Next short tap clears fired
+        remote.down("1:3:0", 2000, "notifications");
+        remote.up("1:3:0", 2100, 2000, null, "notifications");
+        assertFalse(remote.presses.held("1:3:0"));
+    }
 }

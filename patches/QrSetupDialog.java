@@ -161,7 +161,7 @@ final class QrSetupDialog {
         closeBtn.setFocusable(true);
         closeBtn.setFocusableInTouchMode(true);
         closeBtn.setClickable(true);
-        closeBtn.setPadding(Math.round(28 * d), Math.round(10 * d), Math.round(28 * d), Math.round(10 * d));
+        closeBtn.setPadding(Math.round(28 * d), Math.round(9 * d), Math.round(28 * d), Math.round(11 * d));
         closeBtn.setBackground(ExpressiveGlass.makeAdaptiveTileBg(d, 18f, 0));
         Motion.attachPillFocus(closeBtn, 1.06f, 1.5f, d, reducedMotion);
         FocusRingController.configure(closeBtn, 1.06f, 1.5f, 18f, 0);

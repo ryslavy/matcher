@@ -55,10 +55,9 @@ final class ClockInputController {
     /** Guards against the finger-release UP of the remote hold key that opened the screensaver. */
     private boolean wakeKeyDownSeen;
     private boolean okFavHoldFired;
-    private float pointerDownX;
-    private float pointerDownY;
     private boolean pointerDownSeen;
     private boolean pointerDownSecondary;
+    private boolean secondaryHandledInGeneric;
 
     private final Runnable okFavHoldTask;
 
@@ -77,6 +76,7 @@ final class ClockInputController {
         wakeKeyDownSeen = false;
         okFavHoldFired = false;
         pointerDownSeen = false;
+        secondaryHandledInGeneric = false;
         mainHandler.removeCallbacks(okFavHoldTask);
     }
 
@@ -88,6 +88,15 @@ final class ClockInputController {
         return keyCode == KeyEvent.KEYCODE_VOLUME_UP
                 || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
                 || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE;
+    }
+
+    static boolean isSystemPassThroughKey(int keyCode) {
+        return isVolumeKey(keyCode)
+                || keyCode == KeyEvent.KEYCODE_SLEEP
+                || keyCode == KeyEvent.KEYCODE_POWER
+                || keyCode == KeyEvent.KEYCODE_ASSIST
+                || keyCode == KeyEvent.KEYCODE_SEARCH
+                || keyCode == KeyEvent.KEYCODE_VOICE_ASSIST;
     }
 
     static boolean isMediaControlKey(int keyCode) {
@@ -110,7 +119,7 @@ final class ClockInputController {
 
     /** Pure decision function for key-down routing (tested without Android instrumentation). */
     static Action classifyKeyDown(int keyCode, boolean hasActiveMedia, boolean aerialActive) {
-        if (isVolumeKey(keyCode)) return Action.PASS_THROUGH;
+        if (isSystemPassThroughKey(keyCode)) return Action.PASS_THROUGH;
         if (hasActiveMedia && isMediaControlKey(keyCode)) {
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return Action.MEDIA_OPEN_APP;
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
@@ -231,14 +240,18 @@ final class ClockInputController {
         if (masked == MotionEvent.ACTION_DOWN) {
             pointerDownSeen = true;
             pointerDownSecondary = (event.getButtonState() & MotionEvent.BUTTON_SECONDARY) != 0;
-            pointerDownX = event.getX();
-            pointerDownY = event.getY();
+            secondaryHandledInGeneric = false;
             return true;
         }
         if (masked == MotionEvent.ACTION_UP && pointerDownSeen) {
             pointerDownSeen = false;
             boolean secondary = pointerDownSecondary || event.getActionButton() == MotionEvent.BUTTON_SECONDARY;
             pointerDownSecondary = false;
+            if (secondary && secondaryHandledInGeneric) {
+                secondaryHandledInGeneric = false;
+                return true;
+            }
+            secondaryHandledInGeneric = false;
             ClockScene scene = host.getScene();
             if (scene != null && scene.hasActiveMedia()) {
                 int zone = scene.hitMediaCardZone(event.getX(), event.getY());
@@ -299,6 +312,7 @@ final class ClockInputController {
         }
         if (action == MotionEvent.ACTION_BUTTON_PRESS && isPointer
                 && event.getActionButton() == MotionEvent.BUTTON_SECONDARY) {
+            secondaryHandledInGeneric = true;
             ClockScene scene = host.getScene();
             if (scene != null && scene.hasActiveMedia()
                     && scene.hitMediaCardZone(event.getX(), event.getY()) != Integer.MIN_VALUE) {

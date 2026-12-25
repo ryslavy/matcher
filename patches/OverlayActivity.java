@@ -259,6 +259,9 @@ public final class OverlayActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            UiFont.install(getLayoutInflater(), this);
+        }
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
@@ -281,6 +284,7 @@ public final class OverlayActivity extends Activity {
             else MainActivity.setOverlayOpen(true);
         } else {
             MainActivity.setOverlayOpen(false);
+            MainActivity.setControlCenterOpen(false);
         }
         if (QuickSettingsActivity.isLive()) {
             QuickSettingsActivity.finishForHandoff();
@@ -288,7 +292,7 @@ public final class OverlayActivity extends Activity {
 
         density = getResources().getDisplayMetrics().density;
         boolean hasLiveBackdrop = !isCameraPip && !overHome && ExpressiveGlass.hasOverlayBackdrop();
-        if (!isCameraPip && !overHome && !hasLiveBackdrop) {
+        if (!isCameraPip && !overHome && !hasLiveBackdrop && ExpressiveGlass.isHomeBackdropBlurEnabled()) {
             ExpressiveGlass.applyWindowBlur(getWindow(), density, ExpressiveGlass.SHADE_BLUR_RADIUS_DP, 0.36f);
         } else {
             // AGSL blur veil (backdropBlurVeilHost on Home OR backdropView over apps) owns 100% of darkening

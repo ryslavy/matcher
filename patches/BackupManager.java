@@ -63,6 +63,15 @@ final class BackupManager {
             FeaturePrefs.KEY_UPDATER_LAUNCHER_AVAIL,
             FeaturePrefs.KEY_UPDATER_ADDON_AVAIL_COUNT,
             FeaturePrefs.KEY_UPDATER_LAST_CHECK_MS,
+            FeaturePrefs.KEY_LAST_STOCK_LAUNCHER,
+            FeaturePrefs.KEY_LAST_SCREENSAVER,
+            FeaturePrefs.KEY_WEATHER_ADDON_CITY,
+            FeaturePrefs.KEY_WEATHER_ADDON_LAT,
+            FeaturePrefs.KEY_WEATHER_ADDON_LON,
+            FeaturePrefs.KEY_CUSTOM_FONT_NAME,
+            FeaturePrefs.KEY_LOCAL_PHOTO_SOURCE,
+            FeaturePrefs.KEY_LOCAL_VIDEO_SOURCE,
+            FeaturePrefs.KEY_DOCK_OVERFLOW_HINT_SHOWN,
             Config.SETTINGS_REVISION_KEY
     )));
 
@@ -227,31 +236,23 @@ final class BackupManager {
             SharedPreferences launcherPrefs = app.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
             root.put("launcherSettings", serializePrefsMap(filterPrefsForExport(launcherPrefs.getAll(), true)));
 
-            // 4. Home folders (folders.txt)
+            // 4. Home folders (folders.txt — always emit key so clean snapshots reset target folders)
             List<Folders.Folder> folders = Folders.load(app);
-            if (!folders.isEmpty()) {
-                root.put("foldersTxt", Folders.encode(folders));
-            }
+            root.put("foldersTxt", folders.isEmpty() ? "" : Folders.encode(folders));
 
-            // 5. Custom Home tile order (order.txt)
+            // 5. Custom Home tile order (order.txt — always emit key so clean snapshots reset target order)
             Order order = Order.load(Order.file(app));
-            if (order != null) {
-                root.put("orderTxt", Order.encode(order));
-            }
+            root.put("orderTxt", order != null ? Order.encode(order) : "");
 
             // 6. App Library order
             String libOrder = app.getSharedPreferences(AppLibraryDialog.ORDER_PREFS, Context.MODE_PRIVATE)
                     .getString(AppLibraryDialog.ORDER_KEY, "");
-            if (libOrder != null && !libOrder.isEmpty()) {
-                root.put("libraryOrder", libOrder);
-            }
+            root.put("libraryOrder", libOrder != null ? libOrder : "");
 
             // 7. Control Center tile order
             String ccOrder = app.getSharedPreferences(QuickSettingsActivity.PREFS_NAME, Context.MODE_PRIVATE)
                     .getString(QuickSettingsActivity.KEY_TILE_ORDER, "");
-            if (ccOrder != null && !ccOrder.isEmpty()) {
-                root.put("quickSettingsOrder", ccOrder);
-            }
+            root.put("quickSettingsOrder", ccOrder != null ? ccOrder : "");
 
             // 8. Explicit Home additions & removals (controls which apps appear on Home vs App Library only)
             Set<String> libAdded = LibraryApps.load(app);
@@ -310,7 +311,7 @@ final class BackupManager {
         }
 
         // 2. FeaturePrefs (preserve local secrets if the backup intentionally excluded secrets)
-        if (!featEntries.isEmpty()) {
+        if (root.has("featurePrefs")) {
             SharedPreferences fp = FeaturePrefs.prefs(app);
             Map<String, Object> preservedSecrets = new LinkedHashMap<>();
             if (!includesSecrets) {
@@ -379,12 +380,18 @@ final class BackupManager {
         // 6. Home tile order (re-bind dock key to active restored Config so tile positions always apply!)
         if (root.has("orderTxt")) {
             String orderTxt = root.optString("orderTxt", "");
-            Order decoded = Order.decode(orderTxt);
-            if (decoded != null) {
-                Config restoredCfg = Config.load(app);
-                Order rebound = new Order(Order.dockKey(restoredCfg.dockApps), decoded.keys, decoded.docked);
-                Order.save(Order.file(app), rebound);
-                parts.add("tile order");
+            if (orderTxt.trim().isEmpty()) {
+                File orderFile = Order.file(app);
+                if (orderFile.exists()) //noinspection ResultOfMethodCallIgnored
+                    orderFile.delete();
+            } else {
+                Order decoded = Order.decode(orderTxt);
+                if (decoded != null) {
+                    Config restoredCfg = Config.load(app);
+                    Order rebound = new Order(Order.dockKey(restoredCfg.dockApps), decoded.keys, decoded.docked);
+                    Order.save(Order.file(app), rebound);
+                    parts.add("tile order");
+                }
             }
         }
 
@@ -406,6 +413,25 @@ final class BackupManager {
 
         FeaturePrefs.bumpRevision(app);
         Config.invalidateCache();
+        Config resyncedCfg = Config.load(app);
+        boolean safeMode = CrashWatchdog.isSafeModeActive(app);
+        ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(app));
+        ExpressiveGlass.setGlassOpacity(resyncedCfg.dockOpacity);
+        ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(app));
+        ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(app));
+        ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(app));
+        ExpressiveGlass.setHomeBackdropBlurEnabled(!safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(app));
+        ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(app));
+        ExpressiveGlass.setLiveMotionRefractionEnabled(
+                !safeMode && resyncedCfg.animations && !resyncedCfg.reducedMotion
+                        && FeaturePrefs.isLiveMotionRefractionEnabled(app));
+        ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(app));
+        ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(app));
+        ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(app));
+        ExpressiveGlass.setRefractBehindHz(FeaturePrefs.refractBehindHz(app));
+        ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(app));
+        Motion.setWindowAnimationStyle(FeaturePrefs.resolveWindowAnimationStyle(app));
+        UiClickSound.refreshEnabled(app);
         HomeKeyService.reloadRemoteKeys();
         ImmichSyncManager.scheduleIfEnabled(app);
         SelfUpdater.scheduleWeeklyIfEnabled(app);

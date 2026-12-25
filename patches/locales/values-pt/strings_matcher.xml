@@ -226,7 +226,7 @@
     <!-- Remapeamento de botões do controle remoto -->
     <string name="rm_title">Botões do controle remoto</string>
     <string name="rm_subtitle_ready">Mapeie qualquer botão para Toque, Toque duplo ou Segurar</string>
-    <string name="rm_subtitle_need_a11y">Ative Acessibilidade → Botão Início nas Configurações da TV para remapear em todo o sistema</string>
+    <string name="rm_subtitle_need_a11y">Ative Acessibilidade → Botão Home nas Configurações da TV para remapear em todo o sistema</string>
     <string name="rm_open_a11y">Abrir configurações de Acessibilidade da TV</string>
     <string name="rm_open_a11y_sub">Necessário para o remapeamento global de botões</string>
     <string name="rm_learn_btn">Aprender botão do controle</string>
@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">Nativa</string>
     <string name="fs_refract_hz_home_label">Taxa — Dock e botões</string>
     <string name="fs_refract_hz_modals_label">Taxa — Janelas e complementos</string>
+    <string name="fs_refract_hz_behind_label">Taxa — Dock atrás dos menus</string>
+    <string name="fs_refract_paused">Pausado</string>
     <string name="fs_refract_hz_basic_label">Taxa — Modo básico (sem óptica)</string>
     <string name="fs_refract_reset">Restaurar padrões</string>
     <string name="fs_default_screensaver">Protetor de tela padrão (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">Protetor do sistema</string>
     <string name="fs_screensaver_mode_matcher">Sempre Matcher</string>
     <string name="fs_screensaver_selected_ok">Protetor definido para %1$s</string>
-    <string name="wallpaper_local_video">Vídeos locais / USB</string>
+    <string name="wallpaper_local_video">Vídeos locais e USB</string>
     <string name="wallpaper_local_video_next">Próximo vídeo local</string>
     <string name="fs_local_videos">Vídeos locais e USB</string>
     <string name="fs_local_videos_browse">Explorar</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">Foto salva em Fotos locais (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Esta foto já está salva</string>
     <string name="wallpaper_picsum_save_error">Não foi possível salvar a foto</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Movimento do papel de parede</string>
+    <string name="fs_media_delete_title">Excluir arquivo?</string>
+    <string name="fs_media_delete_body">Excluir permanentemente “%1$s” do armazenamento?</string>
+    <string name="fs_media_delete_btn">Excluir</string>
+    <string name="fs_media_deleted_toast">Arquivo excluído</string>
+    <string name="fs_media_delete_failed">Não é possível excluir o arquivo (armazenamento somente leitura)</string>
 </resources>

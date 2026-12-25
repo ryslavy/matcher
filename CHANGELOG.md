@@ -4,6 +4,39 @@ All notable Matcher releases, with an explicit **Feature → Files Map** so user
 
 ---
 
+## `v1.3.6` — Unified Zero-Seam Liquid Glass Material, 0–100% Opacity Slider, Ken Burns Wallpaper Motion, Vertical Settings Sidebar, New Liquid Ribbon "M" Icon & Codebase Audit
+
+### Highlights
+- **Unified Zero-Seam Liquid Glass 2.0 Material & Consistent Crisp Rim Optics (`ExpressiveGlass`, `DockDecoration`, `FrostedPillDrawable`, `GlassKit` across all 9 add-ons, `MainActivity`, `ExpressiveGlassTest`):**
+  - Unified bezel↔interior rendering across **all 6 glass styles** (*Frosted Tonal*, *Pure Black / Obsidian*, *Frost White*, *Clear Crystal*, *Chromatic Tint*, and *Liquid Clear*), both **Home backdrop blur ON & OFF**, nested Layer-3 context menus, external-app overlays, and **all 9 modular add-ons** (`GlassKit`) — eliminating bezel↔interior transition seams, removing 3-shade black banding on the Obsidian Dock, and keeping overlay text sharp and legible over external apps.
+  - Kept `uSharp` crisp across all 6 glass styles (even when *Home backdrop blur* is ON) so **Dock, Top Pills, Media Mini-Player, and Liquid Clock** get the exact same crisp Liquid Glass prism refraction on their curved bezels as large menus and context menus, and aligned `Clear` (`STYLE_CLEAR`) proportional crystal clarity 1:1 across Dock, Top Pills, and Panels.
+  - Fixed **Dock ambient glow** (*Barevná záře za dockem*) propagation so Media Mini-Player, top-bar Settings long-press context menus, and live toggling inside Settings reflect the focused app's ambient glow immediately.
+- **Continuous `0%–100%` Glass Opacity Slider (`Config`, `LauncherSettingsActivity`, `activity_launcher_settings.xml`, `ExpressiveGlass`, `DockDecoration`, `FrostedPillDrawable`, `GlassKit`, `DockOpacityTest`):**
+  - Replaced the discrete `30%–100%` opacity choice with a smooth 21-stop **`0%–100%` slider (5% steps)** driving continuous opacity curves across Launcher, Dock, Top Pills, all modals/overlays, and all 9 modular add-ons live.
+- **Ken Burns Wallpaper Motion, Behind-Menu Hz Slider & Exact-Frame Video/Motion Pause Sync (`WallpaperMotion`, `WallpaperPlayer`, `ClockScene`, `ExpressiveGlass`, `MainActivity`, `GlassKit`, `FeaturePrefs`, `LauncherFeatureSettings`, `V128FeaturesTest`):**
+  - Added a **Wallpaper motion** toggle (gentle Ken Burns slow zoom & pan for static wallpapers on Home & Screensaver — never applied to video wallpapers) backed by zero-copy GPU matrix live Liquid Glass refraction across Home Dock, Top Pills, Liquid Clock, Media Mini-Player, modals, and all 9 add-ons.
+  - Added a **Behind-menu refraction Hz** slider in *Settings → Appearance → Live refraction quality* so users can tune background refresh rate behind open popups/menus.
+  - Added **exact-frame pause & resume synchronization** for both static Ken Burns motion and live Aerial / Local & USB video wallpapers behind large menus, all 9 add-ons, and during Media Mini-Player wobbly focus glides — resuming smoothly from the exact same frame without skipping forward.
+- **New Liquid Glass Ribbon "M" Brand Identity & Vertical-Sidebar Launcher Settings (`ic_matcher_squircle.png`, `ic_launcher.jpg`, `ic_launcher_fg.jpg`, `banner.jpg`, `docs/gallery/v1.3.6/00-matcher-banner.jpg`, `activity_launcher_settings.xml`, `LauncherSettingsActivity`):**
+  - Replaced Matcher's icon and 16:9 Android TV banner with the new iOS-style **Liquid Glass Ribbon "M"** squircle identity.
+  - Redesigned **Launcher Settings** from a crowded horizontal top tab bar into a **scrollable left vertical sidebar** for faster 2D D-pad navigation and room for upcoming sections.
+- **Local & USB Photo/Video Dialog Overhaul (`LauncherFeatureSettings`, `LocalPhotoCatalog`, `LocalVideoCatalog`, 36 locales):**
+  - Eliminated focus/item edge clipping inside Local & USB photo and video pickers, added right-side **Delete** (`×`) buttons with confirmation for local/QR media, unified **Local & USB** naming across all 36 languages, and replaced *Cancel* with properly centered **Close** buttons.
+- **Codebase Stability, Security & Performance Audit + 7 Upstream CleanYourTV Fixes (`apply-setup.*`, `update.*`, `restore-all.*`, `.github/workflows/release.yml`, Launcher & all 9 add-ons):**
+  - Integrated 7 upstream CleanYourTV reliability fixes (including `sleep-timer` `Schedule` and `quiet-hours` `CapService` updates) alongside a full codebase bug, resource-leak, lifecycle, and concurrency audit across Launcher, all 9 add-ons, and deployment scripts (safe `launcherx`-before-`setupwraith` restore guard, 9-addon + `HomeKeyService` preservation in `update.*`, and `36`-locale validation).
+  - **`486/486`** Launcher JVM unit tests + Radio add-on unit tests + **`315/315`** add-on locale validations passing (`36` languages, `27/27` synced `GlassKit.java`, `0` UTF-8 BOM, all 10 APKs rebuilt & signed **v1+v2+v3** at `versionCode 103060`).
+
+### Feature → Files Map (`v1.3.6`)
+| Feature (for Path D cherry-picking) | Files in `patches/` | Add-ons affected? |
+|---|---|---|
+| **Unified Liquid Glass Material, Crisp Rim Optics & 0–100% Opacity Slider** | `ExpressiveGlass.java`, `DockDecoration.java`, `FrostedPillDrawable.java`, `Config.java`, `MainActivity.java`, `LauncherSettingsActivity.java`, `activity_launcher_settings.xml`, `ExpressiveGlassTest.java`, `DockOpacityTest.java`, `patches/addons/*/GlassKit.java` | **Yes (all 9)** |
+| **Ken Burns Wallpaper Motion, Behind-Menu Hz & Synced Video/Motion Pause** | `WallpaperMotion.java`, `WallpaperPlayer.java`, `ClockScene.java`, `ExpressiveGlass.java`, `MainActivity.java`, `FeaturePrefs.java`, `LauncherFeatureSettings.java`, `V128FeaturesTest.java`, `patches/addons/*/GlassKit.java` | **Yes (all 9)** |
+| **New Liquid Ribbon "M" Icon/Banner & Vertical Settings Sidebar** | `ic_matcher_squircle.png`, `ic_launcher.jpg`, `ic_launcher_fg.jpg`, `banner.jpg`, `ic_launcher_bg.xml`, `activity_launcher_settings.xml`, `LauncherSettingsActivity.java`, `docs/gallery/v1.3.6/00-matcher-banner.jpg` | No |
+| **Local & USB Media Dialog Overhaul (Delete, Clipping Fix, Unified Naming)** | `LauncherFeatureSettings.java`, `LocalPhotoCatalog.java`, `LocalVideoCatalog.java`, `patches/locales/values*/strings_matcher.xml` | No |
+| **Upstream Reliability Fixes & Codebase Audit** | `apply-setup.py`, `apply-setup.ps1`, `update.py`, `update.ps1`, `update.sh`, `restore-all.py`, `restore-all.ps1`, `patches/addons/sleep-timer/.../Schedule.java`, `patches/addons/quiet-hours/.../CapService.java`, Launcher & add-on bugfixes | **Yes (all 9)** |
+
+---
+
 ## `v1.3.5` — Language-Proof 2-Row Responsive Top Bar, Auto-Size Hero Titles, Universal Control Center Backdrop Skip & Visual Gallery Refresh
 
 ### Highlights

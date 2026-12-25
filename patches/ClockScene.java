@@ -23,6 +23,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.media.ExifInterface;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.session.MediaController;
@@ -53,8 +54,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -72,8 +71,6 @@ final class ClockScene {
     private static final long GLOW_FADE_MS = 2400L;
     private static final ArgbEvaluator GLOW_EVALUATOR = new ArgbEvaluator();
     private static final int[] PALETTE = {0xFF2B5CFF, 0xFF00A39A, 0xFF8A3FFC, 0xFFE0661B, 0xFFD6336C};
-    /** Releases HW video decoder off the UI thread so waking back to Home never drops frames. */
-    private static final ExecutorService AERIAL_RELEASE_EXECUTOR = Executors.newSingleThreadExecutor();
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
@@ -87,10 +84,13 @@ final class ClockScene {
     private final View videoScrim;
     private final ImageView artWashView;
     private final View ambientGlowView;
-    private final Bitmap glowMaskBitmap;
-    private final Canvas glowMaskCanvas;
+    @Nullable
+    private Bitmap glowMaskBitmap;
+    @Nullable
+    private Canvas glowMaskCanvas;
     private final Paint glowMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final BitmapDrawable glowDrawable;
+    @Nullable
+    private BitmapDrawable glowDrawable;
     private float glowCenterX = -1f;
     private float glowCenterY = -1f;
     private final View aerialLocationBox;
@@ -162,6 +162,8 @@ final class ClockScene {
     private boolean mediaNudging;
     private boolean wallpaperShown;
     private boolean glowOff;
+    /** wallpaper_true_color: decode the screensaver's picture in 32-bit colour, as Home does. */
+    private boolean trueColor;
     private File wallpaperFile;
     private int wallpaperShade;
     private Resources wallpaperRes;
@@ -190,10 +192,16 @@ final class ClockScene {
     private AerialCatalog.Clip currentAerialClip;
     private boolean aerialForce1080pFallback;
     private int aerialRetryCount;
+    private int aerialStartGen;
+    private boolean usingLocalPhotos;
+    private String currentLocalPhotoUri = "";
+    private long localPhotoRotationMs;
     private final Matrix videoMatrix = new Matrix();
     private final GradientDrawable statusDotDrawable = new GradientDrawable();
     @Nullable
     private Bitmap washBitmap;
+    @Nullable
+    private ExpressiveGlass.RefractionBackdrop washBackdrop;
 
     // Live Aerial video & screensaver wallpaper backdrop for real-time Liquid Glass refraction on mediaCard & clock.
     // Follows the user's Live Refraction Quality sliders (resolution up to Native 1920x1080 + Home/Basic Hz up to 60 Hz)
@@ -226,6 +234,12 @@ final class ClockScene {
     private final LiquidClockView liquidClockView;
     private long driftStartMs;
     private boolean clockWallpaperEnabled;
+    private boolean reducedMotion;
+    private boolean animationsEnabled = true;
+    private boolean liquidClockEnabled;
+    private boolean oledDriftEnabled = true;
+    private final WallpaperMotion wallpaperMotion = new WallpaperMotion();
+    private long lastMotionRefractMs;
     @Nullable
     private ExpressiveGlass.RefractionBackdrop wallpaperBackdrop;
     private boolean wallpaperBackdropOwned;
@@ -249,7 +263,7 @@ final class ClockScene {
     };
 
     private float[] currentDriftedContentPos() {
-        boolean drift = appCtx != null && FeaturePrefs.isOledDriftEnabled(appCtx);
+        boolean drift = oledDriftEnabled;
         long elapsed = SystemClock.uptimeMillis() - driftStartMs;
         // #dreamContent carries 36dp horizontal / 30dp vertical shadow-safe padding, so 4dp outer
         // safeMargin keeps visual clock text >= 40dp/34dp from screen edges while never clipping shadow layers.
@@ -326,13 +340,16 @@ final class ClockScene {
         ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(appCtx));
         ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(appCtx));
         ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(appCtx));
+        ExpressiveGlass.setRefractBehindHz(FeaturePrefs.refractBehindHz(appCtx));
         ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(appCtx));
         videoFastDownscalePaint.setFilterBitmap(false);
         content = root.findViewById(R.id.dreamContent);
         View rawClk = root.findViewById(R.id.dreamClock);
         liquidClockView = rawClk instanceof LiquidClockView ? (LiquidClockView) rawClk : null;
+        liquidClockEnabled = FeaturePrefs.isLiquidClockEnabled(appCtx);
+        oledDriftEnabled = FeaturePrefs.isOledDriftEnabled(appCtx);
         if (liquidClockView != null) {
-            liquidClockView.setLiquidEnabled(FeaturePrefs.isLiquidClockEnabled(appCtx), true);
+            liquidClockView.setLiquidEnabled(liquidClockEnabled, true);
         }
         clockRefresh = new ClockRefresh(content);
         wallpaperView = root.findViewById(R.id.dreamWallpaper);
@@ -375,17 +392,9 @@ final class ClockScene {
         controlsRow = root.findViewById(R.id.dreamControlsRow);
         controlsIcon = root.findViewById(R.id.dreamControlsIcon);
 
-        // Pre-baked 480x270 dithered white radial glow mask tinted via GPU setTint() — eliminates full-screen
-        // 1920x1080 radial gradient evaluation on every Aerial video frame with zero 8-bit banding.
+        // Pre-baked 480x270 dithered white radial glow mask tinted via GPU setTint() is allocated lazily
+        // only when clockGlow is enabled — saves 518 KB RAM when glow is disabled.
         glowMaskPaint.setDither(true);
-        glowMaskBitmap = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888);
-        glowMaskCanvas = new Canvas(glowMaskBitmap);
-        glowDrawable = new BitmapDrawable(root.getResources(), glowMaskBitmap);
-        glowDrawable.setFilterBitmap(true);
-        glowDrawable.setDither(true);
-        glowDrawable.setGravity(Gravity.FILL);
-        ambientGlowView.setBackground(glowDrawable);
-        updateGlowCenter(0.5f, 0.5f);
         View.OnLayoutChangeListener reClamp = (v, l, t, r, b, ol, ot, or, ob) -> {
             if (started && placedOnce && ((r - l) != (or - ol) || (b - t) != (ob - ot))) {
                 placeScene(false);
@@ -394,7 +403,7 @@ final class ClockScene {
         content.addOnLayoutChangeListener(reClamp);
         mediaCard.addOnLayoutChangeListener(reClamp);
         colorIndex = random.nextInt(PALETTE.length);
-        setGlow(PALETTE[colorIndex]);
+        glowColor = PALETTE[colorIndex];
 
         styleAmbientWidgets();
     }
@@ -505,6 +514,20 @@ final class ClockScene {
                 && videoTmpScratch != null && videoTmpScratch.length == bw * bh) {
             return;
         }
+        final Bitmap[] prevSharp = videoSharpBufs;
+        final Bitmap[] prevBlur = videoBlurBufs;
+        final Bitmap prevStage = videoBlurStageBmp;
+        if (prevSharp != null || prevBlur != null || prevStage != null) {
+            ExpressiveGlass.runOnRefractThread(() -> {
+                if (prevSharp != null) {
+                    for (Bitmap b : prevSharp) if (b != null && !b.isRecycled()) b.recycle();
+                }
+                if (prevBlur != null) {
+                    for (Bitmap b : prevBlur) if (b != null && !b.isRecycled()) b.recycle();
+                }
+                if (prevStage != null && !prevStage.isRecycled()) prevStage.recycle();
+            });
+        }
         try {
             videoSharpBufs = new Bitmap[]{
                     Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888),
@@ -546,7 +569,7 @@ final class ClockScene {
         if (!started || !aerialVideoActive || videoView == null) return;
         boolean cardVisible = hasMedia && mediaCard != null
                 && mediaCard.getVisibility() == View.VISIBLE && mediaCard.getAlpha() > 0.01f;
-        boolean clockLiquid = liquidClockView != null && FeaturePrefs.isLiquidClockEnabled(appCtx);
+        boolean clockLiquid = liquidClockView != null && liquidClockEnabled;
         if (!cardVisible && !clockLiquid) return;
         boolean opticsOn = ExpressiveGlass.isHomeLiquidOpticsEnabled();
         if (!clockLiquid && !opticsOn && !ExpressiveGlass.isGlassFrostedFillEnabled()) return;
@@ -654,11 +677,36 @@ final class ClockScene {
             }
         }
         appLabels = cfg.appLabels != null ? cfg.appLabels : Collections.emptyMap();
+        reducedMotion = cfg.reducedMotion;
+        animationsEnabled = cfg.animations;
+        liquidClockEnabled = FeaturePrefs.isLiquidClockEnabled(ctx);
+        oledDriftEnabled = FeaturePrefs.isOledDriftEnabled(ctx);
         glowOff = !cfg.clockGlow;
-        if (glowOff) ambientGlowView.setBackground(null);
+        if (glowOff) {
+            ambientGlowView.setBackground(null);
+        } else {
+            updateGlowCenter(0.5f, 0.5f);
+            setGlow(glowColor);
+        }
+        wallpaperRes = ctx.getResources();
+        featuredPick = null;
+        if (FeaturePrefs.watchFromScreensaver(ctx)) {
+            List<TrendingPicksRepository.Pick> cached = TrendingPicksRepository.readCachedOnly(ctx);
+            if (!cached.isEmpty()) {
+                featuredPick = cached.get(random.nextInt(cached.size()));
+            }
+        }
         clockWallpaperEnabled = cfg.clockWallpaper;
-        if (!cfg.clockWallpaper) return;
+        usingLocalPhotos = false;
+        localPhotoRotationMs = 0L;
+        if (!cfg.clockWallpaper) {
+            aerialEnabled = false;
+            localVideoMode = false;
+            return;
+        }
 
+        String wpChoice = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                .getString(Config.WALLPAPER_CHOICE_KEY, null);
         List<File> immichPhotos = ImmichSyncManager.listLocalPhotos(ctx);
         if (!immichPhotos.isEmpty()) {
             usingImmichPhotos = true;
@@ -668,6 +716,18 @@ final class ClockScene {
             rotationMs = Math.max(45_000L, cfg.wallpaperRotationMinutes * 60_000L);
             order = "shuffle";
             moods = Collections.emptyMap();
+        } else if (LocalPhotoCatalog.isChoiceLocalPhoto(wpChoice)) {
+            usingImmichPhotos = false;
+            usingLocalPhotos = true;
+            wallpaperFile = null;
+            rotation = null;
+            localPhotoRotationMs = FeaturePrefs.localPhotoIntervalMinutes(ctx) * 60_000L;
+            currentLocalPhotoUri = ctx.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE)
+                    .getString("local_photo_uri", "");
+        } else if (PicsumWallpapers.isChoicePicsum(wpChoice) && PicsumWallpapers.hasCached(ctx)) {
+            usingImmichPhotos = false;
+            wallpaperFile = PicsumWallpapers.currentFile(ctx);
+            rotation = null;
         } else if (cfg.wallpapers.isEmpty()) {
             usingImmichPhotos = false;
             wallpaperFile = null;
@@ -682,15 +742,8 @@ final class ClockScene {
             order = cfg.wallpaperOrder;
             moods = cfg.wallpaperMoods;
         }
-        featuredPick = null;
-        if (FeaturePrefs.watchFromScreensaver(ctx)) {
-            List<TrendingPicksRepository.Pick> cached = TrendingPicksRepository.readCachedOnly(ctx);
-            if (!cached.isEmpty()) {
-                featuredPick = cached.get(random.nextInt(cached.size()));
-            }
-        }
+        trueColor = cfg.wallpaperTrueColor;
         wallpaperShade = (cfg.clockWallpaperDim * 255 / 100) << 24;
-        wallpaperRes = ctx.getResources();
     }
 
     boolean hasFeaturedPick() {
@@ -724,6 +777,7 @@ final class ClockScene {
             ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(appCtx));
             ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(appCtx));
             ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(appCtx));
+            ExpressiveGlass.setRefractBehindHz(FeaturePrefs.refractBehindHz(appCtx));
             ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(appCtx));
             ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(appCtx));
             if (mediaTracker == null) {
@@ -755,23 +809,36 @@ final class ClockScene {
             if (!started) return;
             placeScene(true);
             float[] target = currentDriftedContentPos();
-            contentAnimating = true;
             content.animate().cancel();
             content.setX(target[0]);
-            content.setY(target[1] + dp(18));
-            content.animate().alpha(1f).y(target[1])
-                    .setDuration(920L).setInterpolator(Motion.easeOutExpo())
-                    .withEndAction(() -> {
-                        contentAnimating = false;
-                        if (liquidClockView != null) liquidClockView.invalidate();
-                    }).start();
+            if (noAnim()) {
+                contentAnimating = false;
+                content.setY(target[1]);
+                content.setAlpha(1f);
+                if (liquidClockView != null) liquidClockView.invalidate();
+            } else {
+                contentAnimating = true;
+                content.setY(target[1] + dp(18));
+                content.animate().alpha(1f).y(target[1])
+                        .setDuration(920L).setInterpolator(Motion.easeOutExpo())
+                        .withEndAction(() -> {
+                            contentAnimating = false;
+                            if (liquidClockView != null) liquidClockView.invalidate();
+                        }).start();
+            }
             if (hasMedia && mediaCard.getVisibility() == View.VISIBLE) {
                 mediaCard.animate().cancel();
-                mediaCard.setY(placedMediaY + dp(18));
-                mediaCard.animate().alpha(1f).y(placedMediaY)
-                        .setStartDelay(80L).setDuration(920L).setInterpolator(Motion.easeOutExpo())
-                        .setUpdateListener(a -> ExpressiveGlass.invalidateLiquidPanels(mediaCard))
-                        .start();
+                if (noAnim()) {
+                    mediaCard.setY(placedMediaY);
+                    mediaCard.setAlpha(1f);
+                    ExpressiveGlass.invalidateLiquidPanels(mediaCard);
+                } else {
+                    mediaCard.setY(placedMediaY + dp(18));
+                    mediaCard.animate().alpha(1f).y(placedMediaY)
+                            .setStartDelay(80L).setDuration(920L).setInterpolator(Motion.easeOutExpo())
+                            .setUpdateListener(a -> ExpressiveGlass.invalidateLiquidPanels(mediaCard))
+                            .start();
+                }
             }
         });
         handler.removeCallbacks(tick);
@@ -779,8 +846,10 @@ final class ClockScene {
         driftStartMs = SystemClock.uptimeMillis();
         handler.removeCallbacks(oledDriftTick);
         handler.postDelayed(oledDriftTick, OLED_DRIFT_TICK_MS);
+        liquidClockEnabled = appCtx != null && FeaturePrefs.isLiquidClockEnabled(appCtx);
+        oledDriftEnabled = appCtx != null && FeaturePrefs.isOledDriftEnabled(appCtx);
         if (liquidClockView != null) {
-            liquidClockView.setLiquidEnabled(FeaturePrefs.isLiquidClockEnabled(appCtx), true);
+            liquidClockView.setLiquidEnabled(liquidClockEnabled, true);
         }
         clockRefresh.start();
         videoFirstFrameSampled = false;
@@ -798,11 +867,12 @@ final class ClockScene {
             aerialForce1080pFallback = false;
             String wpChoice = appCtx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
                     .getString(Config.WALLPAPER_CHOICE_KEY, null);
-            localVideoMode = !usingImmichPhotos
+            localVideoMode = clockWallpaperEnabled && !usingImmichPhotos
                     && FeaturePrefs.shouldScreensaverUseLocalVideo(
                             FeaturePrefs.localVideoTarget(appCtx),
                             LocalVideoCatalog.isChoiceLocalVideo(wpChoice));
-            aerialEnabled = !usingImmichPhotos && (localVideoMode || AerialCatalog.isEnabled(appCtx));
+            aerialEnabled = clockWallpaperEnabled && !usingImmichPhotos
+                    && (localVideoMode || AerialCatalog.isEnabled(appCtx));
             if (aerialEnabled && videoView != null && videoView.isAvailable()) {
                 if (videoSurface == null && videoView.getSurfaceTexture() != null) {
                     videoSurface = new Surface(videoView.getSurfaceTexture());
@@ -843,15 +913,21 @@ final class ClockScene {
         if (aerialLocationBox != null) aerialLocationBox.animate().cancel();
         if (videoView != null) videoView.animate().cancel();
         if (videoScrim != null) videoScrim.animate().cancel();
+        aerialStartGen++;
         stopAerialPlayerAsync(true);
-        MainActivity.suspendHomeAerialForScreensaver(false);
+        // Resume Home's Aerial HW decoder strictly AFTER screensaver's MediaPlayer.release() completes.
+        WallpaperPlayer.runAfterVideoReleaseOnMain(() -> MainActivity.suspendHomeAerialForScreensaver(false));
         if (mediaTracker != null) mediaTracker.stop();
         wallpaperGeneration++;
         aerialVideoActive = false;
+        wallpaperMotion.stopImmediate();
     }
 
     /** Reclaims all bitmaps & GPU textures after the screensaver window has finished fading out. */
     void releaseResources() {
+        started = false;
+        aerialStartGen++;
+        handler.removeCallbacksAndMessages(null);
         stopAerialPlayerAsync(true);
         ExpressiveGlass.setPanelBackdrop(mediaCard, null);
         if (liquidClockView != null) liquidClockView.setCustomBackdrop(null);
@@ -859,6 +935,7 @@ final class ClockScene {
         final Bitmap[] blurToFree = videoBlurBufs;
         final Bitmap stageToFree = videoBlurStageBmp;
         final ExpressiveGlass.RefractionBackdrop wpToFree = wallpaperBackdropOwned ? wallpaperBackdrop : null;
+        final Bitmap glowToFree = glowMaskBitmap;
         videoSharpBufs = null;
         videoBlurBufs = null;
         videoBlurStageBmp = null;
@@ -871,7 +948,13 @@ final class ClockScene {
         videoBlurH = 0;
         wallpaperBackdrop = null;
         wallpaperBackdropOwned = false;
-        if (sharpToFree != null || blurToFree != null || stageToFree != null || wpToFree != null) {
+        if (ambientGlowView != null) ambientGlowView.setBackground(null);
+        glowDrawable = null;
+        glowMaskCanvas = null;
+        glowMaskBitmap = null;
+        glowCenterX = -1f;
+        glowCenterY = -1f;
+        if (sharpToFree != null || blurToFree != null || stageToFree != null || wpToFree != null || glowToFree != null) {
             ExpressiveGlass.runOnRefractThread(() -> {
                 if (sharpToFree != null) {
                     for (Bitmap b : sharpToFree) if (b != null && !b.isRecycled()) b.recycle();
@@ -884,10 +967,12 @@ final class ClockScene {
                     if (!wpToFree.sharp.isRecycled()) wpToFree.sharp.recycle();
                     if (!wpToFree.blur.isRecycled()) wpToFree.blur.recycle();
                 }
+                if (glowToFree != null && !glowToFree.isRecycled()) glowToFree.recycle();
             });
         }
         wallpaperView.setImageDrawable(null);
         wallpaperShown = false;
+        wallpaperMotion.stopImmediate();
         artImage.setImageBitmap(null);
         artWashView.setImageBitmap(null);
         recycleWashBitmap();
@@ -901,9 +986,15 @@ final class ClockScene {
     }
 
     private void recycleWashBitmap() {
-        Bitmap old = washBitmap;
+        if (washBackdrop != null) {
+            ExpressiveGlass.RefractionBackdrop fallback = wallpaperBackdrop;
+            ExpressiveGlass.setPanelBackdrop(mediaCard, fallback);
+            if (liquidClockView != null) liquidClockView.setCustomBackdrop(fallback);
+            washBackdrop = null;
+        }
+        // Detach without synchronous Bitmap.recycle() so HWUI RenderThread cannot hit a recycled
+        // BitmapShader while compositing an outgoing frame (NativeAllocationRegistry reclaims safely).
         washBitmap = null;
-        if (old != null && !old.isRecycled()) old.recycle();
     }
 
     boolean isAerialVideoActive() {
@@ -912,7 +1003,8 @@ final class ClockScene {
 
     /** Pins or unpins the currently playing Aerial clip as a favorite loop with an instant glass pill confirmation. */
     boolean toggleCurrentAerialFavorite() {
-        if (!started || appCtx == null || !isAerialVideoActive() || TextUtils.isEmpty(currentAerialUrl)) {
+        if (!started || appCtx == null || localVideoMode || currentAerialClip == null
+                || !isAerialVideoActive() || TextUtils.isEmpty(currentAerialUrl)) {
             return false;
         }
         boolean added = AerialCatalog.toggleFavorite(appCtx, currentAerialUrl);
@@ -976,52 +1068,55 @@ final class ClockScene {
 
     private void startNextAerial() {
         if (!started || appCtx == null || !aerialEnabled || videoSurface == null) return;
+        final int startGen = ++aerialStartGen;
         stopAerialPlayer();
 
-        final boolean useLocal = localVideoMode;
-        final boolean loopSingle;
-        final String captionText;
-        final String sourceUri;
-        if (useLocal) {
-            int[] countOut = new int[1];
-            LocalVideoCatalog.VideoEntry entry = LocalVideoCatalog.pickNext(appCtx, currentAerialUrl, random, countOut);
-            if (entry != null) {
-                currentAerialClip = null;
-                currentAerialUrl = entry.uri;
-                sourceUri = entry.uri;
-                loopSingle = countOut[0] <= 1;
-                captionText = entry.title;
-            } else if (AerialCatalog.isEnabled(appCtx)) {
-                // Graceful fallback to Apple Aerial if USB drive was unplugged
-                localVideoMode = false;
-                boolean night = isNightNow();
-                AerialCatalog.Clip clip = AerialCatalog.pick(appCtx, night, currentAerialUrl, random, aerialForce1080pFallback);
-                currentAerialClip = clip;
-                currentAerialUrl = clip.url;
-                sourceUri = clip.url;
-                loopSingle = false;
-                captionText = formatAerialCaption(clip);
-            } else {
-                hideAerialVideo();
-                return;
-            }
-        } else {
-            boolean night = isNightNow();
-            AerialCatalog.Clip clip = AerialCatalog.pick(appCtx, night, currentAerialUrl, random, aerialForce1080pFallback);
-            currentAerialClip = clip;
-            currentAerialUrl = clip.url;
-            sourceUri = clip.url;
-            loopSingle = false;
-            captionText = formatAerialCaption(clip);
+        if (localVideoMode) {
+            final String prevUrl = currentAerialUrl;
+            final Context ctx = appCtx;
+            AmbientWeather.runAsync(() -> {
+                int[] countOut = new int[1];
+                LocalVideoCatalog.VideoEntry entry = LocalVideoCatalog.pickNext(ctx, prevUrl, random, countOut);
+                WallpaperPlayer.runAfterVideoReleaseOnMain(() -> {
+                    if (!started || startGen != aerialStartGen || !aerialEnabled || videoSurface == null) return;
+                    if (entry != null) {
+                        currentAerialClip = null;
+                        currentAerialUrl = entry.uri;
+                        launchAerialMediaPlayer(startGen, true, countOut[0] <= 1, entry.uri, entry.title);
+                    } else if (AerialCatalog.isEnabled(ctx)) {
+                        // Graceful fallback to Apple Aerial if USB drive was unplugged
+                        localVideoMode = false;
+                        AerialCatalog.Clip clip = AerialCatalog.pick(ctx, isNightNow(), currentAerialUrl, random, aerialForce1080pFallback);
+                        currentAerialClip = clip;
+                        currentAerialUrl = clip.url;
+                        launchAerialMediaPlayer(startGen, false, false, clip.url, formatAerialCaption(clip));
+                    } else {
+                        hideAerialVideo();
+                    }
+                });
+            });
+            return;
         }
+        AerialCatalog.Clip clip = AerialCatalog.pick(appCtx, isNightNow(), currentAerialUrl, random, aerialForce1080pFallback);
+        currentAerialClip = clip;
+        currentAerialUrl = clip.url;
+        final String caption = formatAerialCaption(clip);
+        WallpaperPlayer.runAfterVideoReleaseOnMain(() -> {
+            if (!started || startGen != aerialStartGen || !aerialEnabled || videoSurface == null) return;
+            launchAerialMediaPlayer(startGen, false, false, clip.url, caption);
+        });
+    }
 
+    private void launchAerialMediaPlayer(int startGen, boolean isLocal, boolean loopSingle,
+                                         String sourceUri, String captionText) {
+        if (!started || appCtx == null || startGen != aerialStartGen || !aerialEnabled || videoSurface == null) return;
         MediaPlayer mp = new MediaPlayer();
         aerialPlayer = mp;
         try {
             mp.setSurface(videoSurface);
             mp.setVolume(0f, 0f);
             mp.setLooping(loopSingle);
-            if (localVideoMode) {
+            if (isLocal) {
                 LocalVideoCatalog.setDataSource(mp, appCtx, sourceUri);
             } else {
                 mp.setDataSource(sourceUri);
@@ -1039,6 +1134,7 @@ final class ClockScene {
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && started && player == aerialPlayer) {
                     aerialRetryCount = 0;
                     aerialVideoActive = true;
+                    wallpaperMotion.stopImmediate();
                     videoFirstFrameSampled = false;
                     lastVideoSampleMs = 0L;
                     if (videoView != null) videoView.animate().alpha(1f).setDuration(1100).start();
@@ -1116,7 +1212,7 @@ final class ClockScene {
             } catch (Exception ignored) {
             }
         }
-        AERIAL_RELEASE_EXECUTOR.execute(() -> {
+        WallpaperPlayer.submitVideoRelease(() -> {
             if (mp != null) {
                 try {
                     mp.stop();
@@ -1146,7 +1242,7 @@ final class ClockScene {
         final Surface s = videoSurface;
         videoSurface = null;
         if (s != null) {
-            AERIAL_RELEASE_EXECUTOR.execute(() -> {
+            WallpaperPlayer.submitVideoRelease(() -> {
                 try {
                     s.release();
                 } catch (Exception ignored) {
@@ -1478,16 +1574,13 @@ final class ClockScene {
                 Bitmap tinyWash = ExpressiveGlass.makeFastBlurred(art, 320, 180);
                 if (tinyWash == null) tinyWash = Bitmap.createScaledBitmap(art, 320, 180, true);
                 artWashView.setImageBitmap(tinyWash);
-                Bitmap prevWash = washBitmap;
                 washBitmap = (tinyWash != art) ? tinyWash : null;
-                if (prevWash != null && prevWash != tinyWash && !prevWash.isRecycled()) {
-                    prevWash.recycle();
-                }
                 artWashView.animate().alpha(aerialVideoActive ? 0.14f : 0.32f).setDuration(900).start();
                 if (!aerialVideoActive && wallpaperBackdrop == null && tinyWash != null && !tinyWash.isRecycled()) {
                     int rw = rootView.getWidth() > 0 ? rootView.getWidth() : 1920;
                     int rh = rootView.getHeight() > 0 ? rootView.getHeight() : 1080;
                     ExpressiveGlass.RefractionBackdrop washBg = ExpressiveGlass.wrapBackdrop(tinyWash, tinyWash, rw, rh);
+                    washBackdrop = washBg;
                     ExpressiveGlass.setPanelBackdrop(mediaCard, washBg);
                     if (liquidClockView != null) liquidClockView.setCustomBackdrop(washBg);
                 }
@@ -1596,9 +1689,25 @@ final class ClockScene {
      * Liquid Glass backdrop of mediaCard + LiquidClockView.
      */
     private void applyHomeWallpaperFallback() {
+        if (appCtx != null && clockWallpaperEnabled) {
+            String wpChoice = appCtx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                    .getString(Config.WALLPAPER_CHOICE_KEY, null);
+            if (usingLocalPhotos || LocalPhotoCatalog.isChoiceLocalPhoto(wpChoice)) {
+                usingLocalPhotos = true;
+                applyHomeWallpaperBackdropSeedIfEmpty();
+                loadLocalPhotoWallpaperFallback(false);
+                return;
+            }
+            if (PicsumWallpapers.isChoicePicsum(wpChoice) && PicsumWallpapers.hasCached(appCtx)) {
+                wallpaperFile = PicsumWallpapers.currentFile(appCtx);
+                applyHomeWallpaperBackdropSeedIfEmpty();
+                loadWallpaper();
+                return;
+            }
+        }
         ExpressiveGlass.RefractionBackdrop homeWp = ExpressiveGlass.homeWallpaperRefraction();
         if (homeWp == null || homeWp.sharp.isRecycled() || homeWp.blur.isRecycled()) {
-            loadLocalPhotoWallpaperFallback();
+            loadLocalPhotoWallpaperFallback(false);
             return;
         }
         Resources res = wallpaperRes != null ? wallpaperRes : rootView.getResources();
@@ -1613,6 +1722,7 @@ final class ClockScene {
                 new BitmapDrawable(res, homeWp.sharp),
                 new ColorDrawable(shade),
                 vignette}));
+        syncWallpaperMotion(false);
         setGlow(glowColor);
         // Set shared Home backdrop immediately on Frame 0, then refine with matching screensaver dim shade off-thread.
         ExpressiveGlass.RefractionBackdrop prevOwned = wallpaperBackdropOwned ? wallpaperBackdrop : null;
@@ -1644,6 +1754,10 @@ final class ClockScene {
                     ExpressiveGlass.RefractionBackdrop oldOwned = wallpaperBackdropOwned ? wallpaperBackdrop : null;
                     wallpaperBackdrop = shaded;
                     wallpaperBackdropOwned = true;
+                    if (wallpaperMotion.isRunning()) {
+                        shaded.setMotionTransform(
+                                wallpaperMotion.currentScale(), wallpaperMotion.currentTx(), wallpaperMotion.currentTy());
+                    }
                     if (!aerialVideoActive) {
                         ExpressiveGlass.setPanelBackdrop(mediaCard, shaded);
                         if (liquidClockView != null) liquidClockView.setCustomBackdrop(shaded);
@@ -1659,32 +1773,37 @@ final class ClockScene {
         }
     }
 
-    /** Cold-start Screensaver fallback when Local / USB photos are active and Home has not populated a backdrop yet. */
-    private void loadLocalPhotoWallpaperFallback() {
-        if (appCtx == null || !clockWallpaperEnabled || wallpaperShown) return;
+    /** Full-resolution Screensaver loader & rotator for Local / USB photos. */
+    private void loadLocalPhotoWallpaperFallback(boolean advanceNext) {
+        if (appCtx == null || !clockWallpaperEnabled || (!advanceNext && wallpaperShown)) return;
         String wpChoice = appCtx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
                 .getString(Config.WALLPAPER_CHOICE_KEY, null);
-        if (!LocalPhotoCatalog.isChoiceLocalPhoto(wpChoice)) return;
+        if (!usingLocalPhotos && !LocalPhotoCatalog.isChoiceLocalPhoto(wpChoice)) return;
         final Resources res = wallpaperRes != null ? wallpaperRes : rootView.getResources();
         final DisplayMetrics dm = res.getDisplayMetrics();
         final int w = dm.widthPixels, h = dm.heightPixels;
         final int shade = wallpaperShade;
         final int generation = ++wallpaperGeneration;
+        final String curUri = !TextUtils.isEmpty(currentLocalPhotoUri)
+                ? currentLocalPhotoUri
+                : appCtx.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE)
+                        .getString("local_photo_uri", "");
         new Thread(() -> {
             List<LocalPhotoCatalog.PhotoEntry> list = LocalPhotoCatalog.resolvePlaylist(appCtx);
             if (list.isEmpty()) return;
-            String lastUri = appCtx.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE)
-                    .getString("local_photo_uri", "");
-            LocalPhotoCatalog.PhotoEntry entry = LocalPhotoCatalog.findByUri(list, lastUri);
+            LocalPhotoCatalog.PhotoEntry entry = advanceNext
+                    ? LocalPhotoCatalog.pickNextFromList(list, curUri, FeaturePrefs.localPhotoOrder(appCtx), random)
+                    : LocalPhotoCatalog.findByUri(list, curUri);
             if (entry == null) {
-                entry = LocalPhotoCatalog.pickNextFromList(list, lastUri, FeaturePrefs.localPhotoOrder(appCtx), random);
+                entry = LocalPhotoCatalog.pickNextFromList(list, curUri, FeaturePrefs.localPhotoOrder(appCtx), random);
             }
-            if (entry == null) return;
-            Bitmap bmp = decodeUri(entry.uri, w, h);
+            if (entry == null || (advanceNext && entry.uri.equals(curUri) && list.size() <= 1)) return;
+            final String chosenUri = entry.uri;
+            Bitmap bmp = decodeUri(chosenUri, w, h);
             if (bmp == null) return;
             ExpressiveGlass.RefractionBackdrop wpBg = buildWallpaperRefraction(bmp, shade, w, h, false);
             handler.post(() -> {
-                if (generation != wallpaperGeneration || wallpaperShown) {
+                if (!started || generation != wallpaperGeneration || (!advanceNext && wallpaperShown)) {
                     bmp.recycle();
                     if (wpBg != null) {
                         if (!wpBg.sharp.isRecycled()) wpBg.sharp.recycle();
@@ -1692,6 +1811,7 @@ final class ClockScene {
                     }
                     return;
                 }
+                currentLocalPhotoUri = chosenUri;
                 wallpaperShown = true;
                 ExpressiveGlass.RefractionBackdrop oldOwned = wallpaperBackdropOwned ? wallpaperBackdrop : null;
                 wallpaperBackdrop = wpBg;
@@ -1713,42 +1833,125 @@ final class ClockScene {
                         new BitmapDrawable(res, bmp),
                         new ColorDrawable(shade),
                         vignette}));
+                syncWallpaperMotion(false);
                 setGlow(glowColor);
             });
         }, "clock-local-photo").start();
     }
 
+    /** Enables slow Ken Burns motion on the screensaver wallpaper strictly for full-bleed static photos. */
+    private void syncWallpaperMotion(boolean fitCenter) {
+        if (!started || appCtx == null || wallpaperView == null) {
+            wallpaperMotion.stopImmediate();
+            return;
+        }
+        boolean want = WallpaperMotion.shouldAnimate(
+                FeaturePrefs.isWallpaperMotionEnabled(appCtx),
+                clockWallpaperEnabled && wallpaperShown,
+                aerialVideoActive || localVideoMode,
+                noAnim(),
+                !fitCenter);
+        if (want) {
+            wallpaperMotion.setOnTransformListener((scale, tx, ty) -> {
+                if (aerialVideoActive || localVideoMode) return;
+                ExpressiveGlass.RefractionBackdrop bg = wallpaperBackdrop;
+                if (bg == null || bg.sharp.isRecycled() || bg.blur.isRecycled()) return;
+                boolean identity = Math.abs(scale - 1f) < 1e-4f && Math.abs(tx) < 0.05f && Math.abs(ty) < 0.05f;
+                long now = SystemClock.uptimeMillis();
+                long minIntervalMs = screensaverSampleIntervalMs(ExpressiveGlass.isHomeLiquidOpticsEnabled());
+                if (!identity && minIntervalMs > 0L && (now - lastMotionRefractMs) < minIntervalMs) return;
+                lastMotionRefractMs = now;
+                if (bg.setMotionTransform(scale, tx, ty)) {
+                    if (hasMedia && mediaCard != null && mediaCard.getVisibility() == View.VISIBLE) {
+                        ExpressiveGlass.invalidateLiquidPanels(mediaCard);
+                    }
+                    if (liquidClockView != null && liquidClockEnabled) {
+                        liquidClockView.invalidate();
+                    }
+                }
+            });
+            wallpaperMotion.attach(wallpaperView);
+            wallpaperMotion.start();
+        } else {
+            wallpaperMotion.stopImmediate();
+        }
+    }
+
     @Nullable
     private Bitmap decodeUri(String uriOrPath, int targetW, int targetH) {
         try {
+            int exifOrientation = ExifInterface.ORIENTATION_NORMAL;
+            try (java.io.InputStream exifIn = LocalPhotoCatalog.openStream(appCtx, uriOrPath)) {
+                if (exifIn != null) {
+                    exifOrientation = new ExifInterface(exifIn)
+                            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+                }
+            } catch (Exception ignored) {
+            }
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inJustDecodeBounds = true;
             try (java.io.InputStream in = LocalPhotoCatalog.openStream(appCtx, uriOrPath)) {
                 if (in == null) return null;
                 BitmapFactory.decodeStream(in, null, opts);
             }
-            if (opts.outWidth <= 0 || opts.outHeight <= 0) return null;
-            int sample = WallpaperSize.sampleSize(opts.outWidth, opts.outHeight, targetW, targetH);
+            int w = opts.outWidth, h = opts.outHeight;
+            if (w <= 0 || h <= 0) return null;
+            int sample = WallpaperSize.sampleSize(w, h, targetW, targetH);
+            if (!WallpaperSize.accepted(w / sample, h / sample)) return null;
             opts.inJustDecodeBounds = false;
             opts.inSampleSize = sample;
+            int[] scale = WallpaperSize.coverScale(w / sample, h / sample, targetW, targetH);
+            if (scale != null) {
+                opts.inScaled = true;
+                opts.inDensity = scale[0];
+                opts.inTargetDensity = scale[1];
+            }
+            opts.inPreferredConfig = trueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
+            opts.inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB);
+            Bitmap bmp;
             try (java.io.InputStream in = LocalPhotoCatalog.openStream(appCtx, uriOrPath)) {
                 if (in == null) return null;
-                return BitmapFactory.decodeStream(in, null, opts);
+                bmp = BitmapFactory.decodeStream(in, null, opts);
             }
+            return applyExifOrientation(bmp, exifOrientation);
         } catch (Exception | OutOfMemoryError ignored) {
             return null;
+        }
+    }
+
+    @Nullable
+    static Bitmap applyExifOrientation(@Nullable Bitmap bmp, int orientation) {
+        if (bmp == null) return null;
+        Matrix m = new Matrix();
+        switch (orientation) {
+            case ExifInterface.ORIENTATION_ROTATE_90: m.postRotate(90f); break;
+            case ExifInterface.ORIENTATION_ROTATE_180: m.postRotate(180f); break;
+            case ExifInterface.ORIENTATION_ROTATE_270: m.postRotate(270f); break;
+            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: m.postScale(-1f, 1f); break;
+            case ExifInterface.ORIENTATION_FLIP_VERTICAL: m.postScale(1f, -1f); break;
+            case ExifInterface.ORIENTATION_TRANSPOSE: m.postRotate(90f); m.postScale(-1f, 1f); break;
+            case ExifInterface.ORIENTATION_TRANSVERSE: m.postRotate(270f); m.postScale(-1f, 1f); break;
+            default: return bmp;
+        }
+        try {
+            Bitmap rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+            if (rotated != bmp) bmp.recycle();
+            return rotated;
+        } catch (OutOfMemoryError | RuntimeException ignored) {
+            return bmp;
         }
     }
 
     private void loadWallpaper() {
         File file = wallpaperFile;
         int shade = wallpaperShade;
+        boolean deep = trueColor;
         Resources res = wallpaperRes;
         DisplayMetrics dm = res.getDisplayMetrics();
         int w = dm.widthPixels, h = dm.heightPixels;
         int generation = ++wallpaperGeneration;
         new Thread(() -> {
-            Bitmap bmp = decode(file, w, h);
+            Bitmap bmp = decode(file, w, h, deep);
             if (bmp == null) return;
             boolean fitCenter = usingImmichPhotos && bmp.getHeight() > bmp.getWidth();
             // Build matching dimmed backdrop for mediaCard & LiquidClockView when Aerial video is off.
@@ -1786,6 +1989,7 @@ final class ClockScene {
                         new BitmapDrawable(res, bmp),
                         new ColorDrawable(shade),
                         vignette}));
+                syncWallpaperMotion(fitCenter);
                 setGlow(glowColor);
             });
         }, "clock-wallpaper").start();
@@ -1797,10 +2001,8 @@ final class ClockScene {
         try {
             int sw = src.getWidth(), sh = src.getHeight();
             int tier = ExpressiveGlass.refractResolutionTier();
-            int targetW = Math.max(ExpressiveGlass.REFRACT_SHARP_W,
-                    ExpressiveGlass.aerialSampleWidthForTier(tier, screenW, screenH));
-            int targetH = Math.max(ExpressiveGlass.REFRACT_SHARP_H,
-                    ExpressiveGlass.aerialSampleHeightForTier(tier, screenW, screenH));
+            int targetW = ExpressiveGlass.aerialSampleWidthForTier(tier, screenW, screenH);
+            int targetH = ExpressiveGlass.aerialSampleHeightForTier(tier, screenW, screenH);
             Bitmap sharp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(sharp);
             Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -1839,7 +2041,7 @@ final class ClockScene {
         }
     }
 
-    private static Bitmap decode(File file, int screenW, int screenH) {
+    private static Bitmap decode(File file, int screenW, int screenH, boolean trueColor) {
         try {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
@@ -1856,16 +2058,30 @@ final class ClockScene {
                 options.inDensity = scale[0];
                 options.inTargetDensity = scale[1];
             }
-            options.inPreferredConfig = Bitmap.Config.RGB_565;
+            options.inPreferredConfig = trueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
             // sRGB at decode time, as WallpaperPlayer: a colour-profiled photo would be converted every frame.
             options.inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB);
-            return BitmapFactory.decodeFile(file.getPath(), options);
+            int exifOrientation = ExifInterface.ORIENTATION_NORMAL;
+            try {
+                exifOrientation = new ExifInterface(file.getPath())
+                        .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+            } catch (Exception ignored) {
+            }
+            return applyExifOrientation(BitmapFactory.decodeFile(file.getPath(), options), exifOrientation);
         } catch (Exception | OutOfMemoryError failure) {
             return null;
         }
     }
 
     private void advanceWallpaper() {
+        if (usingLocalPhotos) {
+            if (localPhotoRotationMs <= 0L) return;
+            shownMs += MOVE_MS;
+            if (shownMs < localPhotoRotationMs) return;
+            shownMs = 0L;
+            loadLocalPhotoWallpaperFallback(true);
+            return;
+        }
         if (rotation == null || rotationMs <= 0 || rotation.size() < 2) return;
         shownMs += MOVE_MS;
         if (shownMs < rotationMs) return;
@@ -1877,6 +2093,10 @@ final class ClockScene {
         loadWallpaper();
     }
 
+    private boolean noAnim() {
+        return reducedMotion || !animationsEnabled;
+    }
+
     private List<File> playable() {
         if (moods.isEmpty()) return rotation;
         LocalDateTime now = LocalDateTime.now();
@@ -1886,11 +2106,26 @@ final class ClockScene {
     }
 
     private void moveScene() {
-        contentAnimating = true;
         content.animate().cancel();
+        if (noAnim()) {
+            contentAnimating = false;
+            mediaNudging = false;
+            placeScene(true);
+            content.setAlpha(1f);
+            if (liquidClockView != null) liquidClockView.invalidate();
+            if (hasMedia && mediaCard.getVisibility() == View.VISIBLE) {
+                mediaCard.animate().cancel();
+                mediaCard.setAlpha(1f);
+                ExpressiveGlass.invalidateLiquidPanels(mediaCard);
+            }
+            return;
+        }
+        contentAnimating = true;
         float outContentY = content.getY() - dp(10);
         content.animate().alpha(0f).y(outContentY).setDuration(750L)
-                .setInterpolator(Motion.easeInExit()).withLayer().withEndAction(() -> {
+                .setInterpolator(Motion.easeInExit())
+                .setUpdateListener(a -> { if (liquidClockView != null) liquidClockView.invalidate(); })
+                .withEndAction(() -> {
             if (!started) {
                 contentAnimating = false;
                 return;
@@ -1900,7 +2135,8 @@ final class ClockScene {
             content.setX(targetContent[0]);
             content.setY(targetContent[1] + dp(14));
             content.animate().alpha(1f).y(targetContent[1]).setDuration(1050L)
-                    .setInterpolator(Motion.easeOutExpo()).withLayer()
+                    .setInterpolator(Motion.easeOutExpo())
+                    .setUpdateListener(a -> { if (liquidClockView != null) liquidClockView.invalidate(); })
                     .withEndAction(() -> {
                         contentAnimating = false;
                         if (liquidClockView != null) liquidClockView.invalidate();
@@ -1977,7 +2213,7 @@ final class ClockScene {
             ExpressiveGlass.invalidateLiquidPanels(mediaCard);
             updateGlowCenter((pos[2] + mediaW / 2f) / parentW, (pos[3] + mediaH / 2f) / parentH);
         } else {
-            updateGlowCenter((pos[0] + clockW / 2f) / parentW, (pos[1] + clockH / 2f) / parentH);
+            updateGlowCenter((pos[0] + visualClockW / 2f) / parentW, (pos[1] + visualClockH / 2f) / parentH);
         }
         positionAerialCaption();
     }
@@ -2045,6 +2281,10 @@ final class ClockScene {
         }
         int from = glowColor;
         if (from == targetColor) return;
+        if (noAnim()) {
+            setGlow(targetColor);
+            return;
+        }
         ValueAnimator anim = ValueAnimator.ofObject(GLOW_EVALUATOR, from, targetColor);
         anim.setDuration(GLOW_FADE_MS);
         anim.setInterpolator(Motion.smoothDecel());
@@ -2055,8 +2295,32 @@ final class ClockScene {
         anim.start();
     }
 
+    private boolean ensureGlowMask() {
+        if (glowOff || ambientGlowView == null) return false;
+        if (glowMaskBitmap != null && !glowMaskBitmap.isRecycled() && glowMaskCanvas != null && glowDrawable != null) {
+            return true;
+        }
+        try {
+            glowMaskBitmap = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888);
+            glowMaskCanvas = new Canvas(glowMaskBitmap);
+            glowDrawable = new BitmapDrawable(rootView.getResources(), glowMaskBitmap);
+            glowDrawable.setFilterBitmap(true);
+            glowDrawable.setDither(true);
+            glowDrawable.setGravity(Gravity.FILL);
+            ambientGlowView.setBackground(glowDrawable);
+            return true;
+        } catch (OutOfMemoryError ignored) {
+            glowMaskBitmap = null;
+            glowMaskCanvas = null;
+            glowDrawable = null;
+            return false;
+        }
+    }
+
     private void updateGlowCenter(float cx, float cy) {
+        if (glowOff) return;
         if (Math.abs(cx - glowCenterX) < 0.01f && Math.abs(cy - glowCenterY) < 0.01f) return;
+        if (!ensureGlowMask()) return;
         glowCenterX = cx;
         glowCenterY = cy;
         int w = glowMaskBitmap.getWidth();
@@ -2074,7 +2338,7 @@ final class ClockScene {
 
     private void setGlow(int color) {
         glowColor = color;
-        if (glowOff) return;
+        if (glowOff || !ensureGlowMask()) return;
         int c = color & 0x00FFFFFF;
         // Richer ambient tint when synced to album art; softer over dimmed home wallpaper when idle.
         int alpha = hasMedia ? 255 : (wallpaperShown ? 118 : 206);

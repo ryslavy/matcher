@@ -17,6 +17,7 @@
 
         <activity
             android:name=".WeatherActivity"
+            android:launchMode="singleTask"
             android:exported="true"
             android:windowSoftInputMode="adjustNothing|stateHidden"
             android:theme="@style/Theme.GlassOverlay">

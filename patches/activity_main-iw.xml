@@ -71,7 +71,8 @@
                 android:background="@drawable/race_bar" />
         </LinearLayout>
 
-        <TextView
+        <view
+            class="com.gathin.tvhome.ExpressiveGlass$LuminousTextView"
             android:id="@+id/raceHeadline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

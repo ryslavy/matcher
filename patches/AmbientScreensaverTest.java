@@ -155,4 +155,32 @@ public class AmbientScreensaverTest {
             ExpressiveGlass.setLiveMotionRefractionEnabled(prevLive);
         }
     }
+
+    @Test
+    public void clockInputControllerPassesThroughPowerAndVoiceKeys() {
+        assertEquals(ClockInputController.Action.PASS_THROUGH,
+                ClockInputController.classifyKeyDown(KeyEvent.KEYCODE_POWER, true, true));
+        assertEquals(ClockInputController.Action.PASS_THROUGH,
+                ClockInputController.classifyKeyDown(KeyEvent.KEYCODE_SLEEP, true, true));
+        assertEquals(ClockInputController.Action.PASS_THROUGH,
+                ClockInputController.classifyKeyDown(KeyEvent.KEYCODE_ASSIST, true, true));
+        assertEquals(ClockInputController.Action.PASS_THROUGH,
+                ClockInputController.classifyKeyDown(KeyEvent.KEYCODE_SEARCH, false, true));
+        assertEquals(ClockInputController.Action.PASS_THROUGH,
+                ClockInputController.classifyKeyDown(KeyEvent.KEYCODE_VOICE_ASSIST, false, false));
+    }
+
+    @Test
+    public void localPhotoCatalogFilterPlaylistMatchesSubfoldersByPathPrefix() {
+        java.util.List<LocalPhotoCatalog.PhotoEntry> all = java.util.Arrays.asList(
+                new LocalPhotoCatalog.PhotoEntry("/usb/Photos/a.jpg", "a", "/usb/Photos", "Photos", false, true, 1L),
+                new LocalPhotoCatalog.PhotoEntry("/usb/Photos/2026/b.jpg", "b", "/usb/Photos/2026", "2026", false, true, 2L),
+                new LocalPhotoCatalog.PhotoEntry("/usb/Photos2/c.jpg", "c", "/usb/Photos2", "Photos2", false, true, 3L)
+        );
+        java.util.List<LocalPhotoCatalog.PhotoEntry> filtered =
+                LocalPhotoCatalog.filterPlaylist(all, LocalPhotoCatalog.PREFIX_DIR + "/usb/Photos");
+        assertEquals("Should match folder and nested subfolder, not sibling prefix", 2, filtered.size());
+        assertEquals("/usb/Photos/a.jpg", filtered.get(0).uri);
+        assertEquals("/usb/Photos/2026/b.jpg", filtered.get(1).uri);
+    }
 }

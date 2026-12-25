@@ -41,10 +41,11 @@ public class ClockActivity extends Activity implements ClockInputController.Host
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
         }
+        UiFont.install(getLayoutInflater(), this);
         setContentView(R.layout.dream_clock);
         getWindow().setBackgroundDrawable(null);
         Config cfg = Config.load(this);
-        reducedMotion = cfg.reducedMotion;
+        reducedMotion = cfg.reducedMotion || !cfg.animations;
         ClockFormat.apply(getWindow().getDecorView(), cfg.clockFormat);
         ViewGroup content = findViewById(android.R.id.content);
         sceneRoot = content != null && content.getChildCount() > 0 ? content.getChildAt(0) : getWindow().getDecorView();

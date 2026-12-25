@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">เนทีฟ</string>
     <string name="fs_refract_hz_home_label">รีเฟรช — ด็อกและปุ่มด้านบน</string>
     <string name="fs_refract_hz_modals_label">รีเฟรช — หน้าต่างและส่วนเสริม</string>
+    <string name="fs_refract_hz_behind_label">รีเฟรช — ด็อกหลังหน้าต่างเมนู</string>
+    <string name="fs_refract_paused">หยุดชั่วคราว</string>
     <string name="fs_refract_hz_basic_label">รีเฟรช — โหมดพื้นฐาน (ไม่ใช้เลนส์)</string>
     <string name="fs_refract_reset">คืนค่าเริ่มต้น</string>
     <string name="fs_default_screensaver">ภาพพักหน้าจอเริ่มต้น (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">ภาพพักหน้าจอของระบบ</string>
     <string name="fs_screensaver_mode_matcher">Matcher เสมอ</string>
     <string name="fs_screensaver_selected_ok">ตั้งภาพพักหน้าจอเป็น %1$s</string>
-    <string name="wallpaper_local_video">วิดีโอในเครื่อง / USB</string>
+    <string name="wallpaper_local_video">วิดีโอในเครื่องและ USB</string>
     <string name="wallpaper_local_video_next">วิดีโอถัดไป</string>
     <string name="fs_local_videos">วิดีโอในเครื่องและ USB</string>
     <string name="fs_local_videos_browse">เลือกดู</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">บันทึกรูปภาพลงในรูปภาพในเครื่องแล้ว (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">รูปภาพนี้ถูกบันทึกไว้แล้ว</string>
     <string name="wallpaper_picsum_save_error">ไม่สามารถบันทึกรูปภาพได้</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">การเคลื่อนไหวพื้นหลัง</string>
+    <string name="fs_media_delete_title">ลบไฟล์หรือไม่?</string>
+    <string name="fs_media_delete_body">ลบ “%1$s” ออกจากที่เก็บข้อมูลอย่างถาวรหรือไม่?</string>
+    <string name="fs_media_delete_btn">ลบ</string>
+    <string name="fs_media_deleted_toast">ลบไฟล์แล้ว</string>
+    <string name="fs_media_delete_failed">ไม่สามารถลบไฟล์ได้ (ที่เก็บข้อมูลอ่านได้อย่างเดียว)</string>
 </resources>

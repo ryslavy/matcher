@@ -399,9 +399,9 @@ final class HaCameraOverlay {
         panel.animate().cancel();
         imageView.animate().cancel();
         imageView.setImageDrawable(null);
-        if (retiredBitmap != null && !retiredBitmap.isRecycled()) retiredBitmap.recycle();
+        // Never call Bitmap.recycle() synchronously on UI thread after detaching from ImageView:
+        // HWUI RenderThread may still be compositing the outgoing frame (NativeAllocationRegistry reclaims safely).
         retiredBitmap = null;
-        if (activeBitmap != null && !activeBitmap.isRecycled()) activeBitmap.recycle();
         activeBitmap = null;
         if (panel.getParent() instanceof ViewGroup) {
             ((ViewGroup) panel.getParent()).removeView(panel);

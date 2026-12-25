@@ -136,7 +136,7 @@ final class SystemDiagnostics {
         String model = ((Build.MANUFACTURER != null ? Build.MANUFACTURER + " " : "")
                 + (Build.MODEL != null ? Build.MODEL : "")).trim();
 
-        long availMemMb = 0L;
+        long availMemMb = -1L;
         long totalMemMb = 0L;
         try {
             ActivityManager am = app.getSystemService(ActivityManager.class);
@@ -149,7 +149,7 @@ final class SystemDiagnostics {
         } catch (RuntimeException ignored) {
         }
 
-        long freeStorageMb = 0L;
+        long freeStorageMb = -1L;
         try {
             StatFs sf = new StatFs(app.getFilesDir().getAbsolutePath());
             freeStorageMb = sf.getAvailableBytes() / (1024L * 1024L);
@@ -275,10 +275,15 @@ final class SystemDiagnostics {
                     ctx.getString(R.string.diag_item_watchdog),
                     ctx.getString(R.string.diag_safe_mode_active),
                     Severity.ERROR));
-        } else if (hasLog || recentCrashes > 0) {
+        } else if (recentCrashes > 0) {
             items.add(new CheckItem(
                     ctx.getString(R.string.diag_item_watchdog),
                     ctx.getString(R.string.diag_crash_logged, recentCrashes),
+                    Severity.WARN));
+        } else if (hasLog) {
+            items.add(new CheckItem(
+                    ctx.getString(R.string.diag_item_watchdog),
+                    ctx.getString(R.string.diag_view_crash_log),
                     Severity.WARN));
         } else {
             items.add(new CheckItem(
@@ -290,14 +295,16 @@ final class SystemDiagnostics {
 
         // 6. RAM & Free Storage
         Severity resSev = resourceSeverity(availMemMb, freeStorageMb);
+        long displayAvailMem = Math.max(0L, availMemMb);
+        long displayFreeStorage = Math.max(0L, freeStorageMb);
         items.add(new CheckItem(
                 ctx.getString(R.string.diag_item_resources),
-                ctx.getString(R.string.diag_resources_fmt, availMemMb, totalMemMb, freeStorageMb),
+                ctx.getString(R.string.diag_resources_fmt, displayAvailMem, totalMemMb, displayFreeStorage),
                 resSev));
 
         boolean attention = safeMode || needsRepair || resSev == Severity.ERROR;
         return new Report(versionName, versionCode, model, Build.VERSION.SDK_INT,
-                availMemMb, totalMemMb, freeStorageMb,
+                displayAvailMem, totalMemMb, displayFreeStorage,
                 safeMode, hasLog, recentCrashes, attention, needsRepair, items);
     }
 
@@ -327,12 +334,12 @@ final class SystemDiagnostics {
         return sb.toString();
     }
 
-    /** Pure-JVM helper determining RAM / storage health severity. */
+    /** Pure-JVM helper determining RAM / storage health severity (-1L = unknown/unavailable). */
     static Severity resourceSeverity(long availMemMb, long freeStorageMb) {
-        if ((availMemMb > 0L && availMemMb < 140L) || (freeStorageMb > 0L && freeStorageMb < 120L)) {
+        if ((availMemMb >= 0L && availMemMb < 140L) || (freeStorageMb >= 0L && freeStorageMb < 120L)) {
             return Severity.ERROR;
         }
-        if ((availMemMb > 0L && availMemMb < 220L) || (freeStorageMb > 0L && freeStorageMb < 250L)) {
+        if ((availMemMb >= 0L && availMemMb < 220L) || (freeStorageMb >= 0L && freeStorageMb < 250L)) {
             return Severity.WARN;
         }
         return Severity.OK;

@@ -34,6 +34,8 @@ command -v adb >/dev/null || { echo "adb not found in PATH." >&2; exit 1; }
 command -v curl >/dev/null || { echo "curl not found in PATH." >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 not found in PATH." >&2; exit 1; }
 
+[[ "$TV_HOST" == *:* ]] || TV_HOST="${TV_HOST}:5555"
+
 adb connect "$TV_HOST" >/dev/null
 adb -s "$TV_HOST" get-state | grep -q device || { echo "Cannot connect to $TV_HOST via ADB." >&2; exit 1; }
 
@@ -75,9 +77,10 @@ get_vcode() {
 verify_sha() {
   local file="$1" expected="$2"
   [ -z "$expected" ] && return 0
-  local actual
-  actual="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$file")"
-  if [ "${actual,,}" != "${expected,,}" ]; then
+  local actual expected_lc
+  actual="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest().lower())' "$file")"
+  expected_lc="$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')"
+  if [ "$actual" != "$expected_lc" ]; then
     echo "SHA-256 mismatch for $(basename "$file")!" >&2
     exit 1
   fi
@@ -115,13 +118,13 @@ done < <(python3 -c '
 import json, sys
 m = json.load(open(sys.argv[1]))
 l = m["launcher"]
-print(f"launcher\t{l[\"packageName\"]}\tLauncher\t{l[\"versionCode\"]}\t{l[\"apk\"]}\t{l[\"url\"]}\t{l.get(\"sha256\",\"\")}")
+print("\t".join(["launcher", str(l["packageName"]), "Launcher", str(l["versionCode"]), str(l["apk"]), str(l["url"]), str(l.get("sha256", ""))]))
 for a in m.get("addons", []):
-    print(f"addon\t{a[\"packageName\"]}\t{a[\"name\"]}\t{a[\"versionCode\"]}\t{a[\"apk\"]}\t{a[\"url\"]}\t{a.get(\"sha256\",\"\")}")
+    print("\t".join(["addon", str(a["packageName"]), str(a["name"]), str(a["versionCode"]), str(a["apk"]), str(a["url"]), str(a.get("sha256", ""))]))
 ' "$TMP_DIR/manifest.json")
 
 if [ "$UPDATED" -gt 0 ]; then
-  adb -s "$TV_HOST" shell "pm grant com.gathin.tvhome android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION 2>/dev/null; true" >/dev/null
+  adb -s "$TV_HOST" shell "pm grant com.gathin.tvhome android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION 2>/dev/null; cmd notification allow_listener com.gathin.tvhome/.GuardRevival 2>/dev/null; pm grant com.gathin.tvhome android.permission.READ_TV_LISTINGS 2>/dev/null; pm grant com.gathin.tvhome com.android.providers.tv.permission.READ_EPG_DATA 2>/dev/null; pm grant com.gathin.tvhome com.android.providers.tv.permission.WRITE_EPG_DATA 2>/dev/null; cmd appops set com.gathin.tvhome GET_USAGE_STATS allow 2>/dev/null; cmd appops set com.gathin.tvhome APP_AUTO_START allow 2>/dev/null; true" >/dev/null
   if [ -n "$PREV_A11Y" ] && [ "$PREV_A11Y" != "null" ]; then
     echo "Re-binding Accessibility services: $PREV_A11Y"
     adb -s "$TV_HOST" shell "settings put secure enabled_accessibility_services ''"
@@ -134,7 +137,7 @@ if [ "$UPDATED" -gt 0 ]; then
   adb -s "$TV_HOST" shell "am broadcast -a com.gathin.tvhome.ACTION_RELOAD -p com.gathin.tvhome --ez tiles true 2>/dev/null; am start -n com.gathin.tvhome/.MainActivity" >/dev/null
   echo ""
   echo "=== Accessibility Check ==="
-  adb -s "$TV_HOST" shell "dumpsys accessibility | grep -E 'Bound services|Service\[label=|Crashed services'"
+  adb -s "$TV_HOST" shell "dumpsys accessibility | grep -E 'Bound services|Service\[label=|Crashed services'" || true
   echo ""
   echo "Done! Updated $UPDATED package(s). Wait 15 seconds before rebooting your TV."
 else

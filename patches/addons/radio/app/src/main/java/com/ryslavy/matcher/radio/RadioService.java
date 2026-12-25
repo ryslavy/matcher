@@ -141,9 +141,12 @@ public final class RadioService extends Service {
         }
     }
 
+    private static final String EXTRA_STARTED_AS_FGS = "started_as_fgs";
+
     private static void startCompat(Context ctx, Intent intent) {
         try {
             if (Build.VERSION.SDK_INT >= 26) {
+                intent.putExtra(EXTRA_STARTED_AS_FGS, true);
                 ctx.startForegroundService(intent);
             } else {
                 ctx.startService(intent);
@@ -177,6 +180,7 @@ public final class RadioService extends Service {
     private String curTrackArtist = "";
     private int retryCount;
     private boolean foregroundStarted;
+    private boolean pausedForTransientFocus;
 
     private final Runnable retryTask = () -> {
         if (!curUrl.isEmpty()) {
@@ -186,15 +190,28 @@ public final class RadioService extends Service {
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = change -> {
         if (change == AudioManager.AUDIOFOCUS_LOSS) {
+            pausedForTransientFocus = false;
             pauseInternal();
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            pauseInternal();
+            if (currentSnapshot.isActive() && !curUrl.isEmpty()) {
+                pausedForTransientFocus = true;
+                main.removeCallbacks(retryTask);
+                playGen.incrementAndGet();
+                releasePlayerAndProxy();
+                releaseLocks();
+                publishState(STATE_PAUSED);
+                demoteForeground(false);
+            }
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
             if (mediaPlayer != null) {
                 try { mediaPlayer.setVolume(0.25f, 0.25f); } catch (RuntimeException ignored) { }
             }
         } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
-            if (mediaPlayer != null) {
+            if (pausedForTransientFocus && !curUrl.isEmpty()) {
+                pausedForTransientFocus = false;
+                retryCount = 0;
+                startStreamInternal(curId, curName, curUrl, false);
+            } else if (mediaPlayer != null) {
                 try { mediaPlayer.setVolume(1f, 1f); } catch (RuntimeException ignored) { }
             }
         }
@@ -212,8 +229,15 @@ public final class RadioService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && intent.getBooleanExtra(EXTRA_STARTED_AS_FGS, false) && !foregroundStarted) {
+            // Android 8-14 requires startForeground() for every startForegroundService() invocation even if
+            // the requested action pauses, fails validation, or finds an empty station list.
+            String title = !curName.isEmpty() ? curName : getString(R.string.app_name);
+            promoteToForeground(title, getString(R.string.radio_status_buffering));
+        }
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_PLAY.equals(action)) {
+            pausedForTransientFocus = false;
             String id = intent.getStringExtra(EXTRA_ID);
             String name = intent.getStringExtra(EXTRA_NAME);
             String url = intent.getStringExtra(EXTRA_URL);
@@ -225,6 +249,7 @@ public final class RadioService extends Service {
                 stopAndRelease(true);
             }
         } else if (ACTION_TOGGLE.equals(action)) {
+            pausedForTransientFocus = false;
             if (currentSnapshot.isActive()) {
                 pauseInternal();
             } else if (!curUrl.isEmpty()) {
@@ -232,12 +257,27 @@ public final class RadioService extends Service {
                 startStreamInternal(curId, curName, curUrl, false);
             } else {
                 playFirstOrLastSaved();
+                if (!currentSnapshot.isActive()) {
+                    demoteForeground(true);
+                    stopSelf();
+                }
             }
         } else if (ACTION_NEXT.equals(action)) {
+            pausedForTransientFocus = false;
             skipBy(+1);
+            if (!currentSnapshot.isActive()) {
+                demoteForeground(true);
+                stopSelf();
+            }
         } else if (ACTION_PREV.equals(action)) {
+            pausedForTransientFocus = false;
             skipBy(-1);
+            if (!currentSnapshot.isActive()) {
+                demoteForeground(true);
+                stopSelf();
+            }
         } else if (ACTION_STOP.equals(action)) {
+            pausedForTransientFocus = false;
             stopAndRelease(true);
         }
         return START_NOT_STICKY;
@@ -253,16 +293,14 @@ public final class RadioService extends Service {
         stopAndRelease(false);
         if (mediaSession != null) {
             try {
+                mediaSession.setMetadata(null);
                 mediaSession.setActive(false);
                 mediaSession.release();
             } catch (RuntimeException ignored) {
             }
             mediaSession = null;
         }
-        if (sessionArtwork != null && !sessionArtwork.isRecycled()) {
-            sessionArtwork.recycle();
-            sessionArtwork = null;
-        }
+        sessionArtwork = null;
         io.shutdownNow();
         super.onDestroy();
     }
@@ -653,6 +691,7 @@ public final class RadioService extends Service {
 
     private void requestAudioFocus() {
         if (audioManager == null) return;
+        abandonAudioFocus();
         if (Build.VERSION.SDK_INT >= 26) {
             focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(new AudioAttributes.Builder()

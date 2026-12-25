@@ -1,4 +1,4 @@
-# Complete automated build & deployment script for Matcher (Android TV / Google TV Liquid Glass Launcher + 8 Add-ons)
+# Complete automated build & deployment script for Matcher (Android TV / Google TV Liquid Glass Launcher + 9 Add-ons)
 # Usage:
 #   .\apply-setup.ps1 -TvHost 192.168.1.50
 #   .\apply-setup.ps1 -TvHost 192.168.1.50:36977 -SkipDebloat
@@ -6,13 +6,27 @@
 param(
     [Parameter(Mandatory = $true)][string]$TvHost,
     [string]$DebloatFile = (Join-Path $PSScriptRoot 'my-debloat.txt'),
-    [string]$UpstreamRef = 'b3ba652f81ef752d45ac93a950dd9256a09b3ada',
+    [string]$UpstreamRef = 'e48b61303a96f5b1af30b9b879355d3d8863c72a',
     [switch]$SkipDebloat,
     [switch]$SkipAddons,
     [switch]$SkipTheme
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+
+function Invoke-AdbQuiet {
+    param([string]$AdbPath, [string[]]$AdbArgs)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & $AdbPath @AdbArgs 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+    return @{ Output = (($out | ForEach-Object { "$_" }) -join "`n"); ExitCode = $code }
+}
 
 # 1. Download Google Android Platform-Tools (ADB) if missing
 $adb = Join-Path $root 'platform-tools\adb.exe'
@@ -51,7 +65,11 @@ if (Test-Path "$env:USERPROFILE\.android\adbkey") {
 }
 
 if (-not $SkipDebloat) {
-    $wifiCheck = (& $adb -s $dev shell dumpsys wifi) | Select-String -Pattern 'cname=' | Select-Object -Unique
+    $wifiRes = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'dumpsys wifi')
+    if ($wifiRes.ExitCode -ne 0 -or -not $wifiRes.Output) {
+        throw "STOP: Could not verify Wi-Fi profile ownership (dumpsys wifi failed). Refusing to run debloat for safety."
+    }
+    $wifiCheck = ($wifiRes.Output -split "`n") | Select-String -Pattern 'cname=|creatorName' | Select-Object -Unique
     if ($wifiCheck -match 'setupwraith') {
         throw "STOP: Your Wi-Fi profile is owned by com.google.android.tungsten.setupwraith! Forget and reconnect your Wi-Fi network in TV Settings -> Network & Internet first, otherwise disabling setupwraith on Android 14 will delete your Wi-Fi connection."
     }
@@ -79,12 +97,12 @@ $env:ANDROID_SDK_ROOT = $sdkDir
 # 5. Optional Debloat (skip with -SkipDebloat on non-Xiaomi devices or if already debloated)
 if (-not $SkipDebloat) {
     if (-not (Test-Path $DebloatFile)) { throw "Debloat list not found: $DebloatFile" }
-    & $adb kill-server 2>$null
+    $null = Invoke-AdbQuiet $adb @('kill-server')
     powershell -ExecutionPolicy Bypass -File (Join-Path $cyt 'tools\disable.ps1') -TvHost $TvHost $DebloatFile
     if ($LASTEXITCODE -ne 0) { throw 'Debloat step failed.' }
 }
 
-# 6. Apply Matcher launcher patches (Liquid Glass 2.0 + 6 Glass Styles, Control Center, Folders, Discover, Remote Mapper, QR Setup, Home Assistant, Immich, Watchdog, SelfUpdater, 31 locales)
+# 6. Apply Matcher launcher patches (Liquid Glass 2.0 + 7 Glass Styles, Control Center, Folders, Discover, Remote Mapper, QR Setup, Home Assistant, Immich, Watchdog, SelfUpdater, 36 locales)
 Write-Host 'Applying Matcher launcher patches...'
 Copy-Item (Join-Path $root 'patches\launcher-app-build.gradle') (Join-Path $cyt 'launcher\app\build.gradle') -Force
 Copy-Item (Join-Path $root 'patches\launcher-config.xml') (Join-Path $cyt 'launcher\app\src\main\res\values\config.xml') -Force
@@ -100,10 +118,10 @@ foreach ($colorFile in @('pill_text.xml', 'pill_icon_online.xml', 'pill_icon_off
 Copy-Item (Join-Path $root 'patches\pill_text.xml') (Join-Path $cyt 'launcher\app\src\main\res\drawable\pill_text.xml') -Force
 Copy-Item (Join-Path $root 'patches\ids.xml') (Join-Path $cyt 'launcher\app\src\main\res\values\ids.xml') -Force
 Copy-Item (Join-Path $root 'patches\styles.xml') (Join-Path $cyt 'launcher\app\src\main\res\values\styles.xml') -Force
-foreach ($javaFile in @('Config.java', 'Motion.java', 'ExpressiveGlass.java', 'FocusRingController.java', 'Folders.java', 'FolderDialog.java', 'FrostedPillDrawable.java', 'HeroArt.java', 'TopFade.java', 'VinylDiscDrawable.java', 'MediaSessionTracker.java', 'MediaMiniPlayerDialog.java', 'AppForceStopper.java', 'RecentApps.java', 'RecentsDialog.java', 'AmbientWeather.java', 'AerialCatalog.java', 'LocalVideoCatalog.java', 'LocalPhotoCatalog.java', 'NightAudioController.java', 'TileSheenDrawable.java', 'ClockScene.java', 'ClockActivity.java', 'ClockDream.java', 'ClockInputController.java', 'QuickSettingsActivity.java', 'OverlayActivity.java', 'LauncherSettingsActivity.java', 'RemoteKeys.java', 'RemoteMapperDialog.java', 'GamepadPassthrough.java', 'HomeKeyService.java', 'InputKeyService.java', 'ServiceRepair.java', 'ReloadReceiver.java', 'AppAdapter.java', 'LibraryApps.java', 'WallpaperMood.java', 'PicsumWallpapers.java', 'WallpaperPlayer.java', 'DockDecoration.java', 'DockOverflowIndicatorView.java', 'GlassView.java', 'AppLibraryDialog.java', 'MainActivity.java', 'FeaturePrefs.java', 'LiquidClockView.java', 'UiClickSound.java', 'PointerSupport.java', 'LocalAdbClient.java', 'CrashWatchdog.java', 'TvHomeApp.java', 'QrBitmap.java', 'QrConfigServer.java', 'QrSetupDialog.java', 'HomeAssistantClient.java', 'HaCameraOverlay.java', 'ImmichSyncManager.java', 'WatchNextRepository.java', 'TraktClient.java', 'PlexClient.java', 'TrendingPicksRepository.java', 'DiscoverDialog.java', 'SelfUpdater.java', 'LauncherFeatureSettings.java', 'UiFont.java', 'SystemDiagnostics.java', 'BackupManager.java', 'TvTunerInputs.java')) {
+foreach ($javaFile in @('Config.java', 'Motion.java', 'ExpressiveGlass.java', 'FocusRingController.java', 'Folders.java', 'FolderDialog.java', 'FrostedPillDrawable.java', 'HeroArt.java', 'TopFade.java', 'VinylDiscDrawable.java', 'MediaSessionTracker.java', 'MediaMiniPlayerDialog.java', 'AppForceStopper.java', 'RecentApps.java', 'RecentsDialog.java', 'AmbientWeather.java', 'AerialCatalog.java', 'LocalVideoCatalog.java', 'LocalPhotoCatalog.java', 'NightAudioController.java', 'TileSheenDrawable.java', 'ClockScene.java', 'ClockActivity.java', 'ClockDream.java', 'ClockInputController.java', 'QuickSettingsActivity.java', 'OverlayActivity.java', 'LauncherSettingsActivity.java', 'RemoteKeys.java', 'RemoteMapperDialog.java', 'GamepadPassthrough.java', 'HomeKeyService.java', 'InputKeyService.java', 'ServiceRepair.java', 'ReloadReceiver.java', 'AppAdapter.java', 'LibraryApps.java', 'WallpaperMood.java', 'PicsumWallpapers.java', 'WallpaperMotion.java', 'WallpaperPlayer.java', 'DockDecoration.java', 'DockOverflowIndicatorView.java', 'GlassView.java', 'AppLibraryDialog.java', 'MainActivity.java', 'FeaturePrefs.java', 'LiquidClockView.java', 'UiClickSound.java', 'PointerSupport.java', 'LocalAdbClient.java', 'CrashWatchdog.java', 'TvHomeApp.java', 'QrBitmap.java', 'QrConfigServer.java', 'QrSetupDialog.java', 'HomeAssistantClient.java', 'HaCameraOverlay.java', 'ImmichSyncManager.java', 'WatchNextRepository.java', 'TraktClient.java', 'PlexClient.java', 'TrendingPicksRepository.java', 'DiscoverDialog.java', 'SelfUpdater.java', 'LauncherFeatureSettings.java', 'UiFont.java', 'SystemDiagnostics.java', 'BackupManager.java', 'TvTunerInputs.java')) {
     Copy-Item (Join-Path $root "patches\$javaFile") (Join-Path $cyt "launcher\app\src\main\java\com\gathin\tvhome\$javaFile") -Force
 }
-foreach ($testFile in @('ExpressiveGlassTest.java', 'FoldersTest.java', 'MediaSessionsTest.java', 'RecentAppsTest.java', 'AmbientScreensaverTest.java', 'TvOsFeaturesTest.java', 'WallpaperMoodTest.java', 'NewFeaturesTest.java', 'RemoteKeysTest.java', 'LocaleIntegrityTest.java', 'TileFitTest.java', 'UiFontTest.java', 'ReliabilityAndBackupTest.java', 'TvTunerInputsTest.java', 'V128FeaturesTest.java')) {
+foreach ($testFile in @('ExpressiveGlassTest.java', 'FoldersTest.java', 'MediaSessionsTest.java', 'RecentAppsTest.java', 'AmbientScreensaverTest.java', 'TvOsFeaturesTest.java', 'WallpaperMoodTest.java', 'NewFeaturesTest.java', 'RemoteKeysTest.java', 'LocaleIntegrityTest.java', 'TileFitTest.java', 'UiFontTest.java', 'ReliabilityAndBackupTest.java', 'TvTunerInputsTest.java', 'V128FeaturesTest.java', 'DockOpacityTest.java')) {
     Copy-Item (Join-Path $root "patches\$testFile") (Join-Path $cyt "launcher\app\src\test\java\com\gathin\tvhome\$testFile") -Force
 }
 foreach ($animFile in @('app_open_enter.xml', 'app_open_exit.xml', 'tile_enter.xml', 'dropdown_exit.xml', 'modal_enter.xml', 'modal_exit.xml', 'settings_enter.xml', 'settings_exit.xml')) {
@@ -117,6 +135,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $cyt 'launcher\app\src\main
 Copy-Item (Join-Path $root 'patches\ic_launcher.jpg') (Join-Path $cyt 'launcher\app\src\main\res\mipmap-xhdpi\ic_launcher.jpg') -Force
 Copy-Item (Join-Path $root 'patches\ic_launcher_fg.jpg') (Join-Path $cyt 'launcher\app\src\main\res\drawable-nodpi\ic_launcher_fg.jpg') -Force
 Copy-Item (Join-Path $root 'patches\banner.jpg') (Join-Path $cyt 'launcher\app\src\main\res\drawable-nodpi\banner.jpg') -Force
+Copy-Item (Join-Path $root 'patches\ic_matcher_squircle.png') (Join-Path $cyt 'launcher\app\src\main\res\drawable-nodpi\ic_matcher_squircle.png') -Force
 Copy-Item (Join-Path $root 'patches\adaptive_ic_launcher.xml') (Join-Path $cyt 'launcher\app\src\main\res\mipmap-anydpi-v26\ic_launcher.xml') -Force
 foreach ($layoutFile in @('activity_main.xml', 'activity_launcher_settings.xml', 'activity_quick_settings.xml', 'dialog_card_prompt.xml', 'item_app.xml', 'popup_cards.xml', 'popup_inputs.xml', 'dream_clock.xml')) {
     Copy-Item (Join-Path $root "patches\$layoutFile") (Join-Path $cyt "launcher\app\src\main\res\layout\$layoutFile") -Force
@@ -139,15 +158,35 @@ if (Test-Path $localesRoot) {
     }
 }
 "sdk.dir=$($sdkDir -replace '\\', '\\')" | Out-File -Encoding ascii (Join-Path $cyt 'launcher\local.properties')
-& $adb connect $dev | Out-Null
-& $adb -s $dev shell "input keyevent KEYCODE_WAKEUP" 2>$null | Out-Null
+Push-Location (Join-Path $cyt 'launcher')
+try {
+    $ErrorActionPreference = 'Continue'
+    & .\gradlew.bat assembleRelease --no-daemon -q --console=plain
+    $rc = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($rc -ne 0) { throw 'Launcher compilation failed.' }
+} finally { Pop-Location }
+$null = Invoke-AdbQuiet $adb @('connect', $dev)
+$null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'input keyevent KEYCODE_WAKEUP')
 Start-Sleep -Milliseconds 500
-& $adb kill-server 2>$null
+$null = Invoke-AdbQuiet $adb @('kill-server')
 
-powershell -ExecutionPolicy Bypass -File (Join-Path $cyt 'launcher\build-and-install.ps1') -TvHost $TvHost -HomeKeyService -RestoreKeyServices
-if ($LASTEXITCODE -ne 0) { throw 'Launcher build/install failed.' }
+$env:SKIP_BUILD = '1'
+try {
+    powershell -ExecutionPolicy Bypass -File (Join-Path $cyt 'launcher\build-and-install.ps1') -TvHost $TvHost -HomeKeyService -RestoreKeyServices
+    if ($LASTEXITCODE -ne 0) { throw 'Launcher build/install failed.' }
+} finally {
+    Remove-Item Env:SKIP_BUILD -ErrorAction SilentlyContinue
+}
 
-# 7. Patch, build, and install all 9 Liquid Glass add-ons (including 33 locales)
+# Always grant launcher runtime permissions regardless of -SkipAddons
+$null = Invoke-AdbQuiet $adb @('connect', $dev)
+$null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'cmd notification allow_listener com.gathin.tvhome/.GuardRevival 2>/dev/null; true')
+$null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'cmd appops set com.gathin.tvhome GET_USAGE_STATS allow 2>/dev/null; true')
+$null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'cmd appops set com.gathin.tvhome APP_AUTO_START allow 2>/dev/null; true')
+$null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'pm grant com.gathin.tvhome android.permission.READ_TV_LISTINGS 2>/dev/null; true')
+
+# 7. Patch, build, and install all 9 Liquid Glass add-ons (including 36 locales)
 if (-not $SkipAddons) {
     $addonsRoot = Join-Path $cyt 'addons'
     $addonPatches = Join-Path $root 'patches\addons'
@@ -175,26 +214,29 @@ if (-not $SkipAddons) {
             if ($rc -ne 0) { throw "Build failed for add-on: $name" }
         } finally { Pop-Location }
     }
-    & $adb connect $dev
+    $null = Invoke-AdbQuiet $adb @('connect', $dev)
     foreach ($name in $stdAddons) {
         $apk = Join-Path $addonsRoot "$name\app\build\outputs\apk\release\app-release.apk"
-        & $adb -s $dev push $apk /data/local/tmp/addon.apk
-        & $adb -s $dev shell "pm install -r /data/local/tmp/addon.apk; rm -f /data/local/tmp/addon.apk"
+        $pushRes = Invoke-AdbQuiet $adb @('-s', $dev, 'push', $apk, '/data/local/tmp/addon.apk')
+        if ($pushRes.ExitCode -ne 0) { throw "Push failed for add-on ${name}: $($pushRes.Output)" }
+        $instRes = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'pm install -r /data/local/tmp/addon.apk; rc=$?; rm -f /data/local/tmp/addon.apk; exit $rc')
+        if ($instRes.ExitCode -ne 0 -or $instRes.Output -notmatch 'Success') {
+            throw "Install failed for add-on ${name}: $($instRes.Output)"
+        }
     }
-    & $adb -s $dev shell "pm grant io.github.maxhayim.headphones android.permission.BLUETOOTH_CONNECT"
-    & $adb -s $dev shell "cmd appops set io.github.maxhayim.headphones APP_AUTO_START allow 2>/dev/null; true"
-    & $adb -s $dev shell "pm grant com.gathin.btconnect android.permission.BLUETOOTH_CONNECT"
-    & $adb -s $dev shell "cmd appops set io.github.maxhayim.quiethours APP_AUTO_START allow 2>/dev/null; true"
-    & $adb -s $dev shell "appops set io.github.maxhayim.brightness SYSTEM_ALERT_WINDOW allow"
-    & $adb -s $dev shell "cmd appops set io.github.maxhayim.brightness APP_AUTO_START allow 2>/dev/null; true"
-    & $adb -s $dev shell "cmd appops set com.ryslavy.matcher.radio APP_AUTO_START allow 2>/dev/null; true"
-    & $adb -s $dev shell "cmd notification allow_listener com.gathin.tvhome/.GuardRevival"
-    & $adb -s $dev shell "cmd appops set com.gathin.tvhome GET_USAGE_STATS allow"
-    & $adb -s $dev shell "pm grant com.gathin.tvhome android.permission.READ_TV_LISTINGS 2>/dev/null; true"
-    & $adb kill-server 2>$null
+    $null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'pm grant io.github.maxhayim.headphones android.permission.BLUETOOTH_CONNECT')
+    $null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'cmd appops set io.github.maxhayim.headphones APP_AUTO_START allow 2>/dev/null; true')
+    $null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'pm grant com.gathin.btconnect android.permission.BLUETOOTH_CONNECT')
+    $null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'cmd appops set io.github.maxhayim.quiethours APP_AUTO_START allow 2>/dev/null; true')
+    $null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'appops set io.github.maxhayim.brightness SYSTEM_ALERT_WINDOW allow')
+    $null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'cmd appops set io.github.maxhayim.brightness APP_AUTO_START allow 2>/dev/null; true')
+    $null = Invoke-AdbQuiet $adb @('-s', $dev, 'shell', 'cmd appops set com.ryslavy.matcher.radio APP_AUTO_START allow 2>/dev/null; true')
+    $null = Invoke-AdbQuiet $adb @('kill-server')
 
     powershell -ExecutionPolicy Bypass -File (Join-Path $addonsRoot 'sleep-timer\build-and-install.ps1') -TvHost $TvHost
     if ($LASTEXITCODE -ne 0) { throw 'Sleep Timer build/install failed.' }
+} else {
+    $null = Invoke-AdbQuiet $adb @('kill-server')
 }
 
 # 8. Push theme (wallpapers, dock, app labels, remote keymap) and sync disk
@@ -203,4 +245,6 @@ if (-not $SkipTheme) {
     if ($LASTEXITCODE -ne 0) { throw 'Theme deployment failed.' }
 }
 
+$env:TV_HOST = $TvHost
+& $py -I (Join-Path $cyt 'tools\tv.py') 'sync'
 Write-Host 'Done! Wait 15 seconds before rebooting your TV box so Android flushes package & settings state to disk.'

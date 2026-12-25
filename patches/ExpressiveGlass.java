@@ -135,24 +135,11 @@ final class ExpressiveGlass {
                     + "uniform float uSurfaceLight;\n"
                     + "uniform float uInteriorDim;\n"
                     + "uniform float3 uRimTint;\n"
+                    + "uniform float4 uTintTop;\n"
+                    + "uniform float4 uTintBot;\n"
+                    + "uniform float uFrostedInterior;\n"
                     + "uniform float uWobble;\n"
                     + "uniform float uPhase;\n"
-                    + "half3 sampleBlur(float2 coord) {\n"
-                    + "    half3 c = uBlur.eval(coord).rgb * half(0.36);\n"
-                    + "    c += uBlur.eval(coord + float2( 5.25,  2.15)).rgb * half(0.16);\n"
-                    + "    c += uBlur.eval(coord + float2(-5.25, -2.15)).rgb * half(0.16);\n"
-                    + "    c += uBlur.eval(coord + float2(-2.15,  5.25)).rgb * half(0.16);\n"
-                    + "    c += uBlur.eval(coord + float2( 2.15, -5.25)).rgb * half(0.16);\n"
-                    + "    return c;\n"
-                    + "}\n"
-                    + "half3 sampleSharpSmooth(float2 coord) {\n"
-                    + "    half3 c = uSharp.eval(coord).rgb * half(0.36);\n"
-                    + "    c += uSharp.eval(coord + float2( 4.25,  1.75)).rgb * half(0.16);\n"
-                    + "    c += uSharp.eval(coord + float2(-4.25, -1.75)).rgb * half(0.16);\n"
-                    + "    c += uSharp.eval(coord + float2(-1.75,  4.25)).rgb * half(0.16);\n"
-                    + "    c += uSharp.eval(coord + float2( 1.75, -4.25)).rgb * half(0.16);\n"
-                    + "    return c;\n"
-                    + "}\n"
                     + "half3 sampleCrystalSharp(float2 coord) {\n"
                     + "    half3 c = uSharp.eval(coord + float2( 0.90, -0.30)).rgb;\n"
                     + "    c += uSharp.eval(coord + float2( 0.30,  0.90)).rgb;\n"
@@ -164,11 +151,9 @@ final class ExpressiveGlass {
                     + "    half luma = dot(col, half3(0.2126, 0.7152, 0.0722));\n"
                     + "    half satNow = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));\n"
                     + "    half satRoom = half(1.0) - smoothstep(half(0.18), half(0.82), satNow);\n"
-                    + "    half hlProtect = half(1.0) - smoothstep(half(0.70), half(0.96), luma);\n"
+                    + "    half hlProtect = half(1.0) - smoothstep(half(0.72), half(0.96), luma);\n"
                     + "    half vibAmt = half(1.0) + vibBoost * mix(half(0.28), half(1.0), satRoom * hlProtect);\n"
                     + "    half3 v = clamp(mix(half3(luma), col, vibAmt), half3(0.0), half3(1.0));\n"
-                    + "    half hlTone = smoothstep(half(0.68), half(0.98), luma);\n"
-                    + "    v = mix(v, v * half(0.84), hlTone * half(0.35));\n"
                     + "    return clamp(v + half3(dither), half3(0.0), half3(1.0));\n"
                     + "}\n"
                     + "half4 main(float2 fragCoord) {\n"
@@ -187,16 +172,14 @@ final class ExpressiveGlass {
                     + "        if (uCrystalSurface > 0.5 && uLiquidMode > 0.5) {\n"
                     + "            half3 crystal;\n"
                     + "            if (uInteriorFill > 1.5) {\n"
-                    + "                float2 centerScreen = uScreenOrigin + halfSize * uScreenScale;\n"
-                    + "                float2 magPos = centerScreen + (screenPos - centerScreen) * 0.978;\n"
-                    + "                crystal = sampleCrystalSharp(magPos);\n"
+                    + "                crystal = sampleCrystalSharp(screenPos);\n"
                     + "            } else {\n"
-                    + "                crystal = mix(sampleBlur(screenPos), sampleSharpSmooth(screenPos), half(0.10));\n"
+                    + "                crystal = mix(uBlur.eval(screenPos).rgb, uSharp.eval(screenPos).rgb, half(0.10));\n"
                     + "            }\n"
-                    + "            crystal = applyVibrancyAndAdapt(crystal * half(uInteriorDim), half(0.28), dither);\n"
+                    + "            crystal = applyVibrancyAndAdapt(crystal * half(uInteriorDim), half(0.20), dither);\n"
                     + "            return half4(crystal * half(mask), half(mask));\n"
                     + "        }\n"
-                    + "        half3 baseBlur = sampleBlur(screenPos);\n"
+                    + "        half3 baseBlur = uBlur.eval(screenPos).rgb;\n"
                     + "        baseBlur = applyVibrancyAndAdapt(baseBlur * half(uInteriorDim), half(0.24), dither);\n"
                     + "        if (uSurfaceLight > 0.5) {\n"
                     + "            baseBlur = mix(baseBlur, half3(0.95, 0.97, 1.0), half(0.46));\n"
@@ -210,23 +193,26 @@ final class ExpressiveGlass {
                     + "            : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));\n"
                     + "    float2 n = grad * float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);\n"
                     + "    float t = clamp(distIn / max(1.0, uBezel), 0.0, 1.0);\n"
-                    + "    float u = 1.0 - t;\n"
-                    + "    float grav = (pow(1.0 + 4.0 * t, -2.0) - 0.04) / 0.96;\n"
+                    + "    float tLens = clamp(t / 0.78, 0.0, 1.0);\n"
+                    + "    float u = 1.0 - tLens;\n"
+                    + "    float grav = (pow(1.0 + 4.0 * tLens, -2.0) - 0.04) / 0.96;\n"
                     + "    float circleProf = 1.0 - sqrt(max(0.0, 1.0 - u * u));\n"
-                    + "    float lensCurve = mix(grav, circleProf, 0.35);\n"
+                    + "    float lensCurve = mix(grav, circleProf, 0.44) * (1.0 - smoothstep(0.68, 1.0, tLens));\n"
                     + "    float2 ripple = float2(0.0);\n"
                     + "    if (uWobble > 0.001) {\n"
                     + "        ripple = float2(sin(fragCoord.y * 0.045 + uPhase), cos(fragCoord.x * 0.032 + uPhase * 1.3))\n"
                     + "                * (uWobble * 6.5 * (0.35 + 0.65 * lensCurve));\n"
                     + "    }\n"
                     + "    float disp = lensCurve * uRefract;\n"
-                    + "    float cornerPrism = 0.28 + 0.72 * clamp(abs((p.x * p.y) / max(1.0, halfSize.x * halfSize.y)) * 1.65, 0.0, 1.0);\n"
+                    + "    float dEdgeX = max(0.0, halfSize.x - abs(p.x));\n"
+                    + "    float dEdgeY = max(0.0, halfSize.y - abs(p.y));\n"
+                    + "    float cornerSpan = max(r * 1.35, uBezel * 1.4);\n"
+                    + "    float nearCorner = (1.0 - smoothstep(0.0, cornerSpan, dEdgeX)) * (1.0 - smoothstep(0.0, cornerSpan, dEdgeY));\n"
+                    + "    float cornerPrism = 0.30 + 0.70 * nearCorner;\n"
                     + "    float ca = lensCurve * uChromatic * cornerPrism;\n"
                     + "    float2 baseUv = screenPos + ripple - n * disp;\n"
                     + "    float2 uvR = baseUv + n * ca;\n"
-                    + "    float2 uvO = baseUv + n * (ca * 0.45);\n"
                     + "    float2 uvG = baseUv;\n"
-                    + "    float2 uvC = baseUv - n * (ca * 0.45);\n"
                     + "    float2 uvB = baseUv - n * ca;\n"
                     + "    float lightDot = dot(n, float2(-0.4472, -0.8944));\n"
                     + "    float lobeF = pow(max(lightDot, 0.0), 3.6);\n"
@@ -234,59 +220,72 @@ final class ExpressiveGlass {
                     + "    half3 specCol = mix(half3(1.0), half3(uRimTint), half(0.24));\n"
                     + "    float hair = clamp(1.0 - abs(distIn - 1.0) / 2.2, 0.0, 1.0);\n"
                     + "    float glowIn = clamp((distIn - 0.8) / 2.2, 0.0, 1.0) * pow(clamp(1.0 - distIn / max(4.0, uBezel * 0.44), 0.0, 1.0), 1.6);\n"
+                    + "    float fy = clamp(fragCoord.y / max(1.0, uPanelSize.y), 0.0, 1.0);\n"
+                    + "    float4 tint = mix(uTintTop, uTintBot, fy);\n"
+                    + "    half tintA = half(clamp(tint.a, 0.0, 1.0));\n"
+                    + "    float blurW = clamp(uFrostedInterior, 0.0, 1.0);\n"
+                    + "    float replaceW = 1.0 - smoothstep(0.78, 1.0, t);\n"
+                    + "    float prismW = clamp(pow(lensCurve, 0.65), 0.0, 1.0);\n"
+                    + "    half3 refracted;\n"
+                    + "    float caustic = 0.0;\n"
                     + "    if (uLiquidMode > 0.5) {\n"
-                    + "        half3 sR = uSharp.eval(uvR).rgb;\n"
-                    + "        half3 sO = uSharp.eval(uvO).rgb;\n"
-                    + "        half3 sG = uSharp.eval(uvG).rgb;\n"
-                    + "        half3 sC = uSharp.eval(uvC).rgb;\n"
-                    + "        half3 sB = uSharp.eval(uvB).rgb;\n"
-                    + "        half3 lensFrost = half3((sR.r * half(0.55) + sO.r * half(0.45)),\n"
-                    + "                (sO.g * half(0.22) + sG.g * half(0.56) + sC.g * half(0.22)),\n"
-                    + "                (sC.b * half(0.45) + sB.b * half(0.55)));\n"
-                    + "        half3 deepBlur = half3(sampleBlur(uvR).r, sampleBlur(uvG).g, sampleBlur(uvB).b);\n"
-                    + "        float clarity = clamp(pow(lensCurve, 0.68) * uEdgeClarity, 0.0, 0.92);\n"
-                    + "        half3 refracted = mix(deepBlur, lensFrost, half(clarity));\n"
-                    + "        float edgeDim = uSurfaceLight > 0.5 ? 1.0 : (uInteriorDim < 0.65 ? 0.78 : (uCrystalSurface > 0.5 ? 0.96 : 0.94));\n"
-                    + "        refracted = applyVibrancyAndAdapt(refracted * half(edgeDim), half(0.46), dither);\n"
+                    + "        half3 lensSharp = half3(uSharp.eval(uvR).r, uSharp.eval(uvG).g, uSharp.eval(uvB).b);\n"
+                    + "        half3 rawRefr = lensSharp;\n"
+                    + "        if (blurW > 0.005) {\n"
+                    + "            half3 deepBlur = half3(uBlur.eval(uvR).r, uBlur.eval(uvG).g, uBlur.eval(uvB).b);\n"
+                    + "            float clarity = clamp(prismW * uEdgeClarity, 0.0, 0.94);\n"
+                    + "            rawRefr = mix(deepBlur, lensSharp, half(max(clarity, 1.0 - blurW)));\n"
+                    + "        }\n"
                     + "        if (uSurfaceLight > 0.5) {\n"
-                    + "            refracted = mix(refracted, half3(0.96, 0.98, 1.0), half(0.22));\n"
+                    + "            float frostScale = clamp(uInteriorDim, 0.0, 1.0);\n"
+                    + "            float liftAmt = blurW > 0.005 ? mix(0.46 * blurW, 0.30 * blurW, prismW) * frostScale : 0.0;\n"
+                    + "            refracted = mix(rawRefr, half3(0.95, 0.97, 1.0), half(liftAmt));\n"
+                    + "            refracted = applyVibrancyAndAdapt(refracted, half(0.28 * prismW), dither);\n"
+                    + "        } else if (uFrostedInterior < -0.5) {\n"
+                    + "            refracted = applyVibrancyAndAdapt(rawRefr * half(uInteriorDim), half(0.20 + 0.16 * prismW), dither);\n"
+                    + "        } else {\n"
+                    + "            float baseDim = blurW > 0.005\n"
+                    + "                    ? mix((uCrystalSurface > 0.5 || uInteriorDim > 0.90) ? uInteriorDim : 1.0, uInteriorDim, blurW)\n"
+                    + "                    : 1.0;\n"
+                    + "            float dimNow = mix(baseDim, min(1.0, baseDim + (uInteriorDim < 0.65 ? 0.14 : 0.0)), prismW);\n"
+                    + "            refracted = applyVibrancyAndAdapt(rawRefr * half(dimNow), half(0.32 * prismW), dither);\n"
                     + "        }\n"
-                    + "        float caustic = smoothstep(uBezel * 0.36, 0.0, abs(distIn - uBezel * 0.30)) * (0.12 * lobeF + 0.06 * lobeB);\n"
-                    + "        float rimWeight = smoothstep(1.0, 0.0, t);\n"
-                    + "        float refractAlpha = pow(rimWeight, 1.08) * (uSurfaceLight > 0.5 ? 0.78 : 0.84);\n"
-                    + "        float specAlpha = clamp(hair * (0.06 + 0.68 * (lobeF + lobeB)) + glowIn * (0.18 * lobeF + 0.06 * lobeB) + caustic, 0.0, 0.94);\n"
-                    + "        half3 rimSpec = uSurfaceLight > 0.5 ? mix(specCol, half3(0.14, 0.20, 0.32), half(hair * 0.44)) : specCol;\n"
-                    + "        if (uCrystalSurface > 0.5) {\n"
-                    + "            half rimLum = dot(refracted, half3(0.2126, 0.7152, 0.0722));\n"
-                    + "            half head = half(1.0) - smoothstep(half(0.84), half(1.0), rimLum);\n"
-                    + "            float outerEdge = (1.0 - smoothstep(0.4, 1.6, distIn)) * (0.24 + 0.48 * n.x * n.x);\n"
-                    + "            refracted = clamp(refracted * half(1.0 - 0.11 * outerEdge), half3(0.0), half3(1.0));\n"
-                    + "            half3 screened = half3(1.0) - (half3(1.0) - refracted) * (half3(1.0) - rimSpec * half(specAlpha * 0.70) * head);\n"
-                    + "            float outA = clamp(max(refractAlpha, specAlpha) + 0.10 * hair, 0.0, 0.94);\n"
-                    + "            half3 finalCol = mix(refracted, screened, half(clamp(specAlpha + 0.22 * hair, 0.0, 1.0)));\n"
-                    + "            half3 premul = clamp(finalCol * half(outA), half3(0.0), half3(outA));\n"
-                    + "            return half4(premul * half(mask), half(outA * mask));\n"
+                    + "        caustic = (1.0 - smoothstep(0.0, uBezel * 0.36, abs(distIn - uBezel * 0.30))) * (0.12 * lobeF + 0.06 * lobeB);\n"
+                    + "    } else {\n"
+                    + "        half3 deepBlur = half3(uBlur.eval(uvR).r, uBlur.eval(uvG).g, uBlur.eval(uvB).b);\n"
+                    + "        half3 rawRefr = deepBlur;\n"
+                    + "        if (uEdgeClarity > 0.01 && tLens < 0.99) {\n"
+                    + "            half3 sharpEdge = uSharp.eval(uvG).rgb;\n"
+                    + "            rawRefr = mix(deepBlur, sharpEdge, half(prismW * uEdgeClarity * 0.42));\n"
                     + "        }\n"
-                    + "        float outA = clamp(specAlpha + refractAlpha * (1.0 - specAlpha), 0.0, 0.96);\n"
-                    + "        half3 premul = clamp(rimSpec * half(specAlpha) + refracted * half(refractAlpha * (1.0 - specAlpha)), half3(0.0), half3(outA));\n"
-                    + "        return half4(premul * half(mask), half(outA * mask));\n"
+                    + "        if (uSurfaceLight > 0.5) {\n"
+                    + "            float frostScale = clamp(uInteriorDim, 0.0, 1.0);\n"
+                    + "            float liftAmt = blurW > 0.005 ? mix(0.46 * blurW, 0.34 * blurW, prismW) * frostScale : 0.0;\n"
+                    + "            refracted = mix(rawRefr, half3(0.95, 0.97, 1.0), half(liftAmt));\n"
+                    + "        } else {\n"
+                    + "            float baseDim = blurW > 0.005 ? mix(1.0, uInteriorDim, blurW) : 1.0;\n"
+                    + "            float dimNow = mix(baseDim, min(1.0, baseDim + (uInteriorDim < 0.65 ? 0.10 : 0.0)), prismW);\n"
+                    + "            refracted = applyVibrancyAndAdapt(rawRefr * half(dimNow), half(0.22 * prismW), dither);\n"
+                    + "        }\n"
                     + "    }\n"
-                    + "    half3 refracted = half3(sampleBlur(uvR).r, sampleBlur(uvG).g, sampleBlur(uvB).b);\n"
-                    + "    if (uEdgeClarity > 0.01 && t < 0.99) {\n"
-                    + "        half3 sharpEdge = half3(sampleSharpSmooth(uvR).r, sampleSharpSmooth(uvG).g, sampleSharpSmooth(uvB).b);\n"
-                    + "        refracted = mix(refracted, sharpEdge, half(pow(lensCurve, 1.05) * uEdgeClarity * 0.38));\n"
+                    + "    float thinFactor = uSurfaceLight > 0.5 ? 0.22 : (uInteriorDim < 0.65 ? 0.20 : 0.14);\n"
+                    + "    half effTintA = tintA * half(1.0 - thinFactor * prismW);\n"
+                    + "    half3 glassRgb = refracted * (half(1.0) - effTintA) + half3(tint.rgb) * effTintA;\n"
+                    + "    float specAlpha = clamp(hair * (0.06 + 0.68 * (lobeF + lobeB)) + glowIn * (0.18 * lobeF + 0.06 * lobeB) + caustic, 0.0, 0.94);\n"
+                    + "    half3 rimSpec = uSurfaceLight > 0.5 ? mix(specCol, half3(0.14, 0.20, 0.32), half(hair * 0.44)) : specCol;\n"
+                    + "    half rimLum = dot(glassRgb, half3(0.2126, 0.7152, 0.0722));\n"
+                    + "    half head = half(1.0) - smoothstep(half(0.80), half(1.0), rimLum);\n"
+                    + "    float outerEdge = (1.0 - smoothstep(0.4, 1.6, distIn)) * (uSurfaceLight > 0.5 ? 0.28 : (0.20 + 0.40 * n.x * n.x));\n"
+                    + "    glassRgb = clamp(glassRgb * half(1.0 - 0.12 * outerEdge), half3(0.0), half3(1.0));\n"
+                    + "    half3 finalCol;\n"
+                    + "    if (uCrystalSurface > 0.5) {\n"
+                    + "        half3 screened = half3(1.0) - (half3(1.0) - glassRgb) * (half3(1.0) - rimSpec * half(specAlpha * 0.72) * head);\n"
+                    + "        finalCol = mix(glassRgb, screened, half(clamp(specAlpha + 0.22 * hair, 0.0, 1.0)));\n"
+                    + "    } else {\n"
+                    + "        finalCol = clamp(rimSpec * half(specAlpha) + glassRgb * half(1.0 - specAlpha), half3(0.0), half3(1.0));\n"
                     + "    }\n"
-                    + "    float smDim = uSurfaceLight > 0.5 ? 0.98 : (uInteriorDim < 0.65 ? 0.72 : 0.90);\n"
-                    + "    refracted = applyVibrancyAndAdapt(refracted * half(smDim), half(0.30), dither);\n"
-                    + "    if (uSurfaceLight > 0.5) {\n"
-                    + "        refracted = mix(refracted, half3(0.95, 0.97, 1.0), half(0.30));\n"
-                    + "    }\n"
-                    + "    float rimWeight = smoothstep(1.0, 0.0, t);\n"
-                    + "    float refractAlpha = pow(rimWeight, 1.55) * 0.44;\n"
-                    + "    float specAlpha = clamp(hair * (0.06 + 0.62 * (lobeF + lobeB)) + glowIn * (0.14 * lobeF + 0.05 * lobeB), 0.0, 0.90);\n"
-                    + "    half3 rimSpec2 = uSurfaceLight > 0.5 ? mix(specCol, half3(0.14, 0.20, 0.32), half(hair * 0.44)) : specCol;\n"
-                    + "    float outA = clamp(specAlpha + refractAlpha * (1.0 - specAlpha), 0.0, 0.92);\n"
-                    + "    half3 premul = clamp(rimSpec2 * half(specAlpha) + refracted * half(refractAlpha * (1.0 - specAlpha)), half3(0.0), half3(outA));\n"
+                    + "    float outA = clamp(max(replaceW, specAlpha), 0.0, 1.0);\n"
+                    + "    half3 premul = clamp(finalCol * half(outA), half3(0.0), half3(outA));\n"
                     + "    return half4(premul * half(mask), half(outA * mask));\n"
                     + "}";
 
@@ -359,10 +358,16 @@ final class ExpressiveGlass {
     static final String EXTRA_LIVE_SHM_BUNDLE = "com.gathin.tvhome.LIVE_SHM_BUNDLE";
     static final String EXTRA_LIVE_SHM_BINDER = "com.gathin.tvhome.LIVE_SHM_BINDER";
     static final String EXTRA_LIVE_SHM_SESSION = "com.gathin.tvhome.LIVE_SHM_SESSION";
+    static final String EXTRA_WP_MOTION_ACTIVE = "com.gathin.tvhome.WP_MOTION_ACTIVE";
+    static final String EXTRA_WP_MOTION_START_MS = "com.gathin.tvhome.WP_MOTION_START_MS";
+    static final String EXTRA_WP_MOTION_SEED = "com.gathin.tvhome.WP_MOTION_SEED";
+    static final String EXTRA_WP_MOTION_HZ = "com.gathin.tvhome.WP_MOTION_HZ";
+    static final String EXTRA_REFRACT_MODAL_HZ = "com.gathin.tvhome.REFRACT_MODAL_HZ";
     static final String SHM_INTERFACE_TOKEN = "com.gathin.tvhome.ILiveBackdropShm";
     static final int SHM_TX_GET_HANDLE = android.os.IBinder.FIRST_CALL_TRANSACTION + 17;
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
     static final String ACTION_ADDON_RESUMED = "com.gathin.tvhome.ACTION_ADDON_RESUMED";
+    static final String ACTION_ADDON_INTERACTION = "com.gathin.tvhome.ACTION_ADDON_INTERACTION";
     static final String ACTION_ADDON_BACKDROP_UPDATED = "com.gathin.tvhome.ACTION_ADDON_BACKDROP_UPDATED";
 
     /** Cross-process SharedMemory header layout for live ~15 Hz Aerial video+UI backdrop streaming into add-ons. */
@@ -411,6 +416,12 @@ final class ExpressiveGlass {
         final int screenH;
         final int version;
         final boolean externalApp;
+        private final Matrix sharpLocalMatrix = new Matrix();
+        private final Matrix blurLocalMatrix = new Matrix();
+        volatile int transformGen;
+        private float motionScale = 1f;
+        private float motionTx;
+        private float motionTy;
 
         RefractionBackdrop(Bitmap sharp, Bitmap blur, int screenW, int screenH, int version) {
             this(sharp, blur, screenW, screenH, version, false);
@@ -429,19 +440,72 @@ final class ExpressiveGlass {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 this.sharpShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             }
-            Matrix sm = new Matrix();
-            sm.setScale(this.screenW / (float) Math.max(1, sharp.getWidth()),
+            this.sharpLocalMatrix.setScale(this.screenW / (float) Math.max(1, sharp.getWidth()),
                     this.screenH / (float) Math.max(1, sharp.getHeight()));
-            this.sharpShader.setLocalMatrix(sm);
+            this.sharpShader.setLocalMatrix(this.sharpLocalMatrix);
 
             this.blurShader = new BitmapShader(blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 this.blurShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             }
-            Matrix bm = new Matrix();
-            bm.setScale(this.screenW / (float) Math.max(1, blur.getWidth()),
+            this.blurLocalMatrix.setScale(this.screenW / (float) Math.max(1, blur.getWidth()),
                     this.screenH / (float) Math.max(1, blur.getHeight()));
-            this.blurShader.setLocalMatrix(bm);
+            this.blurShader.setLocalMatrix(this.blurLocalMatrix);
+        }
+
+        /** Combined cache key covering both texture swaps and zero-copy Ken Burns matrix updates. */
+        long shaderStateKey() {
+            return (((long) version) << 32) | (transformGen & 0xFFFFFFFFL);
+        }
+
+        boolean isMotionActive() {
+            return motionScale != 1f || motionTx != 0f || motionTy != 0f;
+        }
+
+        /** Zero-copy GPU shader matrix update matching WallpaperMotion's centered scale & translation. */
+        boolean setMotionTransform(float scale, float tx, float ty) {
+            if (sharp.isRecycled() || blur.isRecycled()) return false;
+            float cleanScale = scale > 0.5f ? scale : 1f;
+            if (Math.abs(cleanScale - motionScale) < 1e-4f
+                    && Math.abs(tx - motionTx) < 0.08f
+                    && Math.abs(ty - motionTy) < 0.08f) {
+                return false;
+            }
+            motionScale = cleanScale;
+            motionTx = tx;
+            motionTy = ty;
+
+            sharpLocalMatrix.setScale(screenW / (float) Math.max(1, sharp.getWidth()),
+                    screenH / (float) Math.max(1, sharp.getHeight()));
+            if (cleanScale != 1f || tx != 0f || ty != 0f) {
+                sharpLocalMatrix.postScale(cleanScale, cleanScale, screenW * 0.5f, screenH * 0.5f);
+                sharpLocalMatrix.postTranslate(tx, ty);
+            }
+            sharpShader.setLocalMatrix(sharpLocalMatrix);
+
+            blurLocalMatrix.setScale(screenW / (float) Math.max(1, blur.getWidth()),
+                    screenH / (float) Math.max(1, blur.getHeight()));
+            if (cleanScale != 1f || tx != 0f || ty != 0f) {
+                blurLocalMatrix.postScale(cleanScale, cleanScale, screenW * 0.5f, screenH * 0.5f);
+                blurLocalMatrix.postTranslate(tx, ty);
+            }
+            blurShader.setLocalMatrix(blurLocalMatrix);
+            transformGen++;
+            return true;
+        }
+
+        /** Post-multiplies the active WallpaperMotion transform onto a target canvas/screen matrix. */
+        void applyMotionPost(Matrix dst, int targetScreenW, int targetScreenH) {
+            if (motionScale == 1f && motionTx == 0f && motionTy == 0f) return;
+            float kx = targetScreenW / (float) Math.max(1, screenW);
+            float ky = targetScreenH / (float) Math.max(1, screenH);
+            dst.postScale(motionScale, motionScale, targetScreenW * 0.5f, targetScreenH * 0.5f);
+            dst.postTranslate(motionTx * kx, motionTy * ky);
+        }
+
+        /** Restores blurShader's screen-space matrix after temporary local-space basic frosted drawing. */
+        void restoreBlurMatrix() {
+            blurShader.setLocalMatrix(blurLocalMatrix);
         }
     }
 
@@ -465,11 +529,74 @@ final class ExpressiveGlass {
     private static volatile RefractionBackdrop homeAerialRefraction;
     /** Enables live per-frame Liquid Glass refraction as menus/modals glide open & closed. */
     private static volatile boolean liveMotionRefractionEnabled = true;
-    /** Dynamic composite backdrop (Layer 0 + active Layer 1 modal) so nested Layer 2 context menus refract the modal underneath them. */
+    /** Dynamic composite backdrop stack (Layer 3 / Layer 4) so stacked menus & dialogs always refract the exact layer underneath. */
+    private static final class NestedLayer {
+        final WeakReference<ViewGroup> source;
+        final RefractionBackdrop backdrop;
+
+        NestedLayer(ViewGroup source, RefractionBackdrop backdrop) {
+            this.source = new WeakReference<>(source);
+            this.backdrop = backdrop;
+        }
+    }
+
+    private static final java.util.ArrayList<NestedLayer> NESTED_STACK = new java.util.ArrayList<>(4);
     @Nullable
     private static volatile RefractionBackdrop nestedRefraction;
     @Nullable
     private static volatile WeakReference<ViewGroup> nestedSourcePanel;
+
+    private static boolean isNestedBackdrop(@Nullable RefractionBackdrop bg) {
+        if (bg == null) return false;
+        if (bg == nestedRefraction) return true;
+        synchronized (NESTED_STACK) {
+            for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+                if (NESTED_STACK.get(i).backdrop == bg) return true;
+            }
+        }
+        return false;
+    }
+
+    @Nullable
+    private static RefractionBackdrop findNestedBackdropFor(@Nullable View host) {
+        synchronized (NESTED_STACK) {
+            for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+                NestedLayer layer = NESTED_STACK.get(i);
+                ViewGroup src = layer.source.get();
+                if (src == null || layer.backdrop.sharp.isRecycled() || layer.backdrop.blur.isRecycled()) {
+                    NESTED_STACK.remove(i);
+                    continue;
+                }
+                if (host == null || !isSameOrDescendant(host, src)) {
+                    return layer.backdrop;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void syncTopNestedPointersLocked() {
+        for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+            NestedLayer top = NESTED_STACK.get(i);
+            if (top.source.get() == null || top.backdrop.sharp.isRecycled() || top.backdrop.blur.isRecycled()) {
+                NESTED_STACK.remove(i);
+                continue;
+            }
+            nestedRefraction = top.backdrop;
+            nestedSourcePanel = top.source;
+            return;
+        }
+        nestedRefraction = null;
+        nestedSourcePanel = null;
+    }
+
+    /** True when a live Home, Aerial, Overlay, or nested composite backdrop is available for floating submenus. */
+    static boolean hasActiveBackdropForSubmenu() {
+        if (findNestedBackdropFor(null) != null) return true;
+        if (hasOverlayRefraction()) return true;
+        if (homeAerialRefraction() != null && MainActivity.isHomeVisible()) return true;
+        return activeRefractionBackdrop() != null;
+    }
     private static volatile int backdropVersionCounter = 1;
     @Nullable
     private static volatile byte[] cachedJpegBytes;
@@ -828,13 +955,33 @@ final class ExpressiveGlass {
     static final int[] REFRACT_BLUR_R = {8, 10, 14, 14, 14, 14, 14};
     static final int[] REFRACT_HZ_HOME_STEPS = {2, 4, 8, 12, 15, 20, 30, 45, 60};
     static final int[] REFRACT_HZ_MODALS_STEPS = {1, 2, 4, 5, 8, 12, 15, 20, 30, 45, 60};
+    static final int[] REFRACT_HZ_BEHIND_STEPS = {0, 1, 2, 4, 5, 8, 12, 15, 20, 30, 60};
     static final int[] REFRACT_HZ_BASIC_STEPS = {1, 3, 5, 8, 12, 15, 20, 30, 60};
 
     private static volatile boolean sharpCornersEnabled = false;
     private static volatile int refractResolutionTier = 1;
     private static volatile int refractHomeHz = 12;
     private static volatile int refractModalHz = 5;
+    private static volatile int refractBehindHz = 2;
     private static volatile int refractBasicHz = 8;
+    private static volatile long modalInteractionUntilMs;
+    @Nullable
+    private static volatile Runnable modalInteractionListener;
+
+    static void setModalInteractionListener(@Nullable Runnable listener) {
+        modalInteractionListener = listener;
+    }
+
+    /** Temporarily yields background wallpaper/refraction ticks during active D-pad/scroll bursts inside modals. */
+    static void noteModalInteraction() {
+        modalInteractionUntilMs = SystemClock.uptimeMillis() + 450L;
+        Runnable listener = modalInteractionListener;
+        if (listener != null) listener.run();
+    }
+
+    static boolean isModalInteractionActive() {
+        return SystemClock.uptimeMillis() < modalInteractionUntilMs;
+    }
 
     static boolean isSharpCornersEnabled() {
         return sharpCornersEnabled;
@@ -993,6 +1140,19 @@ final class ExpressiveGlass {
         refractModalHz = clampToStep(hz, REFRACT_HZ_MODALS_STEPS);
     }
 
+    static int refractBehindHz() {
+        return refractBehindHz;
+    }
+
+    static void setRefractBehindHz(int hz) {
+        refractBehindHz = clampToStep(hz, REFRACT_HZ_BEHIND_STEPS);
+    }
+
+    /** Refresh interval (ms) for visible Home dock/pills behind open menus, or {@code Long.MAX_VALUE} when paused (0 Hz). */
+    static long refractBehindIntervalMs() {
+        return refractBehindHz <= 0 ? Long.MAX_VALUE : hzToIntervalMs(refractBehindHz);
+    }
+
     static int refractBasicHz() {
         return refractBasicHz;
     }
@@ -1021,6 +1181,14 @@ final class ExpressiveGlass {
     static long aerialBasicSampleIntervalMs(boolean hasOpenModalOrAddon) {
         int hz = hasOpenModalOrAddon ? Math.max(1, (refractBasicHz + 1) / 2) : refractBasicHz;
         return hzToIntervalMs(hz);
+    }
+
+    /** Effective refresh rate (Hz) for open modals and cross-process add-ons over moving Home wallpapers. */
+    static int effectiveModalMotionHz() {
+        if (!homeLiquidOpticsEnabled) {
+            return Math.max(1, (refractBasicHz + 1) / 2);
+        }
+        return liveMotionRefractionEnabled ? refractModalHz : 2;
     }
 
     static boolean shouldUseLiveMotionRefraction(boolean isCompactPanel) {
@@ -1070,7 +1238,7 @@ final class ExpressiveGlass {
     }
 
     static void setGlassOpacity(int opacity) {
-        glassOpacity = Math.max(30, Math.min(100, opacity));
+        glassOpacity = Math.max(0, Math.min(100, opacity));
     }
 
     static int glassStyle() {
@@ -1103,9 +1271,10 @@ final class ExpressiveGlass {
         return style == STYLE_LIQUID_CLEAR;
     }
 
-    /** True whenever uSharp should stay untouched crisp 960x540 (Sharp Home mode OR full-surface Liquid Clear style). */
+    /** Always keeps uSharp crisp at the user's Live Refraction Quality tier across all 6 glass styles
+     *  so Dock, Top Pills, Media Mini-Player, and Liquid Clock match large menus and context menus. */
     static boolean wantsCrispBackdrop() {
-        return !homeBackdropBlurEnabled || glassStyle == STYLE_LIQUID_CLEAR;
+        return true;
     }
 
     static int styleFromKey(@Nullable String key) {
@@ -1139,10 +1308,98 @@ final class ExpressiveGlass {
         }
     }
 
+    /**
+     * Opacity-aware interior dim / frost lift scalar: preserves full style character across 30..100%
+     * and smoothly relaxes toward neutral crystal/frosted glass (1.0 dark dim / 0.0 frost lift) as
+     * opacity slides from 30% down to 0%.
+     */
+    static float interiorDimForStyle(int style, int opacityPercent) {
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        float k = clamped >= 30 ? 1.0f : (clamped / 30f);
+        if (style == STYLE_FROST) {
+            return k;
+        }
+        float base = interiorDimForStyle(style);
+        return 1.0f - (1.0f - base) * k;
+    }
+
+    /**
+     * Matching brightness/lift scalar when {@code frostedFill == false} and the panel floats directly
+     * over {@link #createBackdropBlurEffect}'s outer blurred veil (no per-panel interior blur pass).
+     */
+    static float backdropVeilDimForStyle(int style) {
+        switch (style) {
+            case STYLE_OBSIDIAN:
+                return 0.66f;
+            case STYLE_FROST:
+                return 0.16f;
+            case STYLE_LIQUID_CLEAR:
+                return 0.92f;
+            case STYLE_CLEAR:
+                return 0.90f;
+            case STYLE_CHROMATIC:
+            case STYLE_TONAL:
+            default:
+                return 0.86f;
+        }
+    }
+
+    /**
+     * Shared backdrop {@link android.graphics.LightingColorFilter} for Dock, Top Pills, and Modal Panels,
+     * matched 1:1 with {@link #interiorDimForStyle(int, int)} so bezel and interior never diverge at any 0..100% stop.
+     */
+    @Nullable
+    static android.graphics.ColorFilter createBackdropFilter(int style, int opacityPercent) {
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        if (isLightGlass(style)) {
+            float k = clamped >= 30 ? 1.0f : (clamped / 30f);
+            if (k <= 0.005f) return null;
+            int mul = Math.max(0, Math.min(255, Math.round(255f - (255f - 0x8A) * k)));
+            int addR = Math.max(0, Math.min(255, Math.round(0x70 * k)));
+            int addG = Math.max(0, Math.min(255, Math.round(0x72 * k)));
+            int addB = Math.max(0, Math.min(255, Math.round(0x76 * k)));
+            return new android.graphics.LightingColorFilter(
+                    (mul << 16) | (mul << 8) | mul,
+                    (addR << 16) | (addG << 8) | addB);
+        }
+        int m = Math.max(0, Math.min(255, Math.round(interiorDimForStyle(style, clamped) * 255f)));
+        return m >= 254 ? null : new android.graphics.LightingColorFilter((m << 16) | (m << 8) | m, 0);
+    }
+
+    @Nullable
+    private static volatile Bitmap homeAmbientBmp;
+    private static volatile int homeAmbientColor;
+    private static volatile float homeAmbientAlpha;
+    @Nullable
+    private static volatile Bitmap homeHeroArtBmp;
+    private static volatile float homeHeroArtAlpha;
+    private static volatile int homeAmbientGen;
+
+    /**
+     * Shares lightweight references to MainActivity's existing ambient-glow and hero-art bitmaps (0 extra RAM)
+     * so compact popups over live Ken Burns motion (e.g. Media Mini-Player) still reflect the focused app's glow.
+     */
+    static void setHomeAmbientOverlay(@Nullable Bitmap ambientBmp, int ambientColorRgb, float ambientAlpha,
+                                      @Nullable Bitmap heroArtBmp, float heroArtAlpha) {
+        int c = ambientColorRgb & 0x00FFFFFF;
+        float aa = Math.max(0f, Math.min(1f, ambientAlpha));
+        float ha = Math.max(0f, Math.min(1f, heroArtAlpha));
+        if (homeAmbientBmp == ambientBmp && homeAmbientColor == c
+                && Math.abs(homeAmbientAlpha - aa) < 0.008f
+                && homeHeroArtBmp == heroArtBmp
+                && Math.abs(homeHeroArtAlpha - ha) < 0.008f) {
+            return;
+        }
+        homeAmbientBmp = ambientBmp;
+        homeAmbientColor = c;
+        homeAmbientAlpha = aa;
+        homeHeroArtBmp = heroArtBmp;
+        homeHeroArtAlpha = ha;
+        homeAmbientGen++;
+    }
+
     static void clearHomeLiveBackdrop() {
         homeLiveRefraction = null;
-        nestedRefraction = null;
-        nestedSourcePanel = null;
     }
 
     static boolean hasFreshHomeLiveBackdrop() {
@@ -1160,6 +1417,20 @@ final class ExpressiveGlass {
     static RefractionBackdrop homeWallpaperRefraction() {
         RefractionBackdrop b = homeWallpaperRefraction;
         return (b != null && !b.sharp.isRecycled() && !b.blur.isRecycled()) ? b : null;
+    }
+
+    /** Updates the static Home wallpaper shader matrices in place (zero copies/allocations) for Ken Burns motion. */
+    static boolean applyHomeWallpaperMotionTransform(float scale, float tx, float ty) {
+        RefractionBackdrop b = homeWallpaperRefraction;
+        if (b == null || b.sharp.isRecycled() || b.blur.isRecycled()) return false;
+        return b.setMotionTransform(scale, tx, ty);
+    }
+
+    /** Applies the active Home wallpaper motion transform to a caller's screen-space frosted blur matrix. */
+    static void applyHomeWallpaperMotionToMatrix(Matrix dst, int screenW, int screenH) {
+        if (homeAerialRefraction != null) return;
+        RefractionBackdrop b = homeWallpaperRefraction;
+        if (b != null) b.applyMotionPost(dst, screenW, screenH);
     }
 
     @Nullable
@@ -1207,19 +1478,18 @@ final class ExpressiveGlass {
             captureInFlight = true;
         }
         try {
-            // When full-screen Home backdrop blur is OFF (sharp Home mode), capture crisp untouched 960x540
-            // uSharp (just like ClockScene's Aerial video card) so curved Liquid Glass 2.0 bezels refract
-            // razor-sharp wallpaper, text, and dock colors with full prism lens optics. When full-screen
-            // Home blur is ON, keep the softer 480x270 prefiltered uSharp so rims blend with blurred Home.
-            final boolean crispMode = !homeBackdropBlurEnabled;
-            final int capW = crispMode ? HOME_WALLPAPER_SHARP_W : REFRACT_SHARP_W;
-            final int capH = crispMode ? HOME_WALLPAPER_SHARP_H : REFRACT_SHARP_H;
+            // Always capture crisp uSharp respecting the user's Live Refraction Quality resolution tier so
+            // curved Liquid Glass 2.0 bezels & crystal interiors stay seamless whether Home backdrop blur is ON or OFF.
+            final int tierW = aerialSampleWidthForTier(refractResolutionTier, sw, sh);
+            final int tierH = aerialSampleHeightForTier(refractResolutionTier, sw, sh);
+            final int capW = Math.min(HOME_WALLPAPER_SHARP_W, tierW);
+            final int capH = Math.min(HOME_WALLPAPER_SHARP_H, tierH);
             Bitmap dest = Bitmap.createBitmap(capW, capH, Bitmap.Config.ARGB_8888);
             Handler main = mainHandler();
             PixelCopy.request(window, dest, result -> {
                 if (result == PixelCopy.SUCCESS) {
                     refractExec().execute(() -> {
-                        Bitmap blur = makeFastBlurred(dest, REFRACT_BLUR_W, REFRACT_BLUR_H, !crispMode);
+                        Bitmap blur = makeFastBlurred(dest, REFRACT_BLUR_W, REFRACT_BLUR_H, false);
                         if (blur != null) {
                             RefractionBackdrop built = new RefractionBackdrop(dest, blur, sw, sh, ++backdropVersionCounter, false);
                             homeLiveRefraction = built;
@@ -1242,19 +1512,33 @@ final class ExpressiveGlass {
 
     @Nullable
     private static byte[] compressBackdropForIntent(Bitmap sharp) {
+        Bitmap scaled = null;
         try {
-            int quality = sharp.getWidth() >= HOME_WALLPAPER_SHARP_W ? 72 : 76;
+            Bitmap src = sharp;
+            if (sharp.getWidth() > HOME_WALLPAPER_SHARP_W || sharp.getHeight() > HOME_WALLPAPER_SHARP_H) {
+                float s = Math.min(HOME_WALLPAPER_SHARP_W / (float) sharp.getWidth(),
+                        HOME_WALLPAPER_SHARP_H / (float) sharp.getHeight());
+                int dw = Math.max(64, Math.round(sharp.getWidth() * s));
+                int dh = Math.max(36, Math.round(sharp.getHeight() * s));
+                scaled = Bitmap.createScaledBitmap(sharp, dw, dh, true);
+                src = scaled;
+            }
+            int quality = src.getWidth() >= HOME_WALLPAPER_SHARP_W ? 72 : 76;
             ByteArrayOutputStream out = new ByteArrayOutputStream(40960);
-            sharp.compress(Bitmap.CompressFormat.JPEG, quality, out);
+            src.compress(Bitmap.CompressFormat.JPEG, quality, out);
             byte[] bytes = out.toByteArray();
             if (bytes.length > 180_000) {
                 out.reset();
-                sharp.compress(Bitmap.CompressFormat.JPEG, 56, out);
+                src.compress(Bitmap.CompressFormat.JPEG, 56, out);
                 bytes = out.toByteArray();
             }
             return bytes;
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException | OutOfMemoryError ignored) {
             return null;
+        } finally {
+            if (scaled != null && scaled != sharp && !scaled.isRecycled()) {
+                scaled.recycle();
+            }
         }
     }
 
@@ -1278,6 +1562,11 @@ final class ExpressiveGlass {
      * strictly uses Home backdrop when {@code overHome == true} and external-app backdrop when {@code overHome == false},
      * preventing stale external-app screenshots from leaking onto Home add-ons or Home wallpaper onto external apps.
      */
+    @Nullable
+    static byte[] encodeHomeWallpaperBackdropJpeg() {
+        return encodeBackdropJpeg(homeWallpaperRefraction());
+    }
+
     @Nullable
     static byte[] encodeActiveBackdropJpeg(boolean overHome) {
         RefractionBackdrop bg;
@@ -1586,8 +1875,10 @@ final class ExpressiveGlass {
     static void clearOverlayBackdrop() {
         overlayBackdropBitmap = null;
         overlayRefraction = null;
-        nestedRefraction = null;
-        nestedSourcePanel = null;
+        synchronized (NESTED_STACK) {
+            NESTED_STACK.clear();
+            syncTopNestedPointersLocked();
+        }
     }
 
     /**
@@ -1641,9 +1932,15 @@ final class ExpressiveGlass {
         }
         view.setImageBitmap(bmp);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            view.setRenderEffect(createBackdropBlurEffect(density, SHADE_BLUR_RADIUS_DP, true, Shader.TileMode.CLAMP));
-            view.setLayerType(View.LAYER_TYPE_NONE, null);
-            host.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            if (isHomeBackdropBlurEnabled()) {
+                view.setRenderEffect(createBackdropBlurEffect(density, SHADE_BLUR_RADIUS_DP, true, Shader.TileMode.CLAMP));
+                view.setLayerType(View.LAYER_TYPE_NONE, null);
+                host.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            } else {
+                view.setRenderEffect(null);
+                view.setLayerType(View.LAYER_TYPE_NONE, null);
+                host.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
         }
         if (fresh) {
             if (reducedMotion || startOpaque) {
@@ -2092,30 +2389,43 @@ final class ExpressiveGlass {
         }
     }
 
+    private static void drawBackdropBitmapWithMotion(Canvas c, RefractionBackdrop base,
+                                                     boolean useSharp, int cw, int ch, Paint fp) {
+        Bitmap src = (useSharp && !base.sharp.isRecycled()) ? base.sharp : base.blur;
+        if (src == null || src.isRecycled()) return;
+        Matrix m = new Matrix();
+        m.setScale(cw / (float) Math.max(1, src.getWidth()), ch / (float) Math.max(1, src.getHeight()));
+        base.applyMotionPost(m, cw, ch);
+        c.drawBitmap(src, m, fp);
+    }
+
     private static void buildNestedCompositeBackdrop(ViewGroup panel, Bitmap childrenBmp,
                                                      @Nullable PanelDrawable pd, float density,
                                                      boolean sharpParent) {
         try {
-            RefractionBackdrop base = activeRefractionBackdrop();
+            // Layer 4 stacks cleanly over Layer 3: prefer the highest active nested layer not owned by this panel.
+            RefractionBackdrop base = findNestedBackdropFor(panel);
+            if (base == null) base = activeRefractionBackdrop();
             android.util.DisplayMetrics dm = panel.getResources().getDisplayMetrics();
             int screenW = (base != null && base.screenW > 0) ? base.screenW : dm.widthPixels;
             int screenH = (base != null && base.screenH > 0) ? base.screenH : dm.heightPixels;
             if (screenW <= 0 || screenH <= 0) return;
 
             final int style = glassStyle;
-            boolean sharpHomeOutside = !homeBackdropBlurEnabled
+            boolean baseIsNested = isNestedBackdrop(base);
+            boolean sharpHomeOutside = !baseIsNested && !homeBackdropBlurEnabled
                     && base != null && !base.externalApp
                     && MainActivity.isHomeVisible();
-            int cw = (sharpHomeOutside || sharpParent) ? 640 : 480;
-            int ch = (sharpHomeOutside || sharpParent) ? 360 : 270;
+            int cw = (sharpHomeOutside || sharpParent || baseIsNested) ? 640 : 480;
+            int ch = (sharpHomeOutside || sharpParent || baseIsNested) ? 360 : 270;
             Bitmap compSharp = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(compSharp);
             Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             if (base != null && !base.blur.isRecycled()) {
-                if (sharpHomeOutside && !base.sharp.isRecycled()) {
-                    c.drawBitmap(base.sharp, null, new Rect(0, 0, cw, ch), fp);
+                if ((sharpHomeOutside || baseIsNested) && !base.sharp.isRecycled()) {
+                    drawBackdropBitmapWithMotion(c, base, true, cw, ch, fp);
                 } else {
-                    c.drawBitmap(base.blur, null, new Rect(0, 0, cw, ch), fp);
+                    drawBackdropBitmapWithMotion(c, base, false, cw, ch, fp);
                     // Match Home/overlay backdropBlurVeil's shade so area outside parent panel matches eye perception.
                     int outsideTint = style == STYLE_FROST ? 0x26DCE4F2
                             : (style == STYLE_OBSIDIAN ? 0x7A020306
@@ -2134,12 +2444,13 @@ final class ExpressiveGlass {
                     loc[0] * sx, loc[1] * sy,
                     (loc[0] + panel.getWidth()) * sx, (loc[1] + panel.getHeight()) * sy);
             float rad = effectiveRadiusPx(pd != null ? pd.cornerRadiusPx : 24f * density) * sx;
-            if (sharpHomeOutside && glassFrostedFillEnabled && base != null && !base.blur.isRecycled()) {
+            if ((sharpHomeOutside || (baseIsNested && !nestedMenuBlurEnabled))
+                    && glassFrostedFillEnabled && base != null && !base.blur.isRecycled()) {
                 int save = c.save();
                 Path clip = new Path();
                 clip.addRoundRect(dst, rad, rad, Path.Direction.CW);
                 c.clipPath(clip);
-                c.drawBitmap(base.blur, null, new Rect(0, 0, cw, ch), fp);
+                drawBackdropBitmapWithMotion(c, base, false, cw, ch, fp);
                 c.restoreToCount(save);
             }
             boolean parentSmoked = pd != null && pd.smoked;
@@ -2163,9 +2474,17 @@ final class ExpressiveGlass {
 
             Bitmap compBlur = makeFastBlurred(compSharp, 240, 135, false);
             if (compBlur != null) {
-                nestedRefraction = new RefractionBackdrop(
+                RefractionBackdrop built = new RefractionBackdrop(
                         compSharp, compBlur, screenW, screenH, ++backdropVersionCounter, false);
-                nestedSourcePanel = new WeakReference<>(panel);
+                synchronized (NESTED_STACK) {
+                    for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+                        ViewGroup s = NESTED_STACK.get(i).source.get();
+                        if (s == null || s == panel) NESTED_STACK.remove(i);
+                    }
+                    if (NESTED_STACK.size() >= 4) NESTED_STACK.remove(0);
+                    NESTED_STACK.add(new NestedLayer(panel, built));
+                    syncTopNestedPointersLocked();
+                }
             } else {
                 compSharp.recycle();
             }
@@ -2174,10 +2493,12 @@ final class ExpressiveGlass {
     }
 
     private static void clearNestedBackdropIfOwned(ViewGroup panel) {
-        WeakReference<ViewGroup> ref = nestedSourcePanel;
-        if (ref != null && ref.get() == panel) {
-            nestedSourcePanel = null;
-            nestedRefraction = null;
+        synchronized (NESTED_STACK) {
+            for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+                ViewGroup s = NESTED_STACK.get(i).source.get();
+                if (s == null || s == panel) NESTED_STACK.remove(i);
+            }
+            syncTopNestedPointersLocked();
         }
     }
 
@@ -3060,18 +3381,20 @@ final class ExpressiveGlass {
     }
 
     /**
-     * Scales dock glass tint alpha cleanly for user-chosen {@code dock_opacity} (30..100%) across all 5 glass styles:
-     * 30% = airy crystal tint (0.55x), 70% = balanced Apple TV frosted glass (~1.09x), 100% = dense frost (1.50x).
+     * Scales dock glass tint alpha cleanly for user-chosen {@code dock_opacity} (0..100%) across all 6 glass styles:
+     * 0% = pure zero-tint glass (0.0x), 30% = airy crystal tint (0.55x), 70% = balanced Apple TV glass (~1.09x),
+     * 100% = dense frost (1.50x).
      */
     static int[] dockGlassColors(int style, int seedRgb, int opacityPercent) {
         int[] base = dockGlassColors(style, seedRgb);
-        int clamped = Math.max(30, Math.min(100, opacityPercent));
-        float t = (clamped - 30f) / 70f;
-        float scale = 0.55f + 0.95f * t;
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        float scale = clamped <= 30
+                ? (0.55f * (clamped / 30f))
+                : (0.55f + 0.95f * ((clamped - 30f) / 70f));
         int[] out = new int[base.length];
         for (int i = 0; i < base.length; i++) {
             int a = (base[i] >>> 24) & 0xFF;
-            int scaledA = Math.max(12, Math.min(0xEC, Math.round(a * scale)));
+            int scaledA = clamped == 0 ? 0 : Math.max(1, Math.min(0xEC, Math.round(a * scale)));
             out[i] = (scaledA << 24) | (base[i] & 0x00FFFFFF);
         }
         return out;
@@ -3079,13 +3402,12 @@ final class ExpressiveGlass {
 
     /**
      * Unified transparent-to-solid surface colors (used identically across Dock, Top Pills, and Modal Windows
-     * when {@link #glassFrostedFillEnabled} is OFF). Preserves each glass style's distinct opacity envelope
-     * even at 100% (Liquid Clear stays crystal-airy, Clear stays light-smoked, Obsidian reaches pure OLED solid).
+     * when {@link #glassFrostedFillEnabled} is OFF). Sweeps continuously from 0% (pure clear glass) through
+     * 30..100% while preserving each style's distinct opacity envelope.
      */
     static int[] solidOrClearSurfaceColors(int style, int seedRgb, int opacityPercent) {
         int[] base = panelGlassColors(style, seedRgb, true, false);
-        int clamped = Math.max(30, Math.min(100, opacityPercent));
-        float t = (clamped - 30f) / 70f;
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
         int minTop;
         int maxTop;
         int spread;
@@ -3122,9 +3444,19 @@ final class ExpressiveGlass {
                 spread = 0x0C;
                 break;
         }
-        int topA = Math.round(minTop + t * (maxTop - minTop));
-        int midA = topA + (spread / 2);
-        int botA = topA + spread;
+        int topA;
+        int effSpread;
+        if (clamped <= 30) {
+            float k = clamped / 30f;
+            topA = Math.round(minTop * k);
+            effSpread = Math.round(spread * k);
+        } else {
+            float t = (clamped - 30f) / 70f;
+            topA = Math.round(minTop + t * (maxTop - minTop));
+            effSpread = spread;
+        }
+        int midA = topA + (effSpread / 2);
+        int botA = topA + effSpread;
         return new int[]{
                 (Math.min(255, topA) << 24) | (base[0] & 0x00FFFFFF),
                 (Math.min(255, midA) << 24) | (base[1] & 0x00FFFFFF),
@@ -3133,42 +3465,174 @@ final class ExpressiveGlass {
     }
 
     /**
-     * Scales frosted panel gradient alphas smoothly by the global {@code glassOpacity} (30..100%)
-     * so Windows, Dock, and Top Pills respond in complete lockstep to the user's Glass Opacity setting.
+     * Lightweight hardware-translucent glass body for modal windows &amp; nested menus when
+     * {@link #glassFrostedFillEnabled} is OFF: zero interior blur/shader passes, seamless transition
+     * into the crisp liquid bezel, and calibrated contrast from 0% (pure clear) through 30..100%.
+     */
+    static int[] modalTranslucentSurfaceColors(int style, int seedRgb, int opacityPercent, boolean overSharpUi) {
+        int[] base = panelGlassColors(style, seedRgb, true, false);
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        int minTop;
+        int maxTop;
+        int spread;
+        switch (style) {
+            case STYLE_LIQUID_CLEAR:
+                minTop = 0x16;
+                maxTop = 0x74;
+                spread = 0x0C;
+                break;
+            case STYLE_CLEAR:
+                minTop = 0x24;
+                maxTop = 0x8A;
+                spread = 0x10;
+                break;
+            case STYLE_TONAL:
+                minTop = 0x3C;
+                maxTop = 0xC4;
+                spread = 0x12;
+                break;
+            case STYLE_CHROMATIC:
+                minTop = 0x44;
+                maxTop = 0xCC;
+                spread = 0x12;
+                break;
+            case STYLE_FROST:
+                minTop = 0x52;
+                maxTop = 0xE2;
+                spread = 0x10;
+                break;
+            case STYLE_OBSIDIAN:
+            default:
+                minTop = 0x58;
+                maxTop = 0xEC;
+                spread = 0x0C;
+                break;
+        }
+        int topA;
+        int effSpread;
+        int boost;
+        if (clamped <= 30) {
+            float k = clamped / 30f;
+            topA = Math.round(minTop * k);
+            effSpread = Math.round(spread * k);
+            boost = overSharpUi ? Math.round(0x16 * k) : 0;
+        } else {
+            float t = (clamped - 30f) / 70f;
+            topA = Math.round(minTop + t * (maxTop - minTop));
+            effSpread = spread;
+            boost = overSharpUi ? 0x16 : 0;
+        }
+        topA = Math.min(0xE8, topA + boost);
+        int midA = Math.min(0xEC, topA + (effSpread / 2));
+        int botA = Math.min(0xF0, topA + effSpread);
+        return new int[]{
+                (topA << 24) | (base[0] & 0x00FFFFFF),
+                (midA << 24) | (base[1] & 0x00FFFFFF),
+                (botA << 24) | (base[2] & 0x00FFFFFF)
+        };
+    }
+
+    /**
+     * Scales frosted panel gradient alphas smoothly by the global {@code glassOpacity} (0..100%)
+     * so Windows, Dock, and Top Pills respond in complete lockstep to the user's Glass Opacity slider.
      */
     static int[] panelGlassColorsForOpacity(int style, int seedRgb, boolean smoked,
                                             boolean frostedOverSharp, int opacityPercent, boolean frostedFill) {
         if (!frostedFill) {
-            return solidOrClearSurfaceColors(style, seedRgb, opacityPercent);
+            return modalTranslucentSurfaceColors(style, seedRgb, opacityPercent, frostedOverSharp);
         }
         int[] base = panelGlassColors(style, seedRgb, smoked, frostedOverSharp);
-        int clamped = Math.max(30, Math.min(100, opacityPercent));
-        // 30% = 0.45x (ultra-airy), 70% = 0.95x (calibrated default), 100% = 1.28x (rich frost)
-        float scale = clamped <= 70
-                ? (0.45f + 0.50f * ((clamped - 30f) / 40f))
-                : (0.95f + 0.33f * ((clamped - 70f) / 30f));
-        int maxA;
-        if (style == STYLE_LIQUID_CLEAR) {
-            maxA = 0x4C;
-        } else if (style == STYLE_CLEAR) {
-            maxA = 0x78;
-        } else {
-            maxA = clamped >= 100 ? 0xF0 : 0xE6;
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        // Unified opacity sweep across ALL 6 glass styles:
+        // 0% = pure zero-tint glass, 30% = ultra-airy crystal, 70% = balanced Apple TV glass,
+        // 100% = crisp high-contrast readability (including bright external apps!).
+        if (style == STYLE_LIQUID_CLEAR || style == STYLE_CLEAR) {
+            int minA;
+            int maxA;
+            if (style == STYLE_LIQUID_CLEAR) {
+                minA = smoked ? 0x26 : 0x12;
+                maxA = smoked ? 0x94 : (frostedOverSharp ? 0x7A : 0x66);
+            } else {
+                minA = smoked ? 0x38 : 0x1C;
+                maxA = smoked ? 0xAC : (frostedOverSharp ? 0x92 : 0x7E);
+            }
+            int spread = style == STYLE_LIQUID_CLEAR ? 0x0E : 0x12;
+            int topA;
+            int effSpread;
+            if (clamped <= 30) {
+                float k = clamped / 30f;
+                topA = Math.round(minA * k);
+                effSpread = Math.round(spread * k);
+            } else {
+                float t = (clamped - 30f) / 70f;
+                float curve = t * t * 0.35f + t * 0.65f;
+                topA = Math.round(minA + curve * (maxA - minA));
+                effSpread = spread;
+            }
+            int midA = Math.min(0xE8, topA + effSpread / 2);
+            int botA = Math.min(0xEC, topA + effSpread);
+            return new int[]{
+                    (topA << 24) | (base[0] & 0x00FFFFFF),
+                    (midA << 24) | (base[1] & 0x00FFFFFF),
+                    (botA << 24) | (base[2] & 0x00FFFFFF)
+            };
         }
+        float scale = clamped <= 30
+                ? (0.45f * (clamped / 30f))
+                : (clamped <= 70
+                    ? (0.45f + 0.50f * ((clamped - 30f) / 40f))
+                    : (0.95f + 0.33f * ((clamped - 70f) / 30f)));
+        int maxA = clamped >= 100 ? 0xF0 : 0xE6;
         int[] out = new int[base.length];
         for (int i = 0; i < base.length; i++) {
             int a = (base[i] >>> 24) & 0xFF;
-            int scaledA = Math.max(10, Math.min(maxA, Math.round(a * scale)));
+            int scaledA = clamped == 0 ? 0 : Math.max(1, Math.min(maxA, Math.round(a * scale)));
             out[i] = (scaledA << 24) | (base[i] & 0x00FFFFFF);
         }
         return out;
     }
 
-    /** Blurred wallpaper backdrop alpha (0..255) inside the Liquid Glass Dock for {@code dock_opacity} (30..100%). */
+    /** Blurred wallpaper backdrop alpha (0..255) inside the Liquid Glass Dock for {@code dock_opacity} (0..100%). */
     static int dockBackdropAlpha(int opacityPercent) {
-        int clamped = Math.max(30, Math.min(100, opacityPercent));
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        if (clamped <= 30) {
+            return Math.max(0, Math.round(115f * (clamped / 30f)));
+        }
         float t = (clamped - 30f) / 70f;
         return Math.max(96, Math.min(255, Math.round(115f + 140f * t)));
+    }
+
+    /**
+     * Subtle fixed-function hardware crystal pass alpha (0..255) compositing {@code bg.sharp} directly
+     * over opaque {@code bg.blur} inside {@code PanelDrawable} (~0.7 ms vs ~22 ms full-panel AGSL):
+     * gives Liquid Clear &amp; Clear luminous crystal depth matched 1:1 with the refracted Liquid Glass rim
+     * while preventing unblurred underlying Home/Settings text from bleeding through or breaking the rim.
+     */
+    static int panelInteriorSharpAlpha(int style, int opacityPercent, boolean nestedOverSharp) {
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        int alpha;
+        if (style == STYLE_LIQUID_CLEAR) {
+            // Sweeps smoothly with Krytí skla: 0% -> 255 (100% pure crystal), 30% -> 226 (89%), 70% -> 126 (49%), 100% -> 52 (20%)
+            if (clamped <= 30) {
+                alpha = Math.round(255f - 29f * (clamped / 30f));
+            } else {
+                float airy = 1f - ((clamped - 30f) / 70f);
+                alpha = Math.round(52f + 174f * airy);
+            }
+            if (nestedOverSharp) alpha = Math.round(alpha * (clamped == 0 ? 0.70f : 0.50f));
+        } else if (style == STYLE_CLEAR) {
+            // 0% -> 235 (92% crystal), 30% -> 172 (67%), 70% -> 91 (36%), 100% -> 30 (12%)
+            if (clamped <= 30) {
+                alpha = Math.round(235f - 63f * (clamped / 30f));
+            } else {
+                float airy = 1f - ((clamped - 30f) / 70f);
+                alpha = Math.round(30f + 142f * airy);
+            }
+            if (nestedOverSharp) alpha = Math.round(alpha * (clamped == 0 ? 0.65f : 0.50f));
+        } else {
+            return 0;
+        }
+        return Math.max(0, Math.min(255, alpha));
     }
 
     /** Recessed translucent glass pocket for Home folder tiles so blurred dock glass shines through. */
@@ -3872,7 +4336,7 @@ final class ExpressiveGlass {
         @Nullable
         private RuntimeShader liquidShader;
         private boolean liquidShaderFailed;
-        private int boundBackdropVersion = -1;
+        private long boundBackdropKey = -1L;
         private int lastRimSeed = -1;
         private float cachedRimR = 1f, cachedRimG = 1f, cachedRimB = 1f;
         private int liquidAlpha = 255;
@@ -3883,15 +4347,46 @@ final class ExpressiveGlass {
         private int lastStyle = -1;
         private int lastOpacity = -1;
         private boolean lastFrostedFill = true;
-        private final Paint basicBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private int cachedTintTopArgb;
+        private int cachedTintBotArgb;
+        private final Paint basicBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
         private final Matrix basicBlurMatrix = new Matrix();
+        @Nullable
+        private Bitmap localBlurBmp;
+        @Nullable
+        private BitmapShader localBlurShader;
+        private final Paint crystalSharpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        private final Matrix crystalSharpMatrix = new Matrix();
+        @Nullable
+        private Bitmap localSharpBmp;
+        @Nullable
+        private BitmapShader localSharpShader;
+        private final Paint ambientOverlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Matrix ambientOverlayMatrix = new Matrix();
+        @Nullable
+        private Bitmap localAmbientBmp;
+        @Nullable
+        private BitmapShader localAmbientShader;
+        private int localAmbientFilterRgb = -1;
+        @Nullable
+        private android.graphics.PorterDuffColorFilter localAmbientFilter;
+        private final Paint heroOverlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Matrix heroOverlayMatrix = new Matrix();
+        @Nullable
+        private Bitmap localHeroBmp;
+        @Nullable
+        private BitmapShader localHeroShader;
+        private int lastBlurFilterStyle = -1;
+        private int lastBlurFilterOpacity = -1;
+        private android.graphics.ColorFilter cachedBlurFilter;
         @Nullable
         private RenderNode panelCacheNode;
         @Nullable
         private RenderNode fadeFromNode;
         private long backdropFadeStartMs;
         private boolean cacheWasLiveUi;
-        private int cacheW = -1, cacheH = -1, cacheSeed = -1, cacheBgVer = -1, cacheFillMode = -1, cacheStyle = -1, cacheOpacity = -1;
+        private int cacheW = -1, cacheH = -1, cacheSeed = -1, cacheBgVer = -1, cacheFillMode = -1, cacheStyle = -1, cacheOpacity = -1, cacheAmbientGen = -1;
+        private long cacheBgKey = -1L;
         private float cacheRad = -1f, cacheOriginX = Float.NaN, cacheOriginY = Float.NaN, cacheScaleX = -1f, cacheScaleY = -1f;
         private boolean cacheNeedInterior, cacheOptical, cacheSmoked, cacheFrostedFill;
         boolean useRestingCoords;
@@ -3913,7 +4408,7 @@ final class ExpressiveGlass {
                     @Override public void onViewAttachedToWindow(View v) {
                         if (liquidShader == null && !liquidShaderFailed) {
                             liquidShader = acquireLiquidShader();
-                            boundBackdropVersion = -1;
+                            boundBackdropKey = -1L;
                             if (liquidShader == null) liquidShaderFailed = true;
                         }
                     }
@@ -3921,7 +4416,7 @@ final class ExpressiveGlass {
                         RuntimeShader s = liquidShader;
                         if (s != null) {
                             liquidShader = null;
-                            boundBackdropVersion = -1;
+                            boundBackdropKey = -1L;
                             liquidPaint.setShader(null);
                             recycleLiquidShader(s);
                         }
@@ -3938,12 +4433,28 @@ final class ExpressiveGlass {
             rimPaint.setStrokeWidth(1.25f * density);
         }
 
+        private void releaseFadeFromNode() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && fadeFromNode != null) {
+                fadeFromNode.setUseCompositingLayer(false, null);
+                fadeFromNode.discardDisplayList();
+                fadeFromNode = null;
+            }
+            backdropFadeStartMs = 0L;
+        }
+
         private void releasePanelCacheNode() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && panelCacheNode != null) {
                 panelCacheNode.setUseCompositingLayer(false, null);
                 panelCacheNode.discardDisplayList();
                 panelCacheNode = null;
             }
+            releaseFadeFromNode();
+            localBlurBmp = null;
+            localBlurShader = null;
+            basicBlurPaint.setShader(null);
+            localSharpBmp = null;
+            localSharpShader = null;
+            crystalSharpPaint.setShader(null);
             cacheW = -1;
         }
 
@@ -3988,6 +4499,8 @@ final class ExpressiveGlass {
             lastFrostedFill = frostedFill;
 
             int[] cols = panelGlassColorsForOpacity(style, seed, fillMode == 2, fillMode == 1, op, frostedFill);
+            cachedTintTopArgb = cols[0];
+            cachedTintBotArgb = cols[2];
             // Clean, uniform vertical glass gradient across all styles (no diagonal corner glare triangle).
             fillPaint.setShader(new LinearGradient(
                     r.left, r.top, r.left, r.bottom,
@@ -4046,13 +4559,11 @@ final class ExpressiveGlass {
             //   (Layer 0 + Layer 1 + the live Layer 2 modal & its cards/icons behind them), while the Layer 2
             //   source panel itself stays locked to Layer 0/1 so it never refracts itself.
             RefractionBackdrop bg;
-            RefractionBackdrop nested = nestedRefraction;
-            ViewGroup nestedSrc = nestedSourcePanel != null ? nestedSourcePanel.get() : null;
+            RefractionBackdrop nested = findNestedBackdropFor(host);
             RefractionBackdrop aerial = homeAerialRefraction();
             if (customBackdrop != null) {
                 bg = customBackdrop;
-            } else if (nested != null && !nested.sharp.isRecycled() && !nested.blur.isRecycled()
-                    && !isSameOrDescendant(host, nestedSrc)) {
+            } else if (nested != null) {
                 bg = nested;
             } else if (smoked) {
                 RefractionBackdrop ov = overlayRefraction;
@@ -4124,7 +4635,7 @@ final class ExpressiveGlass {
                 outOriginScale[1] = ry;
                 outOriginScale[2] = 1f;
                 outOriginScale[3] = 1f;
-            } else {
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 rootMatrix.reset();
                 rootView.transformMatrixToGlobal(rootMatrix);
                 rootMatrix.getValues(rootMatrixVals);
@@ -4139,21 +4650,38 @@ final class ExpressiveGlass {
                 outOriginScale[1] = originOut[1];
                 outOriginScale[2] = Math.max(0.05f, Math.abs(matrixVals[Matrix.MSCALE_X]));
                 outOriginScale[3] = Math.max(0.05f, Math.abs(matrixVals[Matrix.MSCALE_Y]));
+            } else {
+                // API 28 (Android 9) fallback: transformMatrixToGlobal was added in API 29.
+                host.getLocationOnScreen(hostWinLoc);
+                float sx = 1f;
+                float sy = 1f;
+                View cur = host;
+                while (cur != null) {
+                    sx *= cur.getScaleX();
+                    sy *= cur.getScaleY();
+                    ViewParent p = cur.getParent();
+                    cur = p instanceof View ? (View) p : null;
+                }
+                outOriginScale[0] = hostWinLoc[0];
+                outOriginScale[1] = hostWinLoc[1];
+                outOriginScale[2] = Math.max(0.05f, Math.abs(sx));
+                outOriginScale[3] = Math.max(0.05f, Math.abs(sy));
             }
         }
 
         private final float[] transformTmp = new float[4];
+        private final int[] hostWinLoc = new int[2];
 
         private boolean drawLiquidGlassPass(Canvas canvas, RectF r, float rad, @Nullable RefractionBackdrop bg,
                                             float originX, float originY, float scaleX, float scaleY,
-                                            boolean interiorBlurOnly, int alpha) {
+                                            boolean interiorBlurOnly, boolean drewInteriorBlur, float interiorBlurRatio, int alpha) {
             if (!homeLiquidOpticsEnabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
                     || liquidShaderFailed || bg == null) {
                 return false;
             }
             if (liquidShader == null) {
                 liquidShader = acquireLiquidShader();
-                boundBackdropVersion = -1;
+                boundBackdropKey = -1L;
                 if (liquidShader == null) {
                     liquidShaderFailed = true;
                     return false;
@@ -4164,7 +4692,7 @@ final class ExpressiveGlass {
             rimPaint.setDither(true);
             float w = r.width();
             float h = r.height();
-            boolean useOpticalLiquid = homeLiquidOpticsEnabled && (!bg.externalApp || overSharpBackdrop);
+            boolean useOpticalLiquid = homeLiquidOpticsEnabled;
             float bezel = Math.min((useOpticalLiquid ? 27.5f : 20.5f) * density, Math.min(w, h) * 0.27f);
             float refract = Math.min((useOpticalLiquid ? 50f : 31f) * density, bezel * 1.95f);
             float chromatic = (useOpticalLiquid ? 4.4f : 2.4f) * density;
@@ -4177,10 +4705,11 @@ final class ExpressiveGlass {
                 lastRimSeed = seed;
             }
 
-            if (boundBackdropVersion != bg.version) {
+            long bgKey = bg.shaderStateKey();
+            if (boundBackdropKey != bgKey) {
                 liquidShader.setInputShader("uSharp", bg.sharpShader);
                 liquidShader.setInputShader("uBlur", bg.blurShader);
-                boundBackdropVersion = bg.version;
+                boundBackdropKey = bgKey;
             }
             liquidShader.setFloatUniform("uPanelSize", w, h);
             liquidShader.setFloatUniform("uScreenOrigin", originX, originY);
@@ -4190,18 +4719,35 @@ final class ExpressiveGlass {
             liquidShader.setFloatUniform("uRefract", refract);
             liquidShader.setFloatUniform("uChromatic", chromatic);
             boolean crystalSurface = glassStyle == STYLE_LIQUID_CLEAR;
-            boolean backdropIsBlurred = (bg == nestedRefraction)
+            boolean backdropIsBlurred = isNestedBackdrop(bg)
                     ? nestedMenuBlurEnabled
                     : (!overSharpBackdrop && homeBackdropBlurEnabled && !bg.externalApp);
-            liquidShader.setFloatUniform("uEdgeClarity",
-                    interiorBlurOnly ? 0.0f
-                            : (useOpticalLiquid ? (crystalSurface ? (backdropIsBlurred ? 0.62f : 0.86f) : 0.88f) : 0.0f));
+            float effectiveBlurAmt = drewInteriorBlur
+                    ? Math.max(0f, Math.min(1f, interiorBlurRatio))
+                    : (backdropIsBlurred ? 1.0f : 0.0f);
+            float effectiveInteriorDim = drewInteriorBlur
+                    ? interiorDimForStyle(glassStyle, glassOpacity)
+                    : (backdropIsBlurred ? backdropVeilDimForStyle(glassStyle) : (isLightGlass() ? 0.0f : 1.0f));
+            float edgeClarity = interiorBlurOnly ? 0.0f
+                    : (useOpticalLiquid ? (crystalSurface ? 0.92f : 0.90f) : 0.16f);
+            liquidShader.setFloatUniform("uEdgeClarity", edgeClarity);
             liquidShader.setFloatUniform("uInteriorFill", interiorBlurOnly ? 1.0f : 0.0f);
             liquidShader.setFloatUniform("uLiquidMode", useOpticalLiquid ? 1.0f : 0.0f);
             liquidShader.setFloatUniform("uCrystalSurface", crystalSurface ? 1.0f : 0.0f);
             liquidShader.setFloatUniform("uSurfaceLight", isLightGlass() ? 1.0f : 0.0f);
-            liquidShader.setFloatUniform("uInteriorDim", interiorDimForStyle(glassStyle));
+            liquidShader.setFloatUniform("uInteriorDim", effectiveInteriorDim);
             liquidShader.setFloatUniform("uRimTint", cachedRimR, cachedRimG, cachedRimB);
+            liquidShader.setFloatUniform("uTintTop",
+                    ((cachedTintTopArgb >> 16) & 0xFF) / 255f,
+                    ((cachedTintTopArgb >> 8) & 0xFF) / 255f,
+                    (cachedTintTopArgb & 0xFF) / 255f,
+                    ((cachedTintTopArgb >>> 24) & 0xFF) / 255f);
+            liquidShader.setFloatUniform("uTintBot",
+                    ((cachedTintBotArgb >> 16) & 0xFF) / 255f,
+                    ((cachedTintBotArgb >> 8) & 0xFF) / 255f,
+                    (cachedTintBotArgb & 0xFF) / 255f,
+                    ((cachedTintBotArgb >>> 24) & 0xFF) / 255f);
+            liquidShader.setFloatUniform("uFrostedInterior", effectiveBlurAmt);
             liquidShader.setFloatUniform("uWobble", 0.0f);
             liquidShader.setFloatUniform("uPhase", 0.0f);
 
@@ -4216,37 +4762,81 @@ final class ExpressiveGlass {
             return true;
         }
 
+        @Nullable
+        private android.graphics.ColorFilter blurFilterForStyle(int style, int opacity) {
+            if (style == lastBlurFilterStyle && opacity == lastBlurFilterOpacity) return cachedBlurFilter;
+            lastBlurFilterStyle = style;
+            lastBlurFilterOpacity = opacity;
+            cachedBlurFilter = createBackdropFilter(style, opacity);
+            return cachedBlurFilter;
+        }
+
         private void drawPanelContent(Canvas canvas, RectF r, float rad, @Nullable RefractionBackdrop bg,
                                       float originX, float originY, float scaleX, float scaleY,
                                       boolean richInteriorFill, boolean needInteriorBlur, int alpha) {
             boolean drewInteriorBlur = false;
+            float interiorBlurRatio = 0f;
             boolean frostedFill = glassFrostedFillEnabled;
-            if (frostedFill && needInteriorBlur) {
-                drewInteriorBlur = drawLiquidGlassPass(canvas, r, rad, bg, originX, originY, scaleX, scaleY, true, alpha);
-                // Zero-AGSL fast frosted interior (~0.1 ms GPU blit, matching Dock & Top Pills identically!)
-                // when Liquid Glass optics are OFF but Frosted blur inside glass is ON!
-                if (!drewInteriorBlur && bg != null && !bg.blur.isRecycled()) {
-                    float sx = bg.screenW / (float) Math.max(1, bg.blur.getWidth());
-                    float sy = bg.screenH / (float) Math.max(1, bg.blur.getHeight());
-                    basicBlurMatrix.reset();
-                    basicBlurMatrix.setScale(sx / Math.max(0.05f, scaleX), sy / Math.max(0.05f, scaleY));
-                    basicBlurMatrix.postTranslate(-originX / Math.max(0.05f, scaleX), -originY / Math.max(0.05f, scaleY));
-                    bg.blurShader.setLocalMatrix(basicBlurMatrix);
-                    basicBlurPaint.setShader(bg.blurShader);
-                    int bAlpha = Math.round(dockBackdropAlpha(glassOpacity) * (alpha / 255f));
-                    basicBlurPaint.setAlpha(Math.max(0, Math.min(255, bAlpha)));
-                    canvas.drawRoundRect(r, rad, rad, basicBlurPaint);
-                    // Restore bg.blurShader matrix so AGSL / other callers see screen-space coordinates.
-                    basicBlurMatrix.reset();
-                    basicBlurMatrix.setScale(sx, sy);
-                    bg.blurShader.setLocalMatrix(basicBlurMatrix);
-                    drewInteriorBlur = true;
+            if (frostedFill && needInteriorBlur && bg != null && !bg.blur.isRecycled()) {
+                // Dedicated per-panel BitmapShader avoids mutating the shared bg.blurShader (0 JNI churn).
+                if (localBlurBmp != bg.blur || localBlurShader == null) {
+                    localBlurBmp = bg.blur;
+                    localBlurShader = new BitmapShader(bg.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        localBlurShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                    }
+                    basicBlurPaint.setShader(localBlurShader);
                 }
+                float sx = bg.screenW / (float) Math.max(1, bg.blur.getWidth());
+                float sy = bg.screenH / (float) Math.max(1, bg.blur.getHeight());
+                float invSx = 1f / Math.max(0.05f, scaleX);
+                float invSy = 1f / Math.max(0.05f, scaleY);
+                basicBlurMatrix.reset();
+                basicBlurMatrix.setScale(sx, sy);
+                bg.applyMotionPost(basicBlurMatrix, bg.screenW, bg.screenH);
+                basicBlurMatrix.postTranslate(-originX, -originY);
+                basicBlurMatrix.postScale(invSx, invSy);
+                localBlurShader.setLocalMatrix(basicBlurMatrix);
+                basicBlurPaint.setColorFilter(homeLiquidOpticsEnabled ? blurFilterForStyle(glassStyle, glassOpacity) : null);
+                // Always replace sharp underlying pixels at 100% opacity so raw Home/Settings text never
+                // collides with menu content or breaks continuity with the Liquid Glass rim.
+                basicBlurPaint.setAlpha(Math.max(0, Math.min(255, alpha)));
+                canvas.drawRoundRect(r, rad, rad, basicBlurPaint);
+                // Zero-AGSL crystal clarity pass (~0.7 ms hardware blit) for Liquid Clear & Clear styles:
+                // blends subtle sharp detail from the exact same backdrop as the Liquid Glass rim!
+                boolean nestedOrExternal = isNestedBackdrop(bg) || bg.externalApp;
+                int sharpCrystalAlpha = homeLiquidOpticsEnabled
+                        ? panelInteriorSharpAlpha(glassStyle, glassOpacity, nestedOrExternal) : 0;
+                if (sharpCrystalAlpha > 0 && !bg.sharp.isRecycled()) {
+                    if (localSharpBmp != bg.sharp || localSharpShader == null) {
+                        localSharpBmp = bg.sharp;
+                        localSharpShader = new BitmapShader(bg.sharp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            localSharpShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                        }
+                        crystalSharpPaint.setShader(localSharpShader);
+                    }
+                    float ssx = bg.screenW / (float) Math.max(1, bg.sharp.getWidth());
+                    float ssy = bg.screenH / (float) Math.max(1, bg.sharp.getHeight());
+                    crystalSharpMatrix.reset();
+                    crystalSharpMatrix.setScale(ssx, ssy);
+                    bg.applyMotionPost(crystalSharpMatrix, bg.screenW, bg.screenH);
+                    crystalSharpMatrix.postTranslate(-originX, -originY);
+                    crystalSharpMatrix.postScale(invSx, invSy);
+                    localSharpShader.setLocalMatrix(crystalSharpMatrix);
+                    crystalSharpPaint.setColorFilter(blurFilterForStyle(glassStyle, glassOpacity));
+                    crystalSharpPaint.setAlpha(Math.max(0, Math.min(255, Math.round(sharpCrystalAlpha * (alpha / 255f)))));
+                    canvas.drawRoundRect(r, rad, rad, crystalSharpPaint);
+                    interiorBlurRatio = 1.0f - (sharpCrystalAlpha / 255f);
+                } else {
+                    interiorBlurRatio = 1.0f;
+                }
+                drewInteriorBlur = true;
             }
 
             // Layer 1: Single-pass Material 3 Expressive translucent glass body (with baked top specular caustic).
-            // Unified with Dock & Top Pills: respects glassFrostedFillEnabled & global glassOpacity (30..100%).
-            int fillMode = (smoked || (!frostedFill) || (!homeLiquidOpticsEnabled && !drewInteriorBlur)
+            // Unified with Dock & Top Pills: respects glassFrostedFillEnabled & global glassOpacity (0..100%).
+            int fillMode = (smoked || (!homeLiquidOpticsEnabled && !drewInteriorBlur)
                     || (needInteriorBlur && !drewInteriorBlur))
                     ? 2 : (richInteriorFill ? 1 : 0);
             ensureShaders(r, fillMode);
@@ -4254,16 +4844,79 @@ final class ExpressiveGlass {
             canvas.drawRoundRect(r, rad, rad, fillPaint);
 
             // Layer 2: Real-time Liquid Glass rim refraction + chromatic dispersion + Fresnel specular!
-            if (drawLiquidGlassPass(canvas, r, rad, bg, originX, originY, scaleX, scaleY, false, alpha)) return;
+            boolean drewLiquid = drawLiquidGlassPass(
+                    canvas, r, rad, bg, originX, originY, scaleX, scaleY, false, drewInteriorBlur, interiorBlurRatio, alpha);
+            if (!drewLiquid) {
+                float halfOuter = outerShadowBorder.getStrokeWidth() * 0.5f;
+                insetRect.set(r.left + halfOuter, r.top + halfOuter, r.right - halfOuter, r.bottom - halfOuter);
+                canvas.drawRoundRect(insetRect, Math.max(0f, rad - halfOuter), Math.max(0f, rad - halfOuter), outerShadowBorder);
 
-            float halfOuter = outerShadowBorder.getStrokeWidth() * 0.5f;
-            insetRect.set(r.left + halfOuter, r.top + halfOuter, r.right - halfOuter, r.bottom - halfOuter);
-            canvas.drawRoundRect(insetRect, Math.max(0f, rad - halfOuter), Math.max(0f, rad - halfOuter), outerShadowBorder);
+                float halfRim = rimPaint.getStrokeWidth() * 0.5f + halfOuter;
+                insetRect.set(r.left + halfRim, r.top + halfRim, r.right - halfRim, r.bottom - halfRim);
+                rimPaint.setAlpha(alpha);
+                canvas.drawRoundRect(insetRect, Math.max(0f, rad - halfRim), Math.max(0f, rad - halfRim), rimPaint);
+            }
 
-            float halfRim = rimPaint.getStrokeWidth() * 0.5f + halfOuter;
-            insetRect.set(r.left + halfRim, r.top + halfRim, r.right - halfRim, r.bottom - halfRim);
-            rimPaint.setAlpha(alpha);
-            canvas.drawRoundRect(insetRect, Math.max(0f, rad - halfRim), Math.max(0f, rad - halfRim), rimPaint);
+            // Compact floating popups over live Ken Burns motion (e.g. Media Mini-Player) sample raw
+            // homeWallpaperRefraction; wash the focused app's spatial ambient glow & heroArt across the
+            // full panel + bezel (identical to FrostedPillDrawable) with zero rim-to-interior seam!
+            if (bg != null && bg == homeWallpaperRefraction) {
+                float invSx = 1f / Math.max(0.05f, scaleX);
+                float invSy = 1f / Math.max(0.05f, scaleY);
+                float lightScale = isLightGlass() ? 0.55f : 0.90f;
+                Bitmap heroBmp = homeHeroArtBmp;
+                float heroA = homeHeroArtAlpha;
+                if (heroBmp != null && !heroBmp.isRecycled() && heroA > 0.005f) {
+                    if (localHeroBmp != heroBmp || localHeroShader == null) {
+                        localHeroBmp = heroBmp;
+                        localHeroShader = new BitmapShader(heroBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            localHeroShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                        }
+                        heroOverlayPaint.setShader(localHeroShader);
+                    }
+                    heroOverlayMatrix.reset();
+                    heroOverlayMatrix.setScale(bg.screenW / (float) Math.max(1, heroBmp.getWidth()),
+                            bg.screenH / (float) Math.max(1, heroBmp.getHeight()));
+                    heroOverlayMatrix.postTranslate(-originX, -originY);
+                    heroOverlayMatrix.postScale(invSx, invSy);
+                    localHeroShader.setLocalMatrix(heroOverlayMatrix);
+                    int ha = Math.max(0, Math.min(255, Math.round(heroA * 0.78f * alpha)));
+                    if (ha > 0) {
+                        heroOverlayPaint.setAlpha(ha);
+                        canvas.drawRoundRect(r, rad, rad, heroOverlayPaint);
+                    }
+                }
+                Bitmap ambBmp = homeAmbientBmp;
+                float ambA = homeAmbientAlpha;
+                if (ambBmp != null && !ambBmp.isRecycled() && ambA > 0.005f) {
+                    if (localAmbientBmp != ambBmp || localAmbientShader == null) {
+                        localAmbientBmp = ambBmp;
+                        localAmbientShader = new BitmapShader(ambBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            localAmbientShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                        }
+                        ambientOverlayPaint.setShader(localAmbientShader);
+                    }
+                    int rgb = homeAmbientColor;
+                    if (rgb != localAmbientFilterRgb || localAmbientFilter == null) {
+                        localAmbientFilterRgb = rgb;
+                        localAmbientFilter = new android.graphics.PorterDuffColorFilter(0xFF000000 | rgb, android.graphics.PorterDuff.Mode.SRC_IN);
+                        ambientOverlayPaint.setColorFilter(localAmbientFilter);
+                    }
+                    ambientOverlayMatrix.reset();
+                    ambientOverlayMatrix.setScale(bg.screenW / (float) Math.max(1, ambBmp.getWidth()),
+                            bg.screenH / (float) Math.max(1, ambBmp.getHeight()));
+                    ambientOverlayMatrix.postTranslate(-originX, -originY);
+                    ambientOverlayMatrix.postScale(invSx, invSy);
+                    localAmbientShader.setLocalMatrix(ambientOverlayMatrix);
+                    int aa = Math.max(0, Math.min(255, Math.round(ambA * lightScale * alpha)));
+                    if (aa > 0) {
+                        ambientOverlayPaint.setAlpha(aa);
+                        canvas.drawRoundRect(r, rad, rad, ambientOverlayPaint);
+                    }
+                }
+            }
         }
 
         @Override
@@ -4287,19 +4940,21 @@ final class ExpressiveGlass {
                 scaleY = transformTmp[3];
             }
 
-            // For floating panels over sharp video/wallpapers (screensaver media card), over sharp Home
-            // when full-screen Home backdrop blur is turned off, OR nested Layer-3 context menus/sub-dialogs
-            // floating over a sharp parent modal when nested menu blur is turned off, paint the silky opaque
-            // blurred backdrop strictly inside the rounded panel first; if unavailable, fall back to smoked opacity.
+            // Unify frosted glass rendering across BOTH Home backdrop blur ON and OFF (as well as nested
+            // dialogs and external apps): when glassFrostedFillEnabled is ON, always paint the GPU-cached
+            // per-panel backdrop (bg.blur + optional crystal sharp pass) from the exact same backdrop & filter
+            // as the AGSL Liquid Glass rim so bezel and interior fuse with 0/255 seam across all 6 glass styles.
             boolean frostedFill = glassFrostedFillEnabled;
-            boolean isNestedOverSharp = bg != null && bg == nestedRefraction && !nestedMenuBlurEnabled;
-            boolean sharpHomePanel = !overSharpBackdrop && !homeBackdropBlurEnabled && MainActivity.isHomeVisible();
-            boolean needInteriorBlur = frostedFill && (overSharpBackdrop || sharpHomePanel || isNestedOverSharp);
-            boolean richInteriorFill = frostedFill && (sharpHomePanel || isNestedOverSharp);
+            boolean isNestedOverSharp = bg != null && isNestedBackdrop(bg) && !nestedMenuBlurEnabled;
+            boolean sharpBackdropPanel = !overSharpBackdrop && !homeBackdropBlurEnabled
+                    && (MainActivity.isHomeVisible() || (bg != null && bg.externalApp));
+            boolean needInteriorBlur = frostedFill;
+            boolean richInteriorFill = frostedFill
+                    ? (sharpBackdropPanel || isNestedOverSharp)
+                    : (overSharpBackdrop || sharpBackdropPanel || isNestedOverSharp);
 
             // Hardware RenderNode compositing cache (API 29+): rasterizes glass passes ONCE into GPU VRAM per
-            // backdrop version or tiered live-motion cadence (30 Hz medium / 20 Hz large), so 60 FPS motion
-            // glides and D-pad scrolling blit in ~0.15ms between refraction ticks without stalling Mali-G310!
+            // backdrop/motion tick so 60 FPS D-pad scrolling & wobbly focus ring glides blit in ~0.5 ms between ticks.
             boolean bypassCacheFor60Hz = animatingLive && liveMinIntervalMs <= 16L;
             boolean canCache = !bypassCacheFor60Hz
                     && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
@@ -4311,17 +4966,19 @@ final class ExpressiveGlass {
                 int style = glassStyle;
                 int op = glassOpacity;
                 int bgVer = bg != null ? bg.version : -1;
-                boolean optical = homeLiquidOpticsEnabled && (bg == null || !bg.externalApp || overSharpBackdrop);
+                long bgKey = bg != null ? bg.shaderStateKey() : -1L;
+                boolean optical = homeLiquidOpticsEnabled;
                 boolean hasBlurSource = bg != null && !bg.blur.isRecycled();
-                int expectedFillMode = (smoked || !frostedFill
+                int expectedFillMode = (smoked
                         || (!homeLiquidOpticsEnabled && !(needInteriorBlur && hasBlurSource))
                         || (needInteriorBlur && !hasBlurSource))
                         ? 2 : (richInteriorFill ? 1 : 0);
+                int ambGen = (bg == homeWallpaperRefraction) ? homeAmbientGen : -1;
                 boolean structuralDirty = panelCacheNode == null || !panelCacheNode.hasDisplayList()
                         || w != cacheW || h != cacheH || seed != cacheSeed || style != cacheStyle
-                        || op != cacheOpacity || frostedFill != cacheFrostedFill || bgVer != cacheBgVer
+                        || op != cacheOpacity || frostedFill != cacheFrostedFill || bgKey != cacheBgKey
                         || expectedFillMode != cacheFillMode || needInteriorBlur != cacheNeedInterior
-                        || optical != cacheOptical || smoked != cacheSmoked
+                        || optical != cacheOptical || smoked != cacheSmoked || ambGen != cacheAmbientGen
                         || Math.abs(rad - cacheRad) > 0.25f;
                 float posEps = animatingLive ? 1.25f : 0.25f;
                 float scaleEps = animatingLive ? 0.004f : 0.002f;
@@ -4333,7 +4990,7 @@ final class ExpressiveGlass {
                 boolean dirty = structuralDirty
                         || (transformDirty && (!animatingLive || (nowMs - lastLiveRecordMs) >= liveMinIntervalMs));
                 boolean isLiveUi = bg != null
-                        && (bg == homeLiveRefraction || bg == nestedRefraction || bg == homeAerialRefraction);
+                        && (bg == homeLiveRefraction || isNestedBackdrop(bg) || bg == homeAerialRefraction);
                 if (dirty) {
                     boolean canCrossfade = panelCacheNode != null && panelCacheNode.hasDisplayList()
                             && w == cacheW && h == cacheH && cacheBgVer >= 0 && bgVer != cacheBgVer
@@ -4344,7 +5001,7 @@ final class ExpressiveGlass {
                         fadeFromNode = prev;
                         backdropFadeStartMs = SystemClock.uptimeMillis();
                     } else if (w != cacheW || h != cacheH) {
-                        backdropFadeStartMs = 0L;
+                        releaseFadeFromNode();
                     }
                     if (panelCacheNode == null) {
                         panelCacheNode = new RenderNode("liquid-panel-cache");
@@ -4364,8 +5021,10 @@ final class ExpressiveGlass {
                     cacheSeed = seed;
                     cacheStyle = style;
                     cacheOpacity = op;
+                    cacheAmbientGen = ambGen;
                     cacheFrostedFill = frostedFill;
                     cacheBgVer = bgVer;
+                    cacheBgKey = bgKey;
                     cacheFillMode = expectedFillMode;
                     cacheNeedInterior = needInteriorBlur;
                     cacheOptical = optical;
@@ -4389,7 +5048,7 @@ final class ExpressiveGlass {
                         panelCacheNode.setAlpha(baseAlpha * ease);
                         host.postInvalidateOnAnimation();
                     } else {
-                        backdropFadeStartMs = 0L;
+                        releaseFadeFromNode();
                         crossfading = false;
                         panelCacheNode.setAlpha(baseAlpha);
                     }

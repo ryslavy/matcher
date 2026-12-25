@@ -236,7 +236,7 @@ final class RemoteKeys {
                 @Override public void cancel(Runnable hold) { handler.removeCallbacks(hold); }
             });
         }
-        String button = event.getDeviceId() + ":" + event.getKeyCode() + ":" + event.getScanCode();
+        String button = button(event);
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             presses.down(button, event.getEventTime(), event.getRepeatCount(), doubleApp, holdApp, ctx,
                     target -> launch(ctx, target));
@@ -245,6 +245,18 @@ final class RemoteKeys {
                     holdApp, ctx, target -> launch(ctx, target));
         }
         return true;
+    }
+
+    /**
+     * True when the press this event belongs to has run its hold entry, asked after handle() saw the event. For a
+     * caller that keeps the tap for itself (HomeKeyService, Home with home_long_press_home): the held press is done.
+     */
+    static boolean held(KeyEvent event) {
+        return presses != null && presses.held(button(event));
+    }
+
+    private static String button(KeyEvent event) {
+        return event.getDeviceId() + ":" + event.getKeyCode() + ":" + event.getScanCode();
     }
 
     /**
@@ -271,6 +283,7 @@ final class RemoteKeys {
         private static final class Press {
             long downAt = -1, upAt = -1;
             boolean fired;
+            boolean sawDown;  // true from down() until up() clears it; avoids a time-equality miss (#4920)
             boolean secondTap;
             Runnable hold;
             Runnable pendingTap;
@@ -312,6 +325,7 @@ final class RemoteKeys {
             }
             press.downAt = eventTime;
             press.fired = false;
+            press.sawDown = true;
             press.hold = null;
             press.owners.clear();
             if (holdApp == null) return;
@@ -342,6 +356,12 @@ final class RemoteKeys {
             }
         }
 
+        /** True when this button's current or last press ran its hold entry, from the timer or on its release. */
+        boolean held(String button) {
+            Press press = buttons.get(button);
+            return press != null && press.fired;
+        }
+
         void up(String button, long eventTime, long downTime, boolean canceled, String app, String holdApp,
                 Consumer<String> open) {
             up(button, eventTime, downTime, canceled, app, null, holdApp, null, open);
@@ -355,7 +375,8 @@ final class RemoteKeys {
                 if (press.pendingTap != null && owner != null) press.tapOwners.putIfAbsent(owner, open);
                 return;
             }
-            boolean sawDown = press.downAt > press.upAt;
+            boolean sawDown = press.sawDown;
+            press.sawDown = false;
             press.upAt = eventTime;
             if (press.hold != null) {
                 timer.cancel(press.hold);
@@ -368,7 +389,8 @@ final class RemoteKeys {
             }
             // Without its DOWN (the service started while the button was held), the event's own down time will do.
             long heldMs = eventTime - (sawDown ? press.downAt : downTime);
-            if (heldMs >= HOLD_MS && holdApp != null) {
+            press.fired = holdApp != null && heldMs >= HOLD_MS;
+            if (press.fired) {
                 press.secondTap = false;
                 open.accept(holdApp);
                 return;
@@ -637,11 +659,13 @@ final class RemoteKeys {
         boolean isQuickBar = intent.getComponent() != null
                 && intent.getComponent().getClassName().endsWith("QuickActivity");
         if (overHome) {
-            MainActivity.captureLiveHomeBackdropThen(() -> {
+            MainActivity.captureLiveHomeBackdropThen(isQuickBar, () -> {
                 if (!isQuickBar) MainActivity.setAddonModalOpen(true);
                 MainActivity.attachAddonBackdropExtras(intent, true);
                 if (isQuickBar) ExpressiveGlass.clearHomeLiveBackdrop();
-                start(ctx, intent);
+                if (!start(ctx, intent) && !isQuickBar) {
+                    MainActivity.setAddonModalOpen(false);
+                }
             });
             return;
         }

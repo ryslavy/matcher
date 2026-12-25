@@ -46,6 +46,7 @@ final class ServiceRepair {
     }
 
     static void disconnected(Context context, Class<?> service) {
+        if (REPAIR_IN_FLIGHT.get()) return;
         prefs(context).edit().remove(service.getName()).apply();
     }
 
@@ -160,9 +161,24 @@ final class ServiceRepair {
                     }
                     Thread.sleep(offPauseMs);
 
-                    // Step 2: Re-enable cleanly with zero crashed-service residue.
-                    if (!replaceList(cr, without, with)) return;
-                    Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+                    // Step 2: Re-read current list after pause and merge our recorded services cleanly so
+                    // concurrent system/add-on changes never leave accessibility_enabled stuck at 0.
+                    String afterPause = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                    List<ComponentName> currentAfter = parseEnabled(afterPause);
+                    StringBuilder merged = new StringBuilder();
+                    for (ComponentName name : currentAfter) {
+                        if (merged.length() > 0) merged.append(':');
+                        merged.append(name.flattenToShortString());
+                    }
+                    for (ComponentName name : liveRecorded) {
+                        if (currentAfter.contains(name)) continue;
+                        if (merged.length() > 0) merged.append(':');
+                        merged.append(name.flattenToShortString());
+                    }
+                    if (merged.length() > 0) {
+                        Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, merged.toString());
+                        Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+                    }
 
                     if (currentUpdateTime > 0L) {
                         ext.edit().putLong(KEY_LAST_REBOUND_UPDATE_TIME, currentUpdateTime).apply();

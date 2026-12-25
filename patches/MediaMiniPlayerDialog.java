@@ -804,8 +804,22 @@ final class MediaMiniPlayerDialog {
             singleStatusText.setText(playing ? R.string.media_playing : R.string.media_paused);
         }
 
-        // Artwork (bitmap metadata -> content:// URI -> vivid accent gradient with app icon).
-        Bitmap art = extractArtwork(md);
+        // Artwork: use in-memory bitmap immediately; decode content:// artwork URIs off UI thread.
+        Bitmap directArt = null;
+        if (md != null) {
+            directArt = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            if (directArt == null) directArt = md.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            if (directArt == null) directArt = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        }
+        String artUri = null;
+        if (directArt == null && md != null) {
+            artUri = md.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI);
+            if (TextUtils.isEmpty(artUri)) artUri = md.getString(MediaMetadata.METADATA_KEY_ART_URI);
+            if (TextUtils.isEmpty(artUri)) artUri = md.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI);
+        }
+        Bitmap cachedUriArt = (directArt == null && !TextUtils.isEmpty(artUri)) ? uriArtCache.get(artUri) : null;
+        Bitmap art = directArt != null ? directArt : cachedUriArt;
+        final int artGen = ++artLoadGen;
         if (art != null && !art.isRecycled()) {
             lastFallbackArtPkg = null;
             artFrame.setBackground(null);
@@ -829,6 +843,24 @@ final class MediaMiniPlayerDialog {
             artImage.setVisibility(View.GONE);
             artFallbackIcon.setImageDrawable(appIcon);
             artFallbackIcon.setVisibility(View.VISIBLE);
+            if (!TextUtils.isEmpty(artUri) && md != null) {
+                final MediaMetadata snapMd = md;
+                final String snapUri = artUri;
+                AmbientWeather.runAsync(() -> {
+                    Bitmap decoded = MediaSessionTracker.extractArtwork(activity, snapMd, 320, null);
+                    if (decoded != null && !decoded.isRecycled()) {
+                        main.post(() -> {
+                            if (closed || artGen != artLoadGen) return;
+                            uriArtCache.put(snapUri, decoded);
+                            lastFallbackArtPkg = null;
+                            artFrame.setBackground(null);
+                            artImage.setImageBitmap(decoded);
+                            artImage.setVisibility(View.VISIBLE);
+                            artFallbackIcon.setVisibility(View.GONE);
+                        });
+                    }
+                });
+            }
         }
 
         // Track title & artist/album + smooth cross-drift when track or source changes while visible.
@@ -965,6 +997,8 @@ final class MediaMiniPlayerDialog {
         }
     }
 
+    private int artLoadGen;
+
     @Nullable
     Bitmap extractArtwork(@Nullable MediaMetadata md) {
         return MediaSessionTracker.extractArtwork(activity, md, 320, uriArtCache);
@@ -981,6 +1015,7 @@ final class MediaMiniPlayerDialog {
         btn.setFocusableInTouchMode(true);
         btn.setClickable(true);
         Motion.attachPillFocus(btn, 1.12f, 2f, density, reducedMotion);
+        FocusRingController.configure(btn, 1.12f, 2f, FocusRingController.RADIUS_CAPSULE, 0);
         return btn;
     }
 

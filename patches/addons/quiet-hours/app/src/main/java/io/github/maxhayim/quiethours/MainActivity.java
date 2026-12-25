@@ -102,7 +102,12 @@ public class MainActivity extends Activity {
         super.onResume();
         if (modal != null) modal.onResume();
         s = Prefs.load(this);
-        registerReceiver(volume, new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));
+        IntentFilter vf = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(volume, vf, android.content.Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(volume, vf);
+        }
         refresh();
         CapService.start(this);
     }

@@ -111,7 +111,15 @@ public class MainActivity extends Activity {
             status.setText(R.string.bt_off);
             return;
         }
-        registerReceiver(changed, new IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED));
+        if (!receiverRegistered) {
+            IntentFilter f = new IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(changed, f, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(changed, f);
+            }
+            receiverRegistered = true;
+        }
         if (a2dp != null) {
             refresh();
             return;
@@ -135,11 +143,16 @@ public class MainActivity extends Activity {
         }, BluetoothProfile.A2DP);
     }
 
+    private boolean receiverRegistered;
+
     @Override
     protected void onPause() {
-        try {
-            unregisterReceiver(changed);
-        } catch (IllegalArgumentException notRegistered) {
+        if (receiverRegistered) {
+            try {
+                unregisterReceiver(changed);
+            } catch (IllegalArgumentException notRegistered) {
+            }
+            receiverRegistered = false;
         }
         main.removeCallbacksAndMessages(null);
         pending.clear();

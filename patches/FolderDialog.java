@@ -481,6 +481,9 @@ final class FolderDialog {
         highlight.setAccent(reordering ? REORDER_ACCENT : accent);
         float x = highlightWorkRect.exactCenterX() - w / 2f;
         float y = highlightWorkRect.exactCenterY() - h / 2f - liftPx;
+        if (highlightShown && animate) {
+            ExpressiveGlass.noteModalInteraction();
+        }
         if (!highlightShown || !animate || !animations) {
             springX.cancel();
             springY.cancel();
@@ -524,6 +527,9 @@ final class FolderDialog {
         highlight.setAccent((pill == btnReorder && reordering) ? REORDER_ACCENT : 0);
         float x = highlightWorkRect.exactCenterX() - w / 2f;
         float y = highlightWorkRect.exactCenterY() - h / 2f - liftPx;
+        if (highlightShown) {
+            ExpressiveGlass.noteModalInteraction();
+        }
         if (!highlightShown || !animations) {
             springX.cancel();
             springY.cancel();
@@ -948,6 +954,7 @@ final class FolderDialog {
         springY.addEndListener((anim, canceled, value, velocity) -> highlight.setVelocityY(0f));
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                if (dx != 0 || dy != 0) ExpressiveGlass.noteModalInteraction();
                 if (!highlightOnHeader) snapHighlight();
             }
         });
@@ -1024,7 +1031,7 @@ final class FolderDialog {
         if (springX != null) springX.cancel();
         if (springY != null) springY.cancel();
         View menuPanel = activity.getLayoutInflater().inflate(R.layout.popup_inputs, panel, false);
-        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, true, false);
+        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
         LinearLayout rows = menuPanel.findViewById(R.id.rows);
         int menuPad = FocusRingController.wrapInsetPx(density);
         FrameLayout ringHost = FocusRingController.wrapPopup(menuPanel, density, animations, reducedMotion);
@@ -1118,7 +1125,7 @@ final class FolderDialog {
 
     private void showMoveFolderPicker(AppAdapter.Entry app, View anchor, List<Folders.Folder> others) {
         View menuPanel = activity.getLayoutInflater().inflate(R.layout.popup_inputs, panel, false);
-        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, true, false);
+        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
         LinearLayout rows = menuPanel.findViewById(R.id.rows);
         int menuPad = FocusRingController.wrapInsetPx(density);
         FrameLayout ringHost = FocusRingController.wrapPopup(menuPanel, density, animations, reducedMotion);
@@ -1369,6 +1376,9 @@ final class FolderDialog {
                     if (movingPkg != null) dropCard();
                     else if (pos != RecyclerView.NO_POSITION) pickUpCard(pos);
                     return;
+                }
+                if (MainActivity.isGlassAddon(app.pkg) && MainActivity.isHomeVisible()) {
+                    MainActivity.setAddonModalOpen(true);
                 }
                 close();
                 callbacks.onLaunch(app);

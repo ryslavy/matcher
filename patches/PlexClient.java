@@ -52,9 +52,11 @@ final class PlexClient {
                         : m.optString("title", "");
                 if (title.isEmpty()) continue;
                 int year = m.optInt("year", 0);
-                String key = m.optString("key", "");
-                String thumb = m.optString("art", m.optString("thumb", ""));
-                String artUrl = thumb.isEmpty() ? "" : (base + thumb + "?X-Plex-Token=" + URLEncoder.encode(token, "UTF-8"));
+                String key = m.isNull("key") ? "" : m.optString("key", "");
+                String art = m.isNull("art") ? "" : m.optString("art", "");
+                String thumb = !art.isEmpty() ? art : (m.isNull("thumb") ? "" : m.optString("thumb", ""));
+                // Never embed plaintext X-Plex-Token in cached JSON; TrendingPicksRepository attaches it as a header.
+                String artUrl = thumb.isEmpty() ? "" : (base + thumb);
                 String deepLink = (!machineId.isEmpty() && !key.isEmpty())
                         ? ("plex://server/" + machineId + "/details?key=" + URLEncoder.encode(key, "UTF-8"))
                         : null;

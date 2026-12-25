@@ -229,7 +229,7 @@ final class HomeAssistantClient {
             Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
             if (bmp != null) bmp.prepareToDraw();
             return bmp;
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             Log.w(TAG, "HA camera snapshot failed for " + entityId + ": " + e.getMessage());
             return null;
         } finally {
@@ -244,13 +244,12 @@ final class HomeAssistantClient {
         final String token = FeaturePrefs.homeAssistantToken(app);
         final List<Control> list = controls(app);
         IO.execute(() -> {
-            try {
-                for (Control ctl : list) {
+            for (Control ctl : list) {
+                try {
                     readState(baseUrl, token, ctl);
+                } catch (IOException e) {
+                    Log.w(TAG, "HA state refresh failed for " + ctl.entityId + ": " + e.getMessage());
                 }
-            } catch (IOException e) {
-                Log.w(TAG, "HA state refresh failed: " + e.getMessage());
-                for (Control ctl : list) ctl.state = "";
             }
             if (onUpdated != null) postMain(onUpdated);
         });

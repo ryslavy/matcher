@@ -39,6 +39,7 @@ final class FeaturePrefs {
     static final String KEY_REFRACT_RES_TIER = "refract_resolution_tier";
     static final String KEY_REFRACT_HZ_HOME = "refract_hz_home";
     static final String KEY_REFRACT_HZ_MODALS = "refract_hz_modals";
+    static final String KEY_REFRACT_HZ_BEHIND = "refract_hz_behind";
     static final String KEY_REFRACT_HZ_BASIC = "refract_hz_basic";
     static final String KEY_DOCK_AMBIENT_GLOW = "dock_ambient_glow";
     static final String KEY_DOCK_AMBIENT_GLOW_MODE = "dock_ambient_glow_mode";
@@ -70,6 +71,7 @@ final class FeaturePrefs {
     static final String ANIM_SOFT_FADE = "soft_fade";
     static final String ANIM_INSTANT_FADE = "instant_fade";
     static final String KEY_OLED_DRIFT = "oled_screensaver_drift";
+    static final String KEY_WALLPAPER_MOTION = "wallpaper_motion";
     static final String KEY_AERIAL_4K = "aerial_4k_enabled";
     static final String KEY_AERIAL_FAVORITES = "aerial_favorite_urls";
     static final String KEY_AERIAL_FAVORITES_ONLY = "aerial_favorites_only";
@@ -290,6 +292,15 @@ final class FeaturePrefs {
         bumpRevision(ctx);
     }
 
+    static int refractBehindHz(Context ctx) {
+        return ExpressiveGlass.clampToStep(prefs(ctx).getInt(KEY_REFRACT_HZ_BEHIND, 2), ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS);
+    }
+
+    static void setRefractBehindHz(Context ctx, int hz) {
+        prefs(ctx).edit().putInt(KEY_REFRACT_HZ_BEHIND, ExpressiveGlass.clampToStep(hz, ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS)).apply();
+        bumpRevision(ctx);
+    }
+
     static int refractBasicHz(Context ctx) {
         return ExpressiveGlass.clampToStep(prefs(ctx).getInt(KEY_REFRACT_HZ_BASIC, 8), ExpressiveGlass.REFRACT_HZ_BASIC_STEPS);
     }
@@ -304,6 +315,7 @@ final class FeaturePrefs {
                 .remove(KEY_REFRACT_RES_TIER)
                 .remove(KEY_REFRACT_HZ_HOME)
                 .remove(KEY_REFRACT_HZ_MODALS)
+                .remove(KEY_REFRACT_HZ_BEHIND)
                 .remove(KEY_REFRACT_HZ_BASIC)
                 .apply();
         bumpRevision(ctx);
@@ -600,6 +612,15 @@ final class FeaturePrefs {
 
     static boolean isLocalVideoInScreensaverEnabled(Context ctx) {
         return prefs(ctx).getBoolean(KEY_LOCAL_VIDEO_SCREENSAVER, true);
+    }
+
+    static boolean isWallpaperMotionEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_WALLPAPER_MOTION, false);
+    }
+
+    static void setWallpaperMotionEnabled(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(KEY_WALLPAPER_MOTION, on).apply();
+        bumpRevision(ctx);
     }
 
     static void setLocalVideoInScreensaverEnabled(Context ctx, boolean on) {

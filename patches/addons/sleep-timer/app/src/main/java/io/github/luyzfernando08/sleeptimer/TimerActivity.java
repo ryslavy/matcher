@@ -130,6 +130,12 @@ public class TimerActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (modal != null) modal.onNewIntent(intent);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (scheduleOpen && modal != null) {

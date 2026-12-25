@@ -8,11 +8,11 @@
 
     <FrameLayout
         android:id="@+id/settingsPanelStage"
-        android:layout_width="768dp"
+        android:layout_width="860dp"
         android:layout_height="match_parent"
         android:layout_gravity="center"
-        android:layout_marginTop="10dp"
-        android:layout_marginBottom="10dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="8dp"
         android:clipChildren="false"
         android:clipToPadding="false">
 
@@ -21,386 +21,587 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_margin="24dp"
-            android:orientation="vertical"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="18dp"
             android:paddingTop="16dp"
-            android:paddingBottom="12dp"
+            android:paddingBottom="14dp"
             android:clipChildren="false"
             android:clipToPadding="false">
 
-            <TextView
-                android:id="@+id/settingsTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
-                android:text="@string/launcher_settings"
-                android:textColor="#FFFFFFFF"
-                android:textSize="23sp"
-                android:fontFamily="@string/font_medium"
-                android:letterSpacing="0.01" />
-
+            <!-- Left Vertical Navigation Sidebar (scrollable for future sections) -->
             <LinearLayout
-                android:id="@+id/settingsTabsBar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:layout_marginBottom="8dp"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
-                android:orientation="horizontal"
+                android:id="@+id/settingsSidebar"
+                android:layout_width="212dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <LinearLayout
+                    android:id="@+id/settingsHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="12dp">
+
+                    <ImageView
+                        android:id="@+id/settingsBrandIcon"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="10dp"
+                        android:src="@drawable/ic_matcher_squircle"
+                        android:scaleType="fitCenter"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/settingsTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Matcher"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="18sp"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:fontFamily="@string/font_medium"
+                            android:letterSpacing="0.01" />
+
+                        <TextView
+                            android:id="@+id/settingsSubtitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings"
+                            android:textColor="#99FFFFFF"
+                            android:textSize="12sp"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:fontFamily="@string/font_regular" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_marginBottom="8dp"
+                    android:background="#1AFFFFFF" />
+
+                <ScrollView
+                    android:id="@+id/settingsSidebarScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:overScrollMode="never"
+                    android:scrollbars="none"
+                    android:requiresFadingEdge="vertical"
+                    android:fadingEdgeLength="16dp"
+                    android:clipChildren="true"
+                    android:clipToPadding="true">
+
+                    <LinearLayout
+                        android:id="@+id/settingsTabsBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="10dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false">
+
+                        <TextView
+                            android:id="@+id/tabAppearance"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="7dp"
+                            android:gravity="center_vertical|start"
+                            android:textAlignment="viewStart"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="12dp"
+                            android:textSize="14.5sp"
+                            android:textColor="#FFFFFFFF"
+                            android:fontFamily="@string/font_medium"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:clickable="true"
+                            android:text="@string/settings_tab_appearance" />
+
+                        <TextView
+                            android:id="@+id/tabWallpaper"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="7dp"
+                            android:gravity="center_vertical|start"
+                            android:textAlignment="viewStart"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="12dp"
+                            android:textSize="14.5sp"
+                            android:textColor="#FFFFFFFF"
+                            android:fontFamily="@string/font_medium"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:clickable="true"
+                            android:text="@string/settings_tab_wallpaper" />
+
+                        <TextView
+                            android:id="@+id/tabContent"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="7dp"
+                            android:gravity="center_vertical|start"
+                            android:textAlignment="viewStart"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="12dp"
+                            android:textSize="14.5sp"
+                            android:textColor="#FFFFFFFF"
+                            android:fontFamily="@string/font_medium"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:clickable="true"
+                            android:text="@string/settings_tab_content" />
+
+                        <TextView
+                            android:id="@+id/tabControls"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="7dp"
+                            android:gravity="center_vertical|start"
+                            android:textAlignment="viewStart"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="12dp"
+                            android:textSize="14.5sp"
+                            android:textColor="#FFFFFFFF"
+                            android:fontFamily="@string/font_medium"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:clickable="true"
+                            android:text="@string/settings_tab_controls" />
+
+                        <TextView
+                            android:id="@+id/tabSystem"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:gravity="center_vertical|start"
+                            android:textAlignment="viewStart"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="12dp"
+                            android:textSize="14.5sp"
+                            android:textColor="#FFFFFFFF"
+                            android:fontFamily="@string/font_medium"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:clickable="true"
+                            android:text="@string/settings_tab_system" />
+                    </LinearLayout>
+                </ScrollView>
+            </LinearLayout>
+
+            <View
+                android:id="@+id/settingsSidebarDivider"
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="10dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:background="#22FFFFFF" />
+
+            <!-- Right Content Pane -->
+            <LinearLayout
+                android:id="@+id/settingsRightPane"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical"
                 android:clipChildren="false"
                 android:clipToPadding="false">
 
                 <TextView
-                    android:id="@+id/tabAppearance"
-                    style="@style/SettingsColumnChoice"
-                    android:layout_height="38dp"
-                    android:textSize="13.5sp"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/settings_tab_appearance" />
-
-                <TextView
-                    android:id="@+id/tabWallpaper"
-                    style="@style/SettingsColumnChoice"
-                    android:layout_height="38dp"
-                    android:textSize="13.5sp"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/settings_tab_wallpaper" />
-
-                <TextView
-                    android:id="@+id/tabContent"
-                    style="@style/SettingsColumnChoice"
-                    android:layout_height="38dp"
-                    android:textSize="13.5sp"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/settings_tab_content" />
-
-                <TextView
-                    android:id="@+id/tabControls"
-                    style="@style/SettingsColumnChoice"
-                    android:layout_height="38dp"
-                    android:textSize="13.5sp"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/settings_tab_controls" />
-
-                <TextView
-                    android:id="@+id/tabSystem"
-                    style="@style/SettingsColumnChoice"
-                    android:layout_height="38dp"
-                    android:layout_marginEnd="0dp"
-                    android:textSize="13.5sp"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/settings_tab_system" />
-            </LinearLayout>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginBottom="4dp"
-                android:background="#22FFFFFF" />
-
-            <ScrollView
-                android:id="@+id/settingsScroll"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:paddingTop="1px"
-                android:paddingBottom="1px"
-                android:overScrollMode="never"
-                android:scrollbars="none"
-                android:requiresFadingEdge="vertical"
-                android:fadingEdgeLength="22dp"
-                android:clipChildren="true"
-                android:clipToPadding="true">
-
-                <LinearLayout
-                    android:id="@+id/settingsContent"
+                    android:id="@+id/settingsSectionHeading"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="16dp">
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="8dp"
+                    android:text="@string/settings_tab_appearance"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20sp"
+                    android:fontFamily="@string/font_medium"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:letterSpacing="0.01" />
 
-                    <!-- Tab 0: Appearance & Liquid Glass -->
+                <ScrollView
+                    android:id="@+id/settingsScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:paddingTop="1px"
+                    android:paddingBottom="1px"
+                    android:overScrollMode="never"
+                    android:scrollbars="none"
+                    android:requiresFadingEdge="vertical"
+                    android:fadingEdgeLength="22dp"
+                    android:clipChildren="true"
+                    android:clipToPadding="true">
+
                     <LinearLayout
-                        android:id="@+id/tabAppearanceContainer"
+                        android:id="@+id/settingsContent"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:clipChildren="false"
-                        android:clipToPadding="false">
+                        android:clipToPadding="false"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="16dp">
 
-                        <TextView
-                            style="@style/SettingsSectionLabel"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/columns_label" />
-
+                        <!-- Tab 0: Appearance & Liquid Glass -->
                         <LinearLayout
+                            android:id="@+id/tabAppearanceContainer"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:orientation="vertical"
                             android:clipChildren="false"
-                            android:clipToPadding="false"
-                            android:orientation="horizontal">
+                            android:clipToPadding="false">
 
-                            <TextView android:id="@+id/columns4" style="@style/SettingsColumnChoice" android:text="4" />
-                            <TextView android:id="@+id/columns5" style="@style/SettingsColumnChoice" android:text="5" />
-                            <TextView android:id="@+id/columns6" style="@style/SettingsColumnChoice" android:text="6" />
-                            <TextView android:id="@+id/columns7" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="7" />
+                            <TextView
+                                style="@style/SettingsSectionLabel"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/columns_label" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:clipChildren="false"
+                                android:clipToPadding="false"
+                                android:orientation="horizontal">
+
+                                <TextView android:id="@+id/columns4" style="@style/SettingsColumnChoice" android:text="4" />
+                                <TextView android:id="@+id/columns5" style="@style/SettingsColumnChoice" android:text="5" />
+                                <TextView android:id="@+id/columns6" style="@style/SettingsColumnChoice" android:text="6" />
+                                <TextView android:id="@+id/columns7" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="7" />
+                            </LinearLayout>
+
+                            <TextView
+                                style="@style/SettingsSectionLabel"
+                                android:text="@string/rows_below_dock_label" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:clipChildren="false"
+                                android:clipToPadding="false"
+                                android:orientation="horizontal">
+
+                                <TextView android:id="@+id/rows0" style="@style/SettingsColumnChoice" android:text="0" />
+                                <TextView android:id="@+id/rows1" style="@style/SettingsColumnChoice" android:text="1" />
+                                <TextView android:id="@+id/rows2" style="@style/SettingsColumnChoice" android:text="2" />
+                                <TextView android:id="@+id/rows3" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="3" />
+                            </LinearLayout>
+
+                            <TextView
+                                style="@style/SettingsSectionLabel"
+                                android:text="@string/glass_opacity_label" />
+
+                            <LinearLayout
+                                android:id="@+id/glassOpacitySlider"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:minHeight="44dp"
+                                android:paddingStart="14dp"
+                                android:paddingEnd="14dp"
+                                android:paddingTop="10dp"
+                                android:paddingBottom="10dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:focusable="true"
+                                android:focusableInTouchMode="true"
+                                android:clickable="true"
+                                android:descendantFocusability="blocksDescendants"
+                                android:clipChildren="false"
+                                android:clipToPadding="false">
+
+                                <TextView
+                                    android:id="@+id/glassOpacityLeft"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:focusable="false"
+                                    android:paddingEnd="10dp"
+                                    android:text="◀"
+                                    android:textSize="11sp"
+                                    android:textColor="#D9FFFFFF" />
+
+                                <LinearLayout
+                                    android:id="@+id/glassOpacityTrack"
+                                    android:layout_width="0dp"
+                                    android:layout_height="8dp"
+                                    android:layout_weight="1"
+                                    android:focusable="false"
+                                    android:orientation="horizontal">
+
+                                    <View
+                                        android:id="@+id/glassOpacityFill"
+                                        android:layout_width="0dp"
+                                        android:layout_height="match_parent"
+                                        android:layout_weight="0.7" />
+
+                                    <View
+                                        android:id="@+id/glassOpacityRest"
+                                        android:layout_width="0dp"
+                                        android:layout_height="match_parent"
+                                        android:layout_weight="0.3" />
+                                </LinearLayout>
+
+                                <TextView
+                                    android:id="@+id/glassOpacityRight"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:focusable="false"
+                                    android:paddingStart="10dp"
+                                    android:text="▶"
+                                    android:textSize="11sp"
+                                    android:textColor="#D9FFFFFF" />
+
+                                <TextView
+                                    android:id="@+id/glassOpacityValue"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:focusable="false"
+                                    android:minWidth="46dp"
+                                    android:paddingStart="10dp"
+                                    android:gravity="end|center_vertical"
+                                    android:singleLine="true"
+                                    android:text="70%"
+                                    android:textSize="14sp"
+                                    android:textColor="#FF7DD3FC"
+                                    android:fontFamily="sans-serif-medium" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/tabAppearanceDynamic"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:orientation="vertical"
+                                android:clipChildren="false"
+                                android:clipToPadding="false" />
+
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:layout_marginTop="16dp"
+                                android:background="#1FFFFFFF" />
+
+                            <TextView
+                                android:id="@+id/animationsChoice"
+                                style="@style/SettingsRow"
+                                android:layout_marginTop="12dp" />
+
+                            <TextView
+                                android:id="@+id/advancedChoice"
+                                style="@style/SettingsRow"
+                                android:layout_marginTop="10dp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
+                                android:text="@string/advanced_effects_warning"
+                                android:textColor="#8CFFFFFF"
+                                android:textSize="12.5sp" />
+
+                            <TextView
+                                android:id="@+id/followThemeChoice"
+                                style="@style/SettingsRow"
+                                android:layout_marginTop="12dp"
+                                android:text="@string/follow_theme" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
+                                android:text="@string/follow_theme_hint"
+                                android:textColor="#8CFFFFFF"
+                                android:textSize="12.5sp" />
                         </LinearLayout>
 
-                        <TextView
-                            style="@style/SettingsSectionLabel"
-                            android:text="@string/rows_below_dock_label" />
-
+                        <!-- Tab 1: Wallpaper, Clock & Screensaver -->
                         <LinearLayout
+                            android:id="@+id/tabWallpaperContainer"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:orientation="vertical"
+                            android:visibility="gone"
                             android:clipChildren="false"
-                            android:clipToPadding="false"
-                            android:orientation="horizontal">
+                            android:clipToPadding="false">
 
-                            <TextView android:id="@+id/rows0" style="@style/SettingsColumnChoice" android:text="0" />
-                            <TextView android:id="@+id/rows1" style="@style/SettingsColumnChoice" android:text="1" />
-                            <TextView android:id="@+id/rows2" style="@style/SettingsColumnChoice" android:text="2" />
-                            <TextView android:id="@+id/rows3" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="3" />
+                            <TextView
+                                android:id="@+id/wallpaperChoice"
+                                style="@style/SettingsRow"
+                                android:layout_marginTop="2dp" />
+
+                            <TextView
+                                style="@style/SettingsSectionLabel"
+                                android:text="@string/dream_name" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:clipChildren="false"
+                                android:clipToPadding="false"
+                                android:orientation="horizontal">
+
+                                <TextView android:id="@+id/clockSystem" style="@style/SettingsColumnChoice" android:text="@string/clock_format_system" />
+                                <TextView android:id="@+id/clock12" style="@style/SettingsColumnChoice" android:text="@string/clock_format_12" />
+                                <TextView android:id="@+id/clock24" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="@string/clock_format_24" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/tabWallpaperDynamic"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:orientation="vertical"
+                                android:clipChildren="false"
+                                android:clipToPadding="false" />
                         </LinearLayout>
 
-                        <TextView
-                            style="@style/SettingsSectionLabel"
-                            android:text="@string/glass_opacity_label" />
-
+                        <!-- Tab 2: Content, Discovery & Smart Home -->
                         <LinearLayout
+                            android:id="@+id/tabContentContainer"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:orientation="vertical"
+                            android:visibility="gone"
                             android:clipChildren="false"
-                            android:clipToPadding="false"
-                            android:orientation="horizontal">
+                            android:clipToPadding="false" />
 
-                            <TextView android:id="@+id/dock100" style="@style/SettingsColumnChoice" android:text="100%" />
-                            <TextView android:id="@+id/dock70" style="@style/SettingsColumnChoice" android:text="70%" />
-                            <TextView android:id="@+id/dock50" style="@style/SettingsColumnChoice" android:text="50%" />
-                            <TextView android:id="@+id/dock30" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="30%" />
+                        <!-- Tab 3: Remote & Apps -->
+                        <LinearLayout
+                            android:id="@+id/tabControlsContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:visibility="gone"
+                            android:clipChildren="false"
+                            android:clipToPadding="false">
+
+                            <TextView
+                                android:id="@+id/reorderChoice"
+                                style="@style/SettingsRow"
+                                android:layout_marginTop="2dp"
+                                android:layout_marginBottom="4dp"
+                                android:text="@string/reorder"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/openOnStartChoice"
+                                style="@style/SettingsRow"
+                                android:layout_marginTop="4dp"
+                                android:visibility="gone" />
+
+                            <LinearLayout
+                                android:id="@+id/tabControlsDynamic"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:orientation="vertical"
+                                android:clipChildren="false"
+                                android:clipToPadding="false" />
                         </LinearLayout>
 
+                        <!-- Tab 4: System, Diagnostics & Recovery -->
                         <LinearLayout
-                            android:id="@+id/tabAppearanceDynamic"
+                            android:id="@+id/tabSystemContainer"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
                             android:orientation="vertical"
+                            android:visibility="gone"
                             android:clipChildren="false"
-                            android:clipToPadding="false" />
+                            android:clipToPadding="false">
 
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginTop="16dp"
-                            android:background="#1FFFFFFF" />
+                            <LinearLayout
+                                android:id="@+id/tabSystemTopDynamic"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:clipChildren="false"
+                                android:clipToPadding="false" />
 
-                        <TextView
-                            android:id="@+id/animationsChoice"
-                            style="@style/SettingsRow"
-                            android:layout_marginTop="12dp" />
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:layout_marginTop="14dp"
+                                android:background="#1FFFFFFF" />
 
-                        <TextView
-                            android:id="@+id/advancedChoice"
-                            style="@style/SettingsRow"
-                            android:layout_marginTop="10dp" />
+                            <TextView
+                                android:id="@+id/defaultHomeChoice"
+                                style="@style/SettingsRow"
+                                android:layout_marginTop="12dp"
+                                android:text="@string/home_settings" />
 
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:paddingStart="4dp"
-                            android:paddingEnd="4dp"
-                            android:text="@string/advanced_effects_warning"
-                            android:textColor="#8CFFFFFF"
-                            android:textSize="12.5sp" />
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
+                                android:text="@string/home_settings_help"
+                                android:textColor="#8CFFFFFF"
+                                android:textSize="12.5sp" />
 
-                        <TextView
-                            android:id="@+id/followThemeChoice"
-                            style="@style/SettingsRow"
-                            android:layout_marginTop="12dp"
-                            android:text="@string/follow_theme" />
+                            <TextView
+                                android:id="@+id/tvSettingsChoice"
+                                style="@style/SettingsRow"
+                                android:layout_marginTop="10dp"
+                                android:text="@string/tv_settings" />
 
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:paddingStart="4dp"
-                            android:paddingEnd="4dp"
-                            android:text="@string/follow_theme_hint"
-                            android:textColor="#8CFFFFFF"
-                            android:textSize="12.5sp" />
-                    </LinearLayout>
-
-                    <!-- Tab 1: Wallpaper, Clock & Screensaver -->
-                    <LinearLayout
-                        android:id="@+id/tabWallpaperContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone"
-                        android:clipChildren="false"
-                        android:clipToPadding="false">
-
-                        <TextView
-                            android:id="@+id/wallpaperChoice"
-                            style="@style/SettingsRow"
-                            android:layout_marginTop="4dp" />
-
-                        <TextView
-                            style="@style/SettingsSectionLabel"
-                            android:text="@string/dream_name" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:clipChildren="false"
-                            android:clipToPadding="false"
-                            android:orientation="horizontal">
-
-                            <TextView android:id="@+id/clockSystem" style="@style/SettingsColumnChoice" android:text="@string/clock_format_system" />
-                            <TextView android:id="@+id/clock12" style="@style/SettingsColumnChoice" android:text="@string/clock_format_12" />
-                            <TextView android:id="@+id/clock24" style="@style/SettingsColumnChoice" android:layout_marginEnd="0dp" android:text="@string/clock_format_24" />
+                            <LinearLayout
+                                android:id="@+id/tabSystemBottomDynamic"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:orientation="vertical"
+                                android:clipChildren="false"
+                                android:clipToPadding="false" />
                         </LinearLayout>
-
-                        <LinearLayout
-                            android:id="@+id/tabWallpaperDynamic"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:orientation="vertical"
-                            android:clipChildren="false"
-                            android:clipToPadding="false" />
                     </LinearLayout>
-
-                    <!-- Tab 2: Content, Discovery & Smart Home -->
-                    <LinearLayout
-                        android:id="@+id/tabContentContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone"
-                        android:clipChildren="false"
-                        android:clipToPadding="false" />
-
-                    <!-- Tab 3: Remote & Apps -->
-                    <LinearLayout
-                        android:id="@+id/tabControlsContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone"
-                        android:clipChildren="false"
-                        android:clipToPadding="false">
-
-                        <TextView
-                            android:id="@+id/reorderChoice"
-                            style="@style/SettingsRow"
-                            android:layout_marginTop="4dp"
-                            android:layout_marginBottom="4dp"
-                            android:text="@string/reorder"
-                            android:visibility="gone" />
-
-                        <TextView
-                            android:id="@+id/openOnStartChoice"
-                            style="@style/SettingsRow"
-                            android:layout_marginTop="4dp"
-                            android:visibility="gone" />
-
-                        <LinearLayout
-                            android:id="@+id/tabControlsDynamic"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:orientation="vertical"
-                            android:clipChildren="false"
-                            android:clipToPadding="false" />
-                    </LinearLayout>
-
-                    <!-- Tab 4: System, Diagnostics & Recovery -->
-                    <LinearLayout
-                        android:id="@+id/tabSystemContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone"
-                        android:clipChildren="false"
-                        android:clipToPadding="false">
-
-                        <LinearLayout
-                            android:id="@+id/tabSystemTopDynamic"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:clipChildren="false"
-                            android:clipToPadding="false" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginTop="14dp"
-                            android:background="#1FFFFFFF" />
-
-                        <TextView
-                            android:id="@+id/defaultHomeChoice"
-                            style="@style/SettingsRow"
-                            android:layout_marginTop="12dp"
-                            android:text="@string/home_settings" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:paddingStart="4dp"
-                            android:paddingEnd="4dp"
-                            android:text="@string/home_settings_help"
-                            android:textColor="#8CFFFFFF"
-                            android:textSize="12.5sp" />
-
-                        <TextView
-                            android:id="@+id/tvSettingsChoice"
-                            style="@style/SettingsRow"
-                            android:layout_marginTop="10dp"
-                            android:text="@string/tv_settings" />
-
-                        <LinearLayout
-                            android:id="@+id/tabSystemBottomDynamic"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:orientation="vertical"
-                            android:clipChildren="false"
-                            android:clipToPadding="false" />
-                    </LinearLayout>
-                </LinearLayout>
-            </ScrollView>
+                </ScrollView>
+            </LinearLayout>
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>

@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     boolean changed = (ask == null) != (tvAsk == null);
                     tvAsk = ask;
-                    if (changed && !isFinishing()) build();
+                    if (changed && !isFinishing() && !isDestroyed()) build();
                 });
             }).start();
         }

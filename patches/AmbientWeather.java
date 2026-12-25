@@ -118,14 +118,24 @@ final class AmbientWeather {
      * Delivers {@code null} on network/HTTP failure, or an empty list when no matching places were found.
      */
     static void searchPlaces(String query, Consumer<List<Place>> callback) {
+        searchPlaces(TvHomeApp.appContext(), query, callback);
+    }
+
+    static void searchPlaces(@Nullable Context ctx, String query, Consumer<List<Place>> callback) {
         if (callback == null) return;
         String trimmed = query == null ? "" : query.trim();
         if (trimmed.isEmpty()) {
             postMain(() -> callback.accept(new ArrayList<>()));
             return;
         }
+        String uiLang = (ctx != null && ctx.getResources() != null
+                && !ctx.getResources().getConfiguration().getLocales().isEmpty())
+                ? ctx.getResources().getConfiguration().getLocales().get(0).getLanguage()
+                : Locale.getDefault().getLanguage();
+        if (uiLang == null || uiLang.isEmpty()) uiLang = "en";
+        final String lang = uiLang;
         SEARCH_IO.execute(() -> {
-            List<Place> found = downloadPlaces(trimmed);
+            List<Place> found = downloadPlaces(trimmed, lang);
             postMain(() -> callback.accept(found));
         });
     }
@@ -140,11 +150,9 @@ final class AmbientWeather {
     }
 
     @Nullable
-    private static List<Place> downloadPlaces(String query) {
+    private static List<Place> downloadPlaces(String query, String lang) {
         HttpURLConnection conn = null;
         try {
-            String lang = Locale.getDefault().getLanguage();
-            if (lang == null || lang.isEmpty()) lang = "en";
             String endpoint = "https://geocoding-api.open-meteo.com/v1/search?count=6&format=json&name="
                     + URLEncoder.encode(query, "UTF-8")
                     + "&language=" + URLEncoder.encode(lang, "UTF-8");
@@ -298,7 +306,6 @@ final class AmbientWeather {
         long failedAt = lastFailedMs;
         if (failedAt > 0L && now >= failedAt && now - failedAt < FAIL_COOLDOWN_MS) return;
         if (!inFlight.compareAndSet(false, true)) return;
-        WeakReference<Consumer<Snapshot>> callbackRef = new WeakReference<>(callback);
         IO.execute(() -> {
             try {
                 Snapshot fresh = download(lat, lon);
@@ -311,8 +318,7 @@ final class AmbientWeather {
                         mainHandler = main;
                     }
                     main.post(() -> {
-                        Consumer<Snapshot> cb = callbackRef.get();
-                        if (cb != null) cb.accept(fresh);
+                        if (callback != null) callback.accept(fresh);
                     });
                 } else {
                     lastFailedMs = System.currentTimeMillis();

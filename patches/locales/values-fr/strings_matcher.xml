@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">Native</string>
     <string name="fs_refract_hz_home_label">Fréquence — Dock et boutons</string>
     <string name="fs_refract_hz_modals_label">Fréquence — Fenêtres et modules</string>
+    <string name="fs_refract_hz_behind_label">Fréquence — Dock derrière les menus</string>
+    <string name="fs_refract_paused">En pause</string>
     <string name="fs_refract_hz_basic_label">Fréquence — Mode basique (sans optique)</string>
     <string name="fs_refract_reset">Réinitialiser</string>
     <string name="fs_default_screensaver">Économiseur d\'écran par défaut (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">Économiseur système</string>
     <string name="fs_screensaver_mode_matcher">Toujours Matcher</string>
     <string name="fs_screensaver_selected_ok">Économiseur défini sur %1$s</string>
-    <string name="wallpaper_local_video">Vidéos locales / USB</string>
+    <string name="wallpaper_local_video">Vidéos locales et USB</string>
     <string name="wallpaper_local_video_next">Vidéo locale suivante</string>
     <string name="fs_local_videos">Vidéos locales et USB</string>
     <string name="fs_local_videos_browse">Parcourir</string>
@@ -441,9 +443,9 @@
     <string name="library_sorted_newest">Trié des plus récentes aux plus anciennes</string>
     <string name="library_sorted_oldest">Trié des plus anciennes aux plus récentes</string>
     <string name="recents_grid_hint">Maintenez OK sur une appli pour la fermer ou voir ses infos</string>
-    <string name="wallpaper_local_photo">Photos locales &amp; USB</string>
+    <string name="wallpaper_local_photo">Photos locales et USB</string>
     <string name="wallpaper_local_photo_next">Photo suivante</string>
-    <string name="fs_local_photos">Photos locales &amp; USB</string>
+    <string name="fs_local_photos">Photos locales et USB</string>
     <string name="fs_local_photos_desc">Utilisez des photos du stockage TV, envoyées par QR ou sur clé USB comme fond d’écran fixe ou rotatif.</string>
     <string name="fs_local_photos_grant">Autoriser l’accès au stockage pour les photos USB et locales</string>
     <string name="fs_local_photos_interval">Intervalle de rotation : %1$s</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">Photo enregistrée dans Photos locales (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Cette photo est déjà enregistrée</string>
     <string name="wallpaper_picsum_save_error">Impossible d\'enregistrer la photo</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Mouvement du fond</string>
+    <string name="fs_media_delete_title">Supprimer le fichier ?</string>
+    <string name="fs_media_delete_body">Supprimer définitivement « %1$s » du stockage ?</string>
+    <string name="fs_media_delete_btn">Supprimer</string>
+    <string name="fs_media_deleted_toast">Fichier supprimé</string>
+    <string name="fs_media_delete_failed">Impossible de supprimer le fichier (stockage en lecture seule)</string>
 </resources>

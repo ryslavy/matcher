@@ -202,10 +202,13 @@ final class AerialCatalog {
         return matching.get(rng.nextInt(matching.size()));
     }
 
-    /** Translates common Apple TV Aerial place names to clean Czech when running in Czech locale. */
+    /** Translates common Apple TV Aerial place names to clean Czech when Matcher's active UI locale is Czech. */
     static String displayLabel(Context ctx, String rawLabel, boolean night) {
-        boolean cs = "cs".equalsIgnoreCase(Locale.getDefault().getLanguage())
-                || "cs".equalsIgnoreCase(ctx.getResources().getConfiguration().getLocales().get(0).getLanguage());
+        String lang = ctx != null && ctx.getResources() != null
+                && !ctx.getResources().getConfiguration().getLocales().isEmpty()
+                ? ctx.getResources().getConfiguration().getLocales().get(0).getLanguage()
+                : Locale.getDefault().getLanguage();
+        boolean cs = "cs".equalsIgnoreCase(lang);
         return localizePlace(rawLabel, cs);
     }
 

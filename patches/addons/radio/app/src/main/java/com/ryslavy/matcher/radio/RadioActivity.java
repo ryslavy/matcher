@@ -416,8 +416,6 @@ public final class RadioActivity extends Activity {
             trackLine = (!snap.trackArtist.isEmpty() && !snap.trackArtist.equalsIgnoreCase(snap.stationName))
                     ? (snap.trackArtist + " \u2014 " + snap.trackTitle)
                     : snap.trackTitle;
-        } else if (isBusy) {
-            trackLine = snap.stationUrl;
         } else {
             trackLine = snap.stationUrl;
         }

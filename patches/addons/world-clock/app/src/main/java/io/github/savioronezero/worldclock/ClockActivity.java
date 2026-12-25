@@ -95,6 +95,12 @@ public final class ClockActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (modal != null) modal.onNewIntent(intent);
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
         IntentFilter filter = new IntentFilter();

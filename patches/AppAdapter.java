@@ -766,6 +766,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** Lets go of every tile and its artwork (Home is in the background and memory is short). */
     void clear() {
         items.clear();
+        docked = 0;
+        emptySlots = 0;
         notifyDataSetChanged();
     }
 
@@ -1551,7 +1553,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.animations = animations;
         this.advancedEffects = animations && advancedEffects;
         this.reducedMotion = reducedMotion;
-        if (!this.animations || !this.advancedEffects) stopAllFocusMotion();
+        if (!this.animations || !this.advancedEffects || this.reducedMotion) stopAllFocusMotion();
+        if (activeDockCarousel != null) {
+            activeDockCarousel.indicator.setReducedMotion(this.reducedMotion || !this.animations);
+        }
         if (grid == null) return;
         grid.getRecycledViewPool().clear();
         float density = ctx.getResources().getDisplayMetrics().density;
@@ -1739,10 +1744,15 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
             indicator = new DockOverflowIndicatorView(outerParent.getContext());
             indicator.setRtl(owner.rtlAppGrid);
+            indicator.setReducedMotion(owner.reducedMotion || !owner.animations);
             indicator.setChevronClickListener(dir -> {
                 int step = Math.max(1, cellWidthPx);
                 int scrollDir = owner.rtlAppGrid ? -dir : dir;
-                dockRv.smoothScrollBy(scrollDir * step, 0, Motion.easeOutExpo(), 240);
+                if (owner.reducedMotion || !owner.animations) {
+                    dockRv.scrollBy(scrollDir * step, 0);
+                } else {
+                    dockRv.smoothScrollBy(scrollDir * step, 0, Motion.easeOutExpo(), 240);
+                }
             });
             rootFrame.addView(indicator, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1942,7 +1952,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             .setInterpolator(Motion.smoothDecel())
                             .start();
                     name.setAlpha(focused ? 1f : idleAlpha);
-                    if (focused) name.setTranslationY(density * 4f);
+                    name.setTranslationY(focused ? density * 4f : 0f);
                 } else {
                     int posNow = logicalPosition();
                     int dCol = (lastFocusedPos >= 0 && posNow >= 0) ? (posNow % this.columns) - (lastFocusedPos % this.columns) : 1;

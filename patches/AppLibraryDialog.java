@@ -79,8 +79,9 @@ final class AppLibraryDialog {
     @Nullable
     private static java.util.Locale cachedCollatorLocale;
 
-    private static Collator getCollator() {
-        java.util.Locale cur = java.util.Locale.getDefault();
+    private static Collator getCollator(Context ctx) {
+        java.util.Locale cur = ctx != null ? ctx.getResources().getConfiguration().getLocales().get(0) : null;
+        if (cur == null) cur = java.util.Locale.getDefault();
         if (cachedCollator == null || !cur.equals(cachedCollatorLocale)) {
             cachedCollator = Collator.getInstance(cur);
             cachedCollatorLocale = cur;
@@ -279,6 +280,9 @@ final class AppLibraryDialog {
         }
         float x = highlightWorkRect.exactCenterX() - gw / 2f;
         float y = highlightWorkRect.exactCenterY() - gh / 2f - liftPx;
+        if (highlightShown && animate) {
+            ExpressiveGlass.noteModalInteraction();
+        }
         if (!highlightShown || !animate || !animations) {
             springX.cancel();
             springY.cancel();
@@ -665,7 +669,7 @@ final class AppLibraryDialog {
             home.put(pkg, onHome.test(pkg));
         }
         catalogTime = System.currentTimeMillis();
-        Collator collator = getCollator();
+        Collator collator = getCollator(activity);
         apps.sort((a, b) -> {
             String pa = a.activityInfo.packageName, pb = b.activityInfo.packageName;
             if (selectionMode) return LibraryApps.compareCatalog(home.get(pa), label(a), pa,
@@ -789,7 +793,7 @@ final class AppLibraryDialog {
         if (reordering) endReorder(false);
         String nextMode = LibraryApps.nextAlphaSortMode(activeSortMode);
         boolean ascending = LibraryApps.SORT_AZ.equals(nextMode);
-        Collator collator = getCollator();
+        Collator collator = getCollator(activity);
         apps.sort((a, b) -> LibraryApps.compareAlpha(
                 label(a), a.activityInfo.packageName,
                 label(b), b.activityInfo.packageName,
@@ -804,7 +808,7 @@ final class AppLibraryDialog {
         if (reordering) endReorder(false);
         String nextMode = LibraryApps.nextDateSortMode(activeSortMode);
         boolean newestFirst = LibraryApps.SORT_DATE_DESC.equals(nextMode);
-        Collator collator = getCollator();
+        Collator collator = getCollator(activity);
         apps.sort((a, b) -> {
             String pa = a.activityInfo.packageName, pb = b.activityInfo.packageName;
             return LibraryApps.compareInstallDate(
@@ -1330,6 +1334,7 @@ final class AppLibraryDialog {
         springY.addEndListener((anim, canceled, value, velocity) -> highlight.setVelocityY(0f));
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                if (dx != 0 || dy != 0) ExpressiveGlass.noteModalInteraction();
                 if (!highlightedIsPill) snapHighlight();
             }
         });
@@ -1488,7 +1493,7 @@ final class AppLibraryDialog {
         if (springX != null) springX.cancel();
         if (springY != null) springY.cancel();
         View menuPanel = activity.getLayoutInflater().inflate(R.layout.popup_inputs, panel, false);
-        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, true, false);
+        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
         LinearLayout rows = menuPanel.findViewById(R.id.rows);
         int menuPad = FocusRingController.wrapInsetPx(density);
         FrameLayout ringHost = FocusRingController.wrapPopup(menuPanel, density, animations, reducedMotion);

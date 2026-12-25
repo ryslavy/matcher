@@ -226,7 +226,7 @@
     <!-- In-App Learn Remote Button Remapper -->
     <string name="rm_title">Távirányító gombjai</string>
     <string name="rm_subtitle_ready">Rendelj rövid nyomást, dupla nyomást vagy nyomva tartást bármely gombhoz</string>
-    <string name="rm_subtitle_need_a11y">Engedélyezd a Kisegítő lehetőségek → Kezdőlap gomb szolgáltatást a TV beállításaiban a globális átkiosztáshoz</string>
+    <string name="rm_subtitle_need_a11y">Engedélyezd a Kisegítő lehetőségek → Home gomb szolgáltatást a TV beállításaiban a globális átkiosztáshoz</string>
     <string name="rm_open_a11y">TV Kisegítő lehetőségek megnyitása</string>
     <string name="rm_open_a11y_sub">Szükséges a távirányító globális átkiosztásához</string>
     <string name="rm_learn_btn">Távirányító gomb megtanítása</string>
@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">Natív</string>
     <string name="fs_refract_hz_home_label">Frissítés — Dock és gombok</string>
     <string name="fs_refract_hz_modals_label">Frissítés — Ablakok és bővítmények</string>
+    <string name="fs_refract_hz_behind_label">Frissítés — Dock a menük mögött</string>
+    <string name="fs_refract_paused">Szüneteltetve</string>
     <string name="fs_refract_hz_basic_label">Frissítés — Alap mód (optika nélkül)</string>
     <string name="fs_refract_reset">Alapértelmezett</string>
     <string name="fs_default_screensaver">Alapértelmezett képernyőkímélő (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">Rendszer képernyővédő</string>
     <string name="fs_screensaver_mode_matcher">Mindig Matcher</string>
     <string name="fs_screensaver_selected_ok">Képernyővédő: %1$s</string>
-    <string name="wallpaper_local_video">Helyi / USB videók</string>
+    <string name="wallpaper_local_video">Helyi és USB videók</string>
     <string name="wallpaper_local_video_next">Következő helyi videó</string>
     <string name="fs_local_videos">Helyi és USB videók</string>
     <string name="fs_local_videos_browse">Tallózás</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">Fotó mentve a Helyi fotók közé (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Ez a fotó már el van mentve</string>
     <string name="wallpaper_picsum_save_error">A fotó mentése sikertelen</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Háttérkép mozgatása</string>
+    <string name="fs_media_delete_title">Törli a fájlt?</string>
+    <string name="fs_media_delete_body">Véglegesen törli a(z) „%1$s” fájlt a tárhelyről?</string>
+    <string name="fs_media_delete_btn">Törlés</string>
+    <string name="fs_media_deleted_toast">Fájl törölve</string>
+    <string name="fs_media_delete_failed">A fájl nem törölhető (csak olvasható tárhely)</string>
 </resources>

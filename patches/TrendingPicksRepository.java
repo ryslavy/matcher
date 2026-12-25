@@ -107,11 +107,26 @@ final class TrendingPicksRepository {
         if (providerName == null || installedPackages == null || installedPackages.isEmpty()) return null;
         String lower = providerName.trim().toLowerCase(Locale.ROOT);
         for (String[] svc : STREAMING_SERVICES) {
-            if (lower.contains(svc[0]) && installedPackages.contains(svc[2])) {
+            if (matchesProviderToken(lower, svc[0]) && installedPackages.contains(svc[2])) {
                 return new String[]{svc[1], svc[2]};
             }
         }
         return null;
+    }
+
+    /** Matches TMDB provider tokens while preventing short names like "max" from colliding with Cinemax/Maxdome. */
+    static boolean matchesProviderToken(String lowerProvider, String token) {
+        if (!"max".equals(token)) return lowerProvider.contains(token);
+        if ("max".equals(lowerProvider)) return true;
+        int idx = lowerProvider.indexOf("max");
+        while (idx >= 0) {
+            boolean leftOk = idx == 0 || !Character.isLetterOrDigit(lowerProvider.charAt(idx - 1));
+            int end = idx + 3;
+            boolean rightOk = end == lowerProvider.length() || !Character.isLetterOrDigit(lowerProvider.charAt(end));
+            if (leftOk && rightOk) return true;
+            idx = lowerProvider.indexOf("max", idx + 1);
+        }
+        return false;
     }
 
     /** Pure-JVM multi-provider matcher returning all unique installed services matching a title's TMDB providers. */
@@ -226,20 +241,39 @@ final class TrendingPicksRepository {
         File file = new File(dir, hash);
         if (!file.exists() || file.length() < 1024) {
             try {
-                downloadImage(imageUrl, file);
+                downloadImage(ctx, imageUrl, file);
+                evictPicksArtCacheIfNeeded(dir);
             } catch (IOException e) {
                 return null;
             }
+        } else {
+            //noinspection ResultOfMethodCallIgnored
+            file.setLastModified(System.currentTimeMillis());
         }
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(file.getPath(), bounds);
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
-        int sample = 1;
-        while (bounds.outWidth / (sample * 2) >= maxWidthPx) sample *= 2;
-        BitmapFactory.Options opts = new BitmapFactory.Options();
-        opts.inSampleSize = sample;
-        return BitmapFactory.decodeFile(file.getPath(), opts);
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file.getPath(), bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+            int sample = 1;
+            while (bounds.outWidth / (sample * 2) >= maxWidthPx) sample *= 2;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            return BitmapFactory.decodeFile(file.getPath(), opts);
+        } catch (OutOfMemoryError | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static void evictPicksArtCacheIfNeeded(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null || files.length <= 64) return;
+        java.util.Arrays.sort(files, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+        int toDelete = files.length - 48;
+        for (int i = 0; i < toDelete; i++) {
+            //noinspection ResultOfMethodCallIgnored
+            files[i].delete();
+        }
     }
 
     private static List<Pick> fetchTmdbPicks(Context ctx, String tmdbKey) {
@@ -249,7 +283,7 @@ final class TrendingPicksRepository {
         boolean useNuvio = FeaturePrefs.openPicksInNuvio(ctx) && nuvioPkg != null;
         boolean hideAnim = FeaturePrefs.hideAnimationPicks(ctx);
         String region = FeaturePrefs.tmdbRegion(ctx);
-        String lang = Locale.getDefault().getLanguage().startsWith("cs") ? "cs-CZ" : "en-US";
+        String lang = tmdbLanguageTag(ctx);
         TraktClient.AccountData trakt = TraktClient.fetchAccountData(ctx);
         Set<String> seenIds = new HashSet<>();
 
@@ -409,8 +443,21 @@ final class TrendingPicksRepository {
         return null;
     }
 
+    private static String tmdbLanguageTag(Context ctx) {
+        Locale loc = ctx.getResources().getConfiguration().getLocales().get(0);
+        if (loc == null) loc = Locale.getDefault();
+        String lang = loc.getLanguage();
+        if (lang == null || lang.isEmpty()) return "en-US";
+        if ("iw".equals(lang)) lang = "he";
+        String country = loc.getCountry();
+        if (country != null && country.length() == 2) {
+            return lang + "-" + country.toUpperCase(Locale.US);
+        }
+        return "cs".equals(lang) ? "cs-CZ" : (lang + "-" + FeaturePrefs.tmdbRegion(ctx));
+    }
+
     private static String tmdbGet(String key, String path) throws IOException {
-        boolean isBearer = key.length() > 45;
+        boolean isBearer = key.length() > 40 && key.contains(".");
         String sep = path.contains("?") ? "&" : "?";
         String fullUrl = isBearer ? (TMDB_API + path) : (TMDB_API + path + sep + "api_key=" + key);
         HttpURLConnection conn = (HttpURLConnection) new URL(fullUrl).openConnection();
@@ -436,14 +483,21 @@ final class TrendingPicksRepository {
         }
     }
 
-    private static void downloadImage(String url, File dst) throws IOException {
+    private static void downloadImage(Context ctx, String url, File dst) throws IOException {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(12_000);
+        String plexUrl = FeaturePrefs.plexUrl(ctx);
+        String plexToken = FeaturePrefs.plexToken(ctx);
+        if (!plexToken.isEmpty() && !plexUrl.isEmpty() && QrConfigServer.sameOrigin(url, plexUrl)) {
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestProperty("X-Plex-Token", plexToken);
+        }
+        File tmp = new File(dst.getPath() + "." + Thread.currentThread().getId() + ".tmp");
+        boolean finalized = false;
         try {
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) throw new IOException("Image HTTP " + code);
-            File tmp = new File(dst.getPath() + ".tmp");
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[8192];
                 int n;
@@ -456,16 +510,24 @@ final class TrendingPicksRepository {
             }
             if (dst.exists()) //noinspection ResultOfMethodCallIgnored
                 dst.delete();
-            //noinspection ResultOfMethodCallIgnored
-            tmp.renameTo(dst);
+            finalized = tmp.renameTo(dst);
         } finally {
+            if (!finalized && tmp.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
             conn.disconnect();
         }
     }
 
     private static String buildCacheKey(Context ctx) {
-        return FeaturePrefs.tmdbRegion(ctx) + "|" + FeaturePrefs.hideAnimationPicks(ctx)
-                + "|" + FeaturePrefs.openPicksInNuvio(ctx) + "|" + FeaturePrefs.revision(ctx);
+        return FeaturePrefs.tmdbRegion(ctx)
+                + "|" + FeaturePrefs.hideAnimationPicks(ctx)
+                + "|" + FeaturePrefs.openPicksInNuvio(ctx)
+                + "|" + FeaturePrefs.tmdbKey(ctx).hashCode()
+                + "|" + FeaturePrefs.isTraktSignedIn(ctx)
+                + "|" + FeaturePrefs.plexUrl(ctx)
+                + "|" + tmdbLanguageTag(ctx);
     }
 
     @Nullable

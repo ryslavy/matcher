@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * The launcher's settings: the values in res/values/config.xml, with an optional overlay read from
@@ -464,7 +465,17 @@ final class Config {
 
     /** The folder the theme tools push into; null when external storage is unavailable. */
     static File dir(Context ctx) {
-        return ctx.getExternalFilesDir(null);
+        return dir(new File(Environment.getExternalStorageDirectory(), "Android/data/" + ctx.getPackageName() + "/files"),
+                () -> ctx.getExternalFilesDir(null));
+    }
+
+    /**
+     * The primary folder once it exists, else the framework's answer. getExternalFilesDir() also creates the folder
+     * on every mounted volume, and a read-only NTFS USB drive stalled that for about 48 s at every cold start (TCL
+     * G10, #4868); it still runs on the first start after an install, and while storage is not mounted yet.
+     */
+    static File dir(File primary, Supplier<File> fallback) {
+        return primary.isDirectory() ? primary : fallback.get();
     }
 
     /** Drops the in-memory parsed Config cache so runtime edits (Learn Button, QR web, config.json) reload immediately. */
@@ -763,7 +774,7 @@ final class Config {
         int rotationMinutes = json == null ? 0 : integer(json, "wallpaper_rotation_minutes", 0, 0, 1440);
         int wallpaperDim = json == null ? 0 : integer(json, "wallpaper_dim", 0, 0, 90);
         int defaultDockOpacity = dockGlass ? 30 : 100;
-        int dockOpacity = json == null ? defaultDockOpacity : integer(json, "dock_opacity", defaultDockOpacity, 30, 100);
+        int dockOpacity = json == null ? defaultDockOpacity : integer(json, "dock_opacity", defaultDockOpacity, 0, 100);
         dockOpacity = chosenDockOpacity(choices.getInt(DOCK_OPACITY_KEY, -1), dockOpacity);
         clockFormat = choices.getString(CLOCK_FORMAT_KEY, clockFormat);
         String wallpaperOrder = json == null ? WallpaperRotation.ORDER_SHUFFLE
@@ -986,9 +997,9 @@ final class Config {
         }
     }
 
-    /** The dock band opacity chosen in Launcher settings, or the theme's when none (or an out-of-range one) is saved. */
+    /** The glass/dock opacity chosen in Launcher settings (0..100%), or the theme's when none (or an out-of-range one) is saved. */
     static int chosenDockOpacity(int chosen, int theme) {
-        return chosen >= 30 && chosen <= 100 ? chosen : theme;
+        return chosen >= 0 && chosen <= 100 ? chosen : theme;
     }
 
     private static String fileStamp(File file) {

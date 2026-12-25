@@ -476,4 +476,36 @@ final class LocalVideoCatalog {
             return false;
         }
     }
+
+    /**
+     * Deletes a local or writable USB/MediaStore video entry. Returns true if removed (or already absent),
+     * false if storage/scoped-storage denied deletion (e.g. read-only USB stick).
+     */
+    static boolean deleteVideo(Context ctx, @Nullable VideoEntry entry) {
+        if (ctx == null || entry == null || entry.uri == null || entry.uri.trim().isEmpty()) return false;
+        String target = entry.uri.trim();
+        if (entry.isContentUri || target.startsWith("content://")) {
+            try {
+                return ctx.getContentResolver().delete(Uri.parse(target), null, null) > 0;
+            } catch (RuntimeException ignored) {
+                return false;
+            }
+        }
+        try {
+            File f = new File(target);
+            boolean deleted = !f.exists() || f.delete();
+            if (deleted) {
+                try {
+                    ctx.getContentResolver().delete(
+                            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                            MediaStore.Video.Media.DATA + "=?",
+                            new String[]{f.getAbsolutePath()});
+                } catch (RuntimeException ignored) {
+                }
+            }
+            return deleted;
+        } catch (SecurityException ignored) {
+            return false;
+        }
+    }
 }

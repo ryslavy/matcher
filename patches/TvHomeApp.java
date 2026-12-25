@@ -2,8 +2,15 @@ package com.gathin.tvhome;
 
 import android.app.Activity;
 import android.app.Application;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.UserManager;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Application entry point for installing the crash-loop watchdog and priming lightweight
@@ -12,36 +19,81 @@ import android.os.Bundle;
 public final class TvHomeApp extends Application {
 
     private static volatile Context appCtx;
+    private static final AtomicBoolean unlockedInitDone = new AtomicBoolean(false);
 
     @androidx.annotation.Nullable
     static Context appContext() {
         return appCtx;
     }
 
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        appCtx = getApplicationContext();
+    private static boolean isUserUnlockedSafe(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return true;
+        try {
+            UserManager um = ctx.getSystemService(UserManager.class);
+            return um == null || um.isUserUnlocked();
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
+
+    private void initCredentialEncryptedState() {
+        if (!unlockedInitDone.compareAndSet(false, true)) return;
         CrashWatchdog.install(this);
         UiClickSound.init(this);
         boolean safeMode = CrashWatchdog.isSafeModeActive(this);
+        Config cfg = Config.load(this);
+        boolean suppressMotion = safeMode || cfg.reducedMotion || !cfg.animations;
         ExpressiveGlass.setGlassStyle(FeaturePrefs.resolveGlassStyle(this));
-        ExpressiveGlass.setGlassOpacity(Config.load(this).dockOpacity);
+        ExpressiveGlass.setGlassOpacity(cfg.dockOpacity);
         ExpressiveGlass.setHomeLiquidOpticsEnabled(!safeMode && FeaturePrefs.isHomeLiquidOpticsEnabled(this));
-        ExpressiveGlass.setHomeBackdropBlurEnabled(FeaturePrefs.isHomeBackdropBlurEnabled(this));
-        ExpressiveGlass.setNestedMenuBlurEnabled(FeaturePrefs.isNestedMenuBlurEnabled(this));
+        ExpressiveGlass.setHomeBackdropBlurEnabled(!safeMode && FeaturePrefs.isHomeBackdropBlurEnabled(this));
+        ExpressiveGlass.setNestedMenuBlurEnabled(!safeMode && FeaturePrefs.isNestedMenuBlurEnabled(this));
         ExpressiveGlass.setGlassFrostedFillEnabled(FeaturePrefs.isGlassFrostedFillEnabled(this));
         ExpressiveGlass.setSharpCornersEnabled(FeaturePrefs.isSharpCornersEnabled(this));
         Motion.setWindowAnimationStyle(FeaturePrefs.resolveWindowAnimationStyle(this));
-        ExpressiveGlass.setLiveMotionRefractionEnabled(!safeMode && FeaturePrefs.isLiveMotionRefractionEnabled(this));
+        ExpressiveGlass.setLiveMotionRefractionEnabled(!suppressMotion && FeaturePrefs.isLiveMotionRefractionEnabled(this));
         ExpressiveGlass.setRefractResolutionTier(safeMode ? 0 : FeaturePrefs.refractResolutionTier(this));
         ExpressiveGlass.setRefractHomeHz(FeaturePrefs.refractHomeHz(this));
         ExpressiveGlass.setRefractModalHz(FeaturePrefs.refractModalHz(this));
+        ExpressiveGlass.setRefractBehindHz(FeaturePrefs.refractBehindHz(this));
         ExpressiveGlass.setRefractBasicHz(FeaturePrefs.refractBasicHz(this));
         ImmichSyncManager.scheduleIfEnabled(this);
         SelfUpdater.scheduleWeeklyIfEnabled(this);
         AmbientWeather.runAsync(() -> FeaturePrefs.syncFromWeatherAddon(this));
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        appCtx = getApplicationContext();
         registerActivityLifecycleCallbacks(new FontHook());
+        if (isUserUnlockedSafe(this)) {
+            initCredentialEncryptedState();
+        } else {
+            BroadcastReceiver unlockReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    try {
+                        unregisterReceiver(this);
+                    } catch (RuntimeException ignored) {
+                    }
+                    initCredentialEncryptedState();
+                }
+            };
+            IntentFilter filter = new IntentFilter(Intent.ACTION_USER_UNLOCKED);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(unlockReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(unlockReceiver, filter);
+            }
+            if (isUserUnlockedSafe(this)) {
+                try {
+                    unregisterReceiver(unlockReceiver);
+                } catch (RuntimeException ignored) {
+                }
+                initCredentialEncryptedState();
+            }
+        }
     }
 
     /**

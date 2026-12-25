@@ -100,6 +100,11 @@ def main(argv: list[str] | None = None) -> int:
     env = os.environ.copy()
     env["TV_HOST"] = tv_host
 
+    print(f"Re-enabling stock launcher ({args.stock}) BEFORE setupwraith on {tv_host}...")
+    pre = subprocess.run([str(py), "-I", str(tv_py), f"pm enable --user 0 {args.stock}"], env=env, check=False)
+    if pre.returncode != 0:
+        raise RuntimeError(f"Failed to re-enable stock launcher {args.stock} ({pre.returncode}) - aborting before setupwraith.")
+
     print(f"Restoring stock launcher ({args.stock}) and re-enabling packages on {tv_host}...")
     if is_windows():
         restore_script = cyt_tools / "restore.ps1"

@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">Oprindelig</string>
     <string name="fs_refract_hz_home_label">Opdatering — Dock og knapper</string>
     <string name="fs_refract_hz_modals_label">Opdatering — Vinduer og tilføjelser</string>
+    <string name="fs_refract_hz_behind_label">Opdatering — Dock bag menuer</string>
+    <string name="fs_refract_paused">Sat på pause</string>
     <string name="fs_refract_hz_basic_label">Opdatering — Basistilstand (uden optik)</string>
     <string name="fs_refract_reset">Nulstil standard</string>
     <string name="fs_default_screensaver">Standard pauseskærm (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">System-pauseskærm</string>
     <string name="fs_screensaver_mode_matcher">Altid Matcher</string>
     <string name="fs_screensaver_selected_ok">Pauseskærm: %1$s</string>
-    <string name="wallpaper_local_video">Lokale / USB-videoer</string>
+    <string name="wallpaper_local_video">Lokale &amp; USB-videoer</string>
     <string name="wallpaper_local_video_next">Næste lokale video</string>
     <string name="fs_local_videos">Lokale &amp; USB-videoer</string>
     <string name="fs_local_videos_browse">Gennemse</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">Foto gemt i Lokale fotos (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Dette foto er allerede gemt</string>
     <string name="wallpaper_picsum_save_error">Kunne ikke gemme foto</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Baggrundsbevægelse</string>
+    <string name="fs_media_delete_title">Slet fil?</string>
+    <string name="fs_media_delete_body">Vil du slette “%1$s” permanent fra lageret?</string>
+    <string name="fs_media_delete_btn">Slet</string>
+    <string name="fs_media_deleted_toast">Fil slettet</string>
+    <string name="fs_media_delete_failed">Filen kan ikke slettes (skrivebeskyttet lager)</string>
 </resources>

@@ -100,8 +100,24 @@ final class Motion {
     private Motion() {
     }
 
+    /**
+     * Safely updates spring stiffness &amp; damping without replacing an in-flight {@link SpringForce}
+     * (replacing a running spring resets {@code mFinalPosition} to UNSET and throws IllegalStateException
+     * on the next Choreographer frame).
+     */
+    static void configureSpring(SpringAnimation spring, float stiffness, float dampingRatio) {
+        if (spring == null) return;
+        SpringForce existing = spring.getSpring();
+        if (existing != null) {
+            existing.setStiffness(stiffness).setDampingRatio(dampingRatio);
+        } else {
+            if (spring.isRunning()) spring.cancel();
+            spring.setSpring(new SpringForce().setStiffness(stiffness).setDampingRatio(dampingRatio));
+        }
+    }
+
     static void reduce(SpringAnimation spring) {
-        spring.setSpring(new SpringForce().setStiffness(REDUCED_STIFFNESS).setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY));
+        configureSpring(spring, REDUCED_STIFFNESS, SpringForce.DAMPING_RATIO_NO_BOUNCY);
         spring.setMinimumVisibleChange(REDUCED_MIN_CHANGE);
     }
 
@@ -202,7 +218,7 @@ final class Motion {
         int panelW = panel.getWidth() > 0 ? panel.getWidth() : panel.getMeasuredWidth();
         int panelH = panel.getHeight() > 0 ? panel.getHeight() : panel.getMeasuredHeight();
         final long liveRefractIntervalMs = ExpressiveGlass.liveMotionRefractionIntervalMs(
-                panelW, panelH, dm.widthPixels, dm.heightPixels, false);
+                panelW, panelH, dm.widthPixels, dm.heightPixels, !allowHwLayer);
         if (useHwLayer) {
             if (entering && !liquidTargets.isEmpty()) {
                 ExpressiveGlass.setLiquidRestingCoords(liquidTargets, true);

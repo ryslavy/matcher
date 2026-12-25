@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/gallery/v1.2.2/00-matcher-banner.jpg" alt="Matcher — Liquid Glass Android TV Launcher" width="760" />
+  <img src="docs/gallery/v1.3.6/00-matcher-banner.jpg" alt="Matcher — Liquid Glass Android TV Launcher" width="760" />
 </p>
 
 # Matcher — Liquid Glass Android TV / Google TV Experience
@@ -40,7 +40,8 @@ Designed to run smoothly even on 2 GB RAM streaming boxes (reference device: **X
 
 ## Highlights & Features
 
-### 1. Real-Time Liquid Glass 2.0, 7-Style Glass Material System, Typography Engine & Live Video Glass (`v1.2.0` – `v1.3.5`)
+### 1. Real-Time Liquid Glass 2.0, 7-Style Glass Material System, Typography Engine & Live Video Glass (`v1.2.0` – `v1.3.6`)
+- **Unified Zero-Seam Liquid Glass Material, `0%–100%` Opacity Slider, Ken Burns Wallpaper Motion, Vertical Settings Sidebar & New Liquid Ribbon "M" Identity (`v1.3.6`):** Unified Liquid Glass 2.0 bezel↔interior compositing across all 6 glass styles, both *Home backdrop blur* modes, Dock, Top Pills, Media Mini-Player, nested context menus, external-app overlays, and all 9 modular add-ons (`GlassKit`) — eliminating transition seams, removing 3-shade Obsidian Dock banding, keeping `uSharp` crisp for sharp curved-bezel prism refraction everywhere, aligning `Clear` crystal clarity 1:1, and fixing ambient glow propagation in Media Mini-Player, Settings long-press context menus, and live toggles; upgraded **Glass opacity** to a smooth 21-stop **`0%–100%` slider (5% steps)** synced across Launcher and all 9 add-ons; added **Wallpaper motion** (gentle Ken Burns slow zoom & pan for static wallpapers on Home & Screensaver with zero-copy GPU live refraction, **Behind-menu refraction Hz** slider, and exact-frame pause/resume sync for both Ken Burns motion and Aerial/Local videos behind menus, add-ons, and Mini-Player focus glides); refreshed Matcher's app icon & TV banner to the new iOS-style **Liquid Glass Ribbon "M"** squircle; moved **Launcher Settings** navigation into a scrollable **left vertical sidebar**; overhauled **Local & USB photo/video** dialogs (zero edge clipping, right-side Delete button with confirmation, unified naming across 36 locales, Close button); and integrated 7 upstream CleanYourTV reliability fixes plus a full codebase stability/security/performance audit (`486/486` Launcher unit tests + Radio tests + `315/315` add-on locale validations).
 - **Language-Proof 2-Row Responsive Top Bar, Auto-Size Hero Titles & Universal Control Center Wallpaper/Video Skip (`v1.3.5`):** Rebuilt Home's top-bar layout solver (`computeSmartTopBarPlan`) into a 5-stage responsive layout that automatically stacks the date cleanly below the clock across the full header width whenever wide pills need room (eliminating `"MONDA…"` clipping and aligning `PM`/`|`/`date` on one baseline when inline), fits all 7 English wide pills in one sleek compact row, and **automatically wraps into 2 balanced right-aligned rows (`82 dp` tall ≤ `99.5 dp` left clock+date column = zero extra vertical height!)** for longer locales (`cs`, `de`, `fr`, `ru`, `el`, `pt`, etc.) and when the Media Vinyl pill appears — with full 2D D-pad navigation, dead-centered Vinyl (`26 dp`) & top-bar app icons in both 1-row and 2-row modes, and a strict No-Gibberish Invariant (never `"I…"`/`"R…"` stubs or empty wide boxes); added smooth **auto-size scaling for long Hero app & folder titles** above the Dock (`computeHeroTitleSp`, keeping short titles at `68 sp` while fitting long titles like *"Screen Recording App"* cleanly with zero `"…"` and zero vertical bounce); removed the intrusive `aerialQuickRow` strip from Control Center's tile grid and moved a **universal live-skip action** into Control Center's expandable **Settings** drawer supporting **Apple Aerial**, **Local/USB videos** (even advancing cleanly when a single file was picked if 2+ videos exist), **Picsum web photos**, **Local/USB photo galleries**, and multi-file themes without closing Control Center; and fixed `GlassView`'s focus ring freezing mid-glide when clicking top-bar pills with a mouse/air-mouse (`snapGlassToTarget`).
 - **Local & USB Video/Photo Wallpapers, Phone QR Media Manager, Universal Screensaver Picker, Bidirectional App Library Sorting, Recents Grid & 2-Row CC Header + VPN Icon (`v1.3.4`):** Added **Local & USB background videos** (`.mp4`/`.mov`/`.mkv`/`.webm`/`.m4v` with 4-state *Home & Screensaver / Home only / Screensaver only / Off* target) and **Local & USB photo wallpapers** (`.jpg`/`.png`/`.webp` with configurable `5 min – 24 h` rotation) alongside a **Phone QR Media Manager** (multi-photo gallery upload + 250 MB disk-streamed video upload with 150 MB TV free-space safety guard & 1-click Play/Use/Delete); upgraded **Default screensaver** into a universal `DreamService` picker that respects custom system screensavers on manual triggers; added bidirectional **A–Z ↔ Z–A** & **↓ Newest ↔ ↑ Oldest** sorting in App Library, optional **Grid** layout in Recents, a compact 2-row top-right Control Center shortcut grid (`2+2`/`2+3`/`3+3` beside the clock, fitting all 6 tiles & bottom actions without scrolling), customizable **VPN** placement & Round/Wide pill style in *Top bar & Control Center icons*, independent live **Liquid glass clock** toggle, live spinning Vinyl while the Mini-Player is open, and fixes for Home sharp corners (non-banner icons & folders), full `matcher-backup.json` restore (including 7-column layouts & Home visibility), Diagnostics 9-addon count, and Remote buttons focus ring.
 - **6-Column 16:9 App Library & Adaptive Folders, Standardized Home/CC Icons, Wallpaper-None Blur Fix & TCL Key Learning (`v1.3.3`):** Redesigned **App Library** (`AppLibraryDialog`) into a uniform **6-column 16:9 TV banner grid** (matching Home & Folders, with centered icon fallback on a dark gradient card for non-banner apps, sheen, 3D tilt, and wobbly `GlassView` focus ring) and upgraded **Folders** (`FolderDialog`) to an **adaptive 1–6 columns per row** 16:9 layout (larger cards & compact panel for 1–5 apps, capping at 6 apps/row to match App Library); unified left-to-right shortcut order across Home, Control Center, and Settings to **`Inputs → Wi-Fi → Discover → Recents → App library`** and brought live green/orange/red Wi-Fi status tinting to Control Center; added a 3-mode **Media mini-player** visibility option (*Playing & paused / Only while playing / Hidden*) in all 36 languages so paused background sessions (such as Spotify) can be hidden cleanly; fixed Home backdrop blur disappearing when Wallpaper is set to **None**; and merged **PR #7 (`@artlp`)** so TCL BT remote buttons sharing Linux `KEY_UNKNOWN` (`scanCode 240`) learn by keycode instead of colliding.
@@ -132,7 +133,7 @@ Matcher is packaged as an **overlay patch kit** built on top of upstream [**`Gat
 | **Safety rules, config switches & troubleshooting** | [`DOS-AND-DONTS.md`](https://github.com/Gathin23/cleanyourtv/blob/main/docs/DOS-AND-DONTS.md), [`switches.md`](https://github.com/Gathin23/cleanyourtv/blob/main/docs/switches.md), [`TROUBLESHOOTING.md`](https://github.com/Gathin23/cleanyourtv/blob/main/docs/TROUBLESHOOTING.md) |
 | **Matcher's Liquid Glass 2.0, Control Center, Folders, Discover, Camera PiP & add-on overrides** | [`patches/`](patches/) in this repository (applied automatically by `apply-setup.ps1`) |
 
-> **Reproducible builds:** `apply-setup.py` / `apply-setup.ps1` pin the verified upstream commit (`b3ba652f81ef752d45ac93a950dd9256a09b3ada`) by default so future upstream refactors will not break your build. To test against the latest upstream `main`, pass `--upstream-ref main` / `-UpstreamRef main`.
+> **Reproducible builds:** `apply-setup.py` / `apply-setup.ps1` pin the verified upstream commit (`e48b61303a96f5b1af30b9b879355d3d8863c72a`) by default so future upstream refactors will not break your build. To test against the latest upstream `main`, pass `--upstream-ref main` / `-UpstreamRef main`.
 
 ---
 
@@ -197,7 +198,7 @@ python3 apply-setup.py <TV_IP> --skip-debloat
 powershell -ExecutionPolicy Bypass -File .\apply-setup.ps1 -TvHost <TV_IP> -SkipDebloat
 ```
 
-**Option B — Xiaomi TV Box S 3rd Gen (`MiTV-AFMU0`) full debloat + launcher + 8 add-ons + theme:**
+**Option B — Xiaomi TV Box S 3rd Gen (`MiTV-AFMU0`) full debloat + launcher + 9 add-ons + theme:**
 ```bash
 # Linux / macOS / Windows (Python 3):
 python3 apply-setup.py <TV_IP>
@@ -260,7 +261,7 @@ matcher/
 ├── update.py / update.ps1 / update.sh         # Fast no-SDK binary installer/updater via GitHub Releases
 ├── switch-theme.py / switch-theme.ps1         # Switch themes while preserving dock & remote keys
 ├── restore-all.py / restore-all.ps1           # Safe rollback to stock Google TV launcher
-├── tools/validate-addon-locales.py            # Validator for all 8 add-ons x 32 locales
+├── tools/validate-addon-locales.py            # Validator for all 9 add-ons x 36 locales
 ├── my-debloat.txt                             # Reference safe debloat list (Xiaomi TV Box S 3rd Gen)
 ├── my-theme/                                  # Active theme config.json + seasonal/mood wallpapers
 ├── presets/xiaomi-tv-box-s-3rd-gen/           # Device preset (debloat list & remote keymap)
@@ -272,10 +273,10 @@ matcher/
 │   ├── gallery/v1.1.1/                        # Full 43-screen reference gallery (v1.1.1)
 │   └── README-cs.md                           # Czech user & remote-control manual
 └── patches/                                   # All launcher & add-on source/resource overrides
-    ├── *.java / *.xml                         # Launcher Java classes, layouts, drawables & 32-locale overlays
-    ├── *Test.java                             # 400 JVM unit tests (incl. 32-locale integrity, ADB safety & CPU stat tests)
+    ├── *.java / *.xml                         # Launcher Java classes, layouts, drawables & 36-locale overlays
+    ├── *Test.java                             # JVM unit test suites (incl. 36-locale integrity, ADB safety & Liquid Glass tests)
     ├── appletv-frosted-glass.patch            # Unified git diff against upstream cleanyourtv
-    └── addons/                                # GlassKit, manifests, styles & all 32 locales for 8 add-ons
+    └── addons/                                # GlassKit, manifests, styles & all 36 locales for 9 add-ons
 ```
 
 ---

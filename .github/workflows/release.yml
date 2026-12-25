@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release version tag (e.g. v1.2.1)'
+        description: 'Release version tag (e.g. v1.3.6)'
         required: true
-        default: 'v1.2.1'
+        default: 'v1.3.6'
       publish_release:
         description: 'Publish artifacts to GitHub Release'
         type: boolean
@@ -51,8 +51,9 @@ jobs:
           CLEAN_VER="${RAW_TAG#v}"
           IFS='.' read -r MAJ MIN PAT <<< "${CLEAN_VER%%-*}"
           MAJ="${MAJ:-1}"; MIN="${MIN:-0}"; PAT="${PAT:-0}"
-          VER_CODE=$((MAJ * 10000 + MIN * 100 + PAT * 10))
-          if [ "$VER_CODE" -lt 120 ]; then VER_CODE=120; fi
+          # Base-10 parsing (avoids octal failure on .08/.09) & collision-free up to 99 minor / 99 patch
+          VER_CODE=$((10#$MAJ * 100000 + 10#$MIN * 1000 + 10#$PAT * 10))
+          if [ "$VER_CODE" -lt 103060 ]; then VER_CODE=103060; fi
           echo "tag=v${CLEAN_VER}" >> "$GITHUB_OUTPUT"
           echo "version=${CLEAN_VER}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VER_CODE}" >> "$GITHUB_OUTPUT"
@@ -110,6 +111,7 @@ jobs:
           cp -f patches/ic_launcher.jpg "$L/main/res/mipmap-xhdpi/ic_launcher.jpg"
           cp -f patches/ic_launcher_fg.jpg "$L/main/res/drawable-nodpi/ic_launcher_fg.jpg"
           cp -f patches/banner.jpg "$L/main/res/drawable-nodpi/banner.jpg"
+          cp -f patches/ic_matcher_squircle.png "$L/main/res/drawable-nodpi/ic_matcher_squircle.png"
           cp -f patches/adaptive_ic_launcher.xml "$L/main/res/mipmap-anydpi-v26/ic_launcher.xml"
           for ly in activity_main.xml activity_launcher_settings.xml activity_quick_settings.xml dialog_card_prompt.xml item_app.xml popup_cards.xml popup_inputs.xml dream_clock.xml; do
             cp -f "patches/$ly" "$L/main/res/layout/$ly"
@@ -132,17 +134,23 @@ jobs:
             cp -rf patches/addons/* cleanyourtv/addons/
           fi
 
-      - name: Validate All 9 Add-on 32-Locale Resources
+      - name: Validate All 9 Add-on 36-Locale Resources
         run: |
           python3 tools/validate-addon-locales.py --merged-only --upstream-addons cleanyourtv/addons
 
-      - name: Run Launcher Unit Tests (incl. 31-Locale Validator)
+      - name: Run Launcher Unit Tests (incl. 36-Locale Validator)
         run: |
           cd cleanyourtv/launcher
           chmod +x gradlew
           ./gradlew testReleaseUnitTest --no-daemon --console=plain \
             -PmatcherVersion="${{ steps.ver.outputs.version }}" \
             -PmatcherVersionCode="${{ steps.ver.outputs.version_code }}"
+
+      - name: Run Radio Add-on Unit Tests
+        run: |
+          cd cleanyourtv/addons/radio
+          chmod +x gradlew
+          ./gradlew testReleaseUnitTest --no-daemon --console=plain
 
       - name: Build Universal Launcher APK & All 9 Add-on APKs
         env:
@@ -207,6 +215,16 @@ jobs:
             fi
           done
           rm -f dist/*.idsig
+
+          # 3. Verify every built APK signature (v1+v2+v3 when release-signed)
+          for apk in dist/*.apk; do
+            echo "Verifying APK signature: $apk"
+            if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+              "$APKSIGNER" verify --min-sdk-version 21 --verbose "$apk"
+            else
+              "$APKSIGNER" verify "$apk"
+            fi
+          done
 
       - name: Generate manifest.json and SHA256SUMS.txt
         env:

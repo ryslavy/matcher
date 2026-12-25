@@ -35,15 +35,14 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final int dockSize;
     private final float density;
     private final Paint backdropPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint crystalSharpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint heroPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint ambientPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shadowPunch = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint outerContrast = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
-    @Nullable
-    private Paint noise;
     private final RectF rect = new RectF();
     private final RectF shadowRect = new RectF();
     private final Rect gridOffset = new Rect();
@@ -63,6 +62,10 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     @Nullable
     private BitmapShader cachedBackdropShader;
     @Nullable
+    private Bitmap cachedSharpBmp;
+    @Nullable
+    private BitmapShader cachedSharpShader;
+    @Nullable
     private Bitmap cachedHeroBmp;
     @Nullable
     private BitmapShader cachedHeroShader;
@@ -73,10 +76,14 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private int cachedAmbientFilterRgb = -1;
     @Nullable
     private PorterDuffColorFilter cachedAmbientFilter;
+    private int lastBackdropFilterStyle = -1;
+    private int lastBackdropFilterOpacity = -1;
+    @Nullable
+    private android.graphics.ColorFilter cachedBackdropFilter;
     @Nullable
     private RuntimeShader dockLiquidShader;
     private boolean dockLiquidFailed;
-    private int boundBackdropVersion = -1;
+    private long boundBackdropKey = -1L;
     private int lastRimSeed = -1;
     private float cachedRimR = 1f, cachedRimG = 1f, cachedRimB = 1f;
     private final Paint dockLiquidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -98,9 +105,12 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private int shaderStyle = -1;
     private int shaderOpacity = -1;
     private boolean cachedFrostedFill = true;
+    private boolean cachedDockFrostedFill = true;
+    private int cachedTintTopArgb;
+    private int cachedTintBotArgb;
     private int opacity = 100;
     private float cachedRadius = -1f;
-    private LinearGradient bandShader, sheenShader, edgeShader;
+    private LinearGradient bandShader, edgeShader;
     private final Matrix shaderMatrix = new Matrix();
     private final Paint overlayBmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF overlayDst = new RectF();
@@ -119,7 +129,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private int cachedDockW = -1, cachedDockH = -1, cachedDockPad;
     private int cachedScreenX = Integer.MIN_VALUE, cachedScreenY = Integer.MIN_VALUE;
     private float cachedDockRadius = -1f;
-    private int cachedBgVersion = -1, cachedDockSeed = -1, cachedDockStyle = -1, cachedDockOpacity = -1;
+    private long cachedBgKey = -1L;
+    private int cachedDockSeed = -1, cachedDockStyle = -1, cachedDockOpacity = -1;
     private boolean cachedOpticalMode;
     @Nullable
     private Bitmap cachedBlurRef;
@@ -161,7 +172,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         this.evenPadding = evenPadding;
         this.bandVisible = bandVisible;
         this.translucent = translucent;
-        this.opacity = Math.max(30, Math.min(100, opacity));
+        this.opacity = Math.max(0, Math.min(100, opacity));
         band.setColor(translucent ? 0x8C121014 : (Math.round(this.opacity * 2.55f) << 24) | 0x141416);
         outerContrast.setStyle(Paint.Style.STROKE);
         outerContrast.setStrokeWidth(0.85f * density);
@@ -221,7 +232,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
 
     /** Updates dock band opacity live in-place for both plain and Liquid Glass docks (Tier 1 hot reload). */
     void setOpacity(int opacity) {
-        int clamped = Math.max(30, Math.min(100, opacity));
+        int clamped = Math.max(0, Math.min(100, opacity));
         this.opacity = clamped;
         if (!translucent && !lightGlass) {
             band.setColor((Math.round(clamped * 2.55f) << 24) | 0x141416);
@@ -305,13 +316,16 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         shaderW = shaderH = shaderSeed = shaderStyle = shaderOpacity = -1;
         cachedBackdropBmp = null;
         cachedBackdropShader = null;
+        cachedSharpBmp = null;
+        cachedSharpShader = null;
         cachedHeroBmp = null;
         cachedHeroShader = null;
         cachedAmbientBmp = null;
         cachedAmbientShader = null;
         cachedAmbientFilterRgb = -1;
         cachedAmbientFilter = null;
-        cachedDockW = cachedDockH = cachedBgVersion = cachedDockSeed = cachedDockStyle = cachedDockOpacity = -1;
+        cachedBgKey = -1L;
+        cachedDockW = cachedDockH = cachedDockSeed = cachedDockStyle = cachedDockOpacity = -1;
         cachedBlurRef = null;
         if (backdropView != null) {
             backdropView.setLayerType(View.LAYER_TYPE_NONE, null);
@@ -648,16 +662,18 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
 
         Bitmap blurred = wallpaperPlayer != null ? wallpaperPlayer.blurred() : null;
         ExpressiveGlass.RefractionBackdrop bg = ExpressiveGlass.homeWallpaperRefraction();
-        int bgVer = bg != null ? bg.version : -1;
+        long bgKey = bg != null ? bg.shaderStateKey() : -1L;
         int style = ExpressiveGlass.glassStyle();
         boolean optical = ExpressiveGlass.isHomeLiquidOpticsEnabled();
+        boolean frosted = ExpressiveGlass.isGlassFrostedFillEnabled();
 
         boolean wasVisible = backdropView.getVisibility() == View.VISIBLE;
         boolean dirty = !wasVisible || rw != cachedDockW || rh != cachedDockH || pad != cachedDockPad
                 || scrX != cachedScreenX || scrY != cachedScreenY
                 || Math.abs(radius - cachedDockRadius) > 0.25f
                 || seed != cachedDockSeed || style != cachedDockStyle || opacity != cachedDockOpacity
-                || optical != cachedOpticalMode || bgVer != cachedBgVersion || blurred != cachedBlurRef;
+                || optical != cachedOpticalMode || frosted != cachedDockFrostedFill
+                || bgKey != cachedBgKey || blurred != cachedBlurRef;
 
         if (dirty) {
             cachedDockW = rw;
@@ -670,7 +686,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             cachedDockStyle = style;
             cachedDockOpacity = opacity;
             cachedOpticalMode = optical;
-            cachedBgVersion = bgVer;
+            cachedDockFrostedFill = frosted;
+            cachedBgKey = bgKey;
             cachedBlurRef = blurred;
             if (!wasVisible) {
                 backdropView.setVisibility(View.VISIBLE);
@@ -709,7 +726,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             cachedDockStyle = style;
             cachedDockOpacity = opacity;
             cachedOpticalMode = ExpressiveGlass.isHomeLiquidOpticsEnabled();
-            cachedBgVersion = bg != null ? bg.version : -1;
+            cachedBgKey = bg != null ? bg.shaderStateKey() : -1L;
             cachedBlurRef = blurred;
 
             int pad = cachedDockPad;
@@ -766,12 +783,17 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             int[] glassCols = ExpressiveGlass.isGlassFrostedFillEnabled()
                     ? ExpressiveGlass.dockGlassColors(style, seed, opacity)
                     : ExpressiveGlass.solidOrClearSurfaceColors(style, seed, opacity);
-            float shadowScale = 0.55f + 0.45f * ((Math.max(30, Math.min(100, opacity)) - 30f) / 70f);
+            int clampedOp = Math.max(0, Math.min(100, opacity));
+            float opFrac = clampedOp / 100f;
+            float shadowScale = 0.15f + 0.85f * opFrac;
             int bounce = ExpressiveGlass.tonalRimTint(seed);
             int caustic = style == ExpressiveGlass.STYLE_OBSIDIAN ? 0x0C
                     : (style == ExpressiveGlass.STYLE_FROST ? 0x28
                     : (style == ExpressiveGlass.STYLE_LIQUID_CLEAR ? 0x1E : 0x16));
-            int topWithCaustic = blendOverWhite(glassCols[0], Math.max(6, Math.round(caustic * shadowScale)));
+            int scaledCaustic = clampedOp == 0 ? 0 : Math.max(2, Math.round(caustic * opFrac));
+            int topWithCaustic = scaledCaustic > 0 ? blendOverWhite(glassCols[0], scaledCaustic) : glassCols[0];
+            cachedTintTopArgb = topWithCaustic;
+            cachedTintBotArgb = glassCols[2];
             int stop22 = lerpArgb(glassCols[0], glassCols[1], 0.22f / 0.48f);
             bandShader = new LinearGradient(0f, 0f, 0f, rh,
                     new int[]{topWithCaustic, stop22, glassCols[1], glassCols[2]},
@@ -792,8 +814,10 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             shaderMatrix.setTranslate(pad, pad);
             bandShader.setLocalMatrix(shaderMatrix);
             edgeShader.setLocalMatrix(shaderMatrix);
+            band.setAlpha(255);
             band.setDither(true);
             band.setShader(bandShader);
+            edge.setAlpha(255);
             edge.setDither(true);
             edge.setShader(edgeShader);
 
@@ -807,6 +831,9 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             shadowRect.set(local);
             shadowRect.offset(0, 2f * density);
             oc.drawRoundRect(shadowRect, radius, radius, shadow);
+            // Keep drop-shadow strictly outside the Dock glass body so light/clear interiors never turn gray.
+            shadowPunch.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+            oc.drawRoundRect(local, radius, radius, shadowPunch);
 
             oc.drawRoundRect(local, radius, radius, band);
             bmp.prepareToDraw();
@@ -885,7 +912,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         }
 
         // Layer 1: Smooth Material 3 Expressive frosted wallpaper across the Dock interior (cached in VRAM).
-        float zoom = ExpressiveGlass.REFRACTION_ZOOM;
+        // When Liquid Glass optics are enabled, keep 1:1 coordinate alignment with LIQUID_GLASS_PANEL_AGSL (no zoom jump).
+        float zoom = ExpressiveGlass.isHomeLiquidOpticsEnabled() ? 1.0f : ExpressiveGlass.REFRACTION_ZOOM;
         if (blurred != cachedBackdropBmp || cachedBackdropShader == null) {
             cachedBackdropBmp = blurred;
             cachedBackdropShader = new BitmapShader(blurred, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -897,11 +925,47 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         }
         shaderMatrix.reset();
         shaderMatrix.setScale(rootW / (float) blurred.getWidth(), rootH / (float) blurred.getHeight());
+        ExpressiveGlass.applyHomeWallpaperMotionToMatrix(shaderMatrix, rootW, rootH);
         shaderMatrix.postTranslate(-offX, -offY);
         shaderMatrix.postScale(zoom, zoom, targetRect.centerX(), targetRect.centerY());
         cachedBackdropShader.setLocalMatrix(shaderMatrix);
-        backdropPaint.setAlpha(ExpressiveGlass.dockBackdropAlpha(opacity));
+        int curStyle = ExpressiveGlass.glassStyle();
+        if (curStyle != lastBackdropFilterStyle || opacity != lastBackdropFilterOpacity) {
+            lastBackdropFilterStyle = curStyle;
+            lastBackdropFilterOpacity = opacity;
+            cachedBackdropFilter = ExpressiveGlass.createBackdropFilter(curStyle, opacity);
+        }
+        backdropPaint.setColorFilter(ExpressiveGlass.isHomeLiquidOpticsEnabled() ? cachedBackdropFilter : null);
+        // Full opaque frosted wallpaper behind Dock band (unified with Top Pills & Panels; opacity slider scales band tint).
+        backdropPaint.setAlpha(255);
         c.drawRoundRect(targetRect, radius, radius, backdropPaint);
+
+        // Matched STYLE_CLEAR crystal pass (1:1 with PanelDrawable & FrostedPillDrawable): blends proportional
+        // crisp wallpaper into the frosted interior so STYLE_CLEAR stays translucent with zero bezel-to-interior seam.
+        int sharpCrystalAlpha = ExpressiveGlass.isHomeLiquidOpticsEnabled()
+                ? ExpressiveGlass.panelInteriorSharpAlpha(curStyle, opacity, false) : 0;
+        if (sharpCrystalAlpha > 0) {
+            ExpressiveGlass.RefractionBackdrop bg = ExpressiveGlass.homeWallpaperRefraction();
+            if (bg != null && !bg.sharp.isRecycled() && bg.sharp.getWidth() > 0 && bg.sharp.getHeight() > 0) {
+                if (bg.sharp != cachedSharpBmp || cachedSharpShader == null) {
+                    cachedSharpBmp = bg.sharp;
+                    cachedSharpShader = new BitmapShader(bg.sharp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        cachedSharpShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                    }
+                    crystalSharpPaint.setDither(true);
+                    crystalSharpPaint.setShader(cachedSharpShader);
+                }
+                shaderMatrix.reset();
+                shaderMatrix.setScale(rootW / (float) bg.sharp.getWidth(), rootH / (float) bg.sharp.getHeight());
+                ExpressiveGlass.applyHomeWallpaperMotionToMatrix(shaderMatrix, rootW, rootH);
+                shaderMatrix.postTranslate(-offX, -offY);
+                cachedSharpShader.setLocalMatrix(shaderMatrix);
+                crystalSharpPaint.setColorFilter(cachedBackdropFilter);
+                crystalSharpPaint.setAlpha(sharpCrystalAlpha);
+                c.drawRoundRect(targetRect, radius, radius, crystalSharpPaint);
+            }
+        }
     }
 
     private void drawHeroAndAmbientOverlay(Canvas c, @Nullable RecyclerView parent, RectF targetRect, float radius,
@@ -998,12 +1062,15 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
 
     private boolean drawDockLiquidPass(Canvas c, RectF targetRect, float radius,
                                        float screenOriginX, float screenOriginY, boolean interiorFill) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || dockLiquidFailed) return false;
+        if (!ExpressiveGlass.isHomeLiquidOpticsEnabled()
+                || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || dockLiquidFailed) {
+            return false;
+        }
         ExpressiveGlass.RefractionBackdrop bg = ExpressiveGlass.homeWallpaperRefraction();
         if (bg == null) return false;
         if (dockLiquidShader == null) {
             dockLiquidShader = ExpressiveGlass.acquireLiquidShader();
-            boundBackdropVersion = -1;
+            boundBackdropKey = -1L;
             if (dockLiquidShader == null) {
                 dockLiquidFailed = true;
                 return false;
@@ -1012,6 +1079,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         float w = targetRect.width(), h = targetRect.height();
         boolean optical = ExpressiveGlass.isHomeLiquidOpticsEnabled();
         boolean crystal = ExpressiveGlass.isLiquidClear();
+        boolean frostedFill = ExpressiveGlass.isGlassFrostedFillEnabled();
         float bezel = Math.min((optical ? 27.5f : 18.5f) * density, Math.min(w, h) * 0.27f);
         float refract = Math.min((optical ? 48f : 29f) * density, bezel * 1.90f);
         int seed = ExpressiveGlass.dynamicSeedRgb();
@@ -1023,10 +1091,11 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             lastRimSeed = seed;
         }
 
-        if (boundBackdropVersion != bg.version) {
+        long bgKey = bg.shaderStateKey();
+        if (boundBackdropKey != bgKey) {
             dockLiquidShader.setInputShader("uSharp", bg.sharpShader);
             dockLiquidShader.setInputShader("uBlur", bg.blurShader);
-            boundBackdropVersion = bg.version;
+            boundBackdropKey = bgKey;
         }
         dockLiquidShader.setFloatUniform("uPanelSize", w, h);
         dockLiquidShader.setFloatUniform("uScreenOrigin", screenOriginX, screenOriginY);
@@ -1035,14 +1104,31 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         dockLiquidShader.setFloatUniform("uBezel", bezel);
         dockLiquidShader.setFloatUniform("uRefract", refract);
         dockLiquidShader.setFloatUniform("uChromatic", (optical ? 4.2f : 2.2f) * density);
+        int curStyle = ExpressiveGlass.glassStyle();
+        int sharpCrystalAlpha = (frostedFill && optical && !crystal)
+                ? ExpressiveGlass.panelInteriorSharpAlpha(curStyle, opacity, false) : 0;
+        float frostedInterior = !frostedFill ? 0.0f
+                : (crystal ? -1.0f : (sharpCrystalAlpha > 0 ? (1.0f - sharpCrystalAlpha / 255f) : 1.0f));
         dockLiquidShader.setFloatUniform("uEdgeClarity",
-                interiorFill ? 0.0f : (optical ? (crystal ? 0.84f : 0.88f) : 0.16f));
+                interiorFill ? 0.0f : (optical ? (crystal ? 0.84f : 0.90f) : 0.16f));
         dockLiquidShader.setFloatUniform("uInteriorFill", interiorFill ? 2.0f : 0.0f);
         dockLiquidShader.setFloatUniform("uLiquidMode", optical ? 1.0f : 0.0f);
         dockLiquidShader.setFloatUniform("uCrystalSurface", crystal ? 1.0f : 0.0f);
         dockLiquidShader.setFloatUniform("uSurfaceLight", ExpressiveGlass.isLightGlass() ? 1.0f : 0.0f);
-        dockLiquidShader.setFloatUniform("uInteriorDim", ExpressiveGlass.interiorDimForStyle(ExpressiveGlass.glassStyle()));
+        dockLiquidShader.setFloatUniform("uInteriorDim",
+                ExpressiveGlass.interiorDimForStyle(curStyle, opacity));
         dockLiquidShader.setFloatUniform("uRimTint", cachedRimR, cachedRimG, cachedRimB);
+        dockLiquidShader.setFloatUniform("uTintTop",
+                ((cachedTintTopArgb >> 16) & 0xFF) / 255f,
+                ((cachedTintTopArgb >> 8) & 0xFF) / 255f,
+                (cachedTintTopArgb & 0xFF) / 255f,
+                ((cachedTintTopArgb >>> 24) & 0xFF) / 255f);
+        dockLiquidShader.setFloatUniform("uTintBot",
+                ((cachedTintBotArgb >> 16) & 0xFF) / 255f,
+                ((cachedTintBotArgb >> 8) & 0xFF) / 255f,
+                (cachedTintBotArgb & 0xFF) / 255f,
+                ((cachedTintBotArgb >>> 24) & 0xFF) / 255f);
+        dockLiquidShader.setFloatUniform("uFrostedInterior", frostedInterior);
         dockLiquidShader.setFloatUniform("uWobble", interiorFill ? 0.0f : rippleWobble);
         dockLiquidShader.setFloatUniform("uPhase", interiorFill ? 0.0f : ripplePhase);
 
@@ -1050,7 +1136,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         c.translate(targetRect.left, targetRect.top);
         dockLiquidPaint.setShader(null);
         dockLiquidPaint.setShader(dockLiquidShader);
-        dockLiquidPaint.setAlpha(interiorFill ? ExpressiveGlass.dockBackdropAlpha(opacity) : 255);
+        dockLiquidPaint.setAlpha(255);
         if (interiorFill) {
             c.drawRect(0f, 0f, w, h, dockLiquidPaint);
         } else {

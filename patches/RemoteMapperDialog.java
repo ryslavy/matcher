@@ -99,7 +99,7 @@ final class RemoteMapperDialog {
         box.setClipChildren(false);
         box.setClipToPadding(false);
         box.setPadding(dp(22), dp(18), dp(22), dp(16));
-        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
 
         titleView = new TextView(activity);
         titleView.setTextColor(Color.WHITE);

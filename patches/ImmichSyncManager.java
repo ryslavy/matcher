@@ -124,7 +124,7 @@ final class ImmichSyncManager {
         final String baseUrl = trimSlash(FeaturePrefs.immichUrl(ctx));
         final String apiKey = FeaturePrefs.immichKey(ctx);
         if (!FeaturePrefs.isAllowedServerUrl(baseUrl) || apiKey.isEmpty()) {
-            MAIN.post(() -> cb.onAlbums(Collections.emptyList(), "Immich není nakonfigurován"));
+            MAIN.post(() -> cb.onAlbums(Collections.emptyList(), "Immich is not configured"));
             return;
         }
         IO.execute(() -> {
@@ -156,7 +156,7 @@ final class ImmichSyncManager {
         final String baseUrl = trimSlash(FeaturePrefs.immichUrl(app));
         final String apiKey = FeaturePrefs.immichKey(app);
         if (!FeaturePrefs.isAllowedServerUrl(baseUrl) || apiKey.isEmpty()) {
-            if (cb != null) MAIN.post(() -> cb.onComplete(0, 0, "Immich není nakonfigurován"));
+            if (cb != null) MAIN.post(() -> cb.onComplete(0, 0, "Immich is not configured"));
             return;
         }
         syncing = true;
@@ -165,8 +165,8 @@ final class ImmichSyncManager {
             String err = null;
             try {
                 added = runSync(app, baseUrl, apiKey);
-            } catch (Exception e) {
-                err = e.getMessage();
+            } catch (Exception | OutOfMemoryError e) {
+                err = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 Log.w(TAG, "Immich sync failed: " + err);
             } finally {
                 syncing = false;
@@ -241,7 +241,12 @@ final class ImmichSyncManager {
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inSampleSize = sample;
         opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
-        Bitmap bmp = BitmapFactory.decodeFile(src.getPath(), opts);
+        Bitmap bmp;
+        try {
+            bmp = BitmapFactory.decodeFile(src.getPath(), opts);
+        } catch (OutOfMemoryError oom) {
+            return false;
+        }
         if (bmp == null) return false;
         File outTmp = new File(dst.getPath() + ".part");
         try (FileOutputStream fos = new FileOutputStream(outTmp)) {

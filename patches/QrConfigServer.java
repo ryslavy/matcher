@@ -317,13 +317,7 @@ final class QrConfigServer {
         int len = contentLength(head);
         if (len <= 0 || len > MAX_WALLPAPER_BYTES) {
             respond(out, "413 Payload Too Large", "text/plain; charset=utf-8",
-                    "Image must be between 1 B and 10 MB.".getBytes(StandardCharsets.UTF_8));
-            return;
-        }
-        byte[] img = readBody(in, len, MAX_WALLPAPER_BYTES, deadline);
-        if (img == null || !isValidImageMagic(img)) {
-            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
-                    "Unsupported image format (use JPG, PNG, or WebP).".getBytes(StandardCharsets.UTF_8));
+                    "Image must be between 1 B and 15 MB.".getBytes(StandardCharsets.UTF_8));
             return;
         }
         File dir = Config.dir(appCtx);
@@ -332,11 +326,33 @@ final class QrConfigServer {
                     "External storage unavailable.".getBytes(StandardCharsets.UTF_8));
             return;
         }
+        long usable = dir.getUsableSpace();
+        if (usable > 0 && usable - len < MIN_FREE_STORAGE_RESERVE) {
+            respond(out, "507 Insufficient Storage", "text/plain; charset=utf-8",
+                    "Not enough free storage on TV (keeps 150 MB reserve).".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
         File dst = new File(dir, Config.WALLPAPER_NAME);
         File tmp = new File(dir, Config.WALLPAPER_NAME + ".tmp");
-        try (FileOutputStream fos = new FileOutputStream(tmp)) {
-            fos.write(img);
-            fos.getFD().sync();
+        boolean streamed = streamBodyToFile(in, tmp, len, MAX_WALLPAPER_BYTES, deadline);
+        if (!streamed) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Upload interrupted or timed out.".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        byte[] magic = new byte[16];
+        int magicRead = 0;
+        try (FileInputStream fis = new FileInputStream(tmp)) {
+            magicRead = fis.read(magic);
+        }
+        if (magicRead < 12 || !isValidImageMagic(magic)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            respond(out, "400 Bad Request", "text/plain; charset=utf-8",
+                    "Unsupported image format (use JPG, PNG, or WebP).".getBytes(StandardCharsets.UTF_8));
+            return;
         }
         if (dst.exists()) //noinspection ResultOfMethodCallIgnored
             dst.delete();
@@ -356,7 +372,7 @@ final class QrConfigServer {
         Config.invalidateCache();
         FeaturePrefs.bumpRevision(appCtx);
         MainActivity.requestGracefulReload(appCtx, false);
-        String msg = "Wallpaper updated (" + (img.length / 1024) + " KB)";
+        String msg = "Wallpaper updated (" + (dst.length() / 1024) + " KB)";
         respond(out, "200 OK", "text/plain; charset=utf-8", msg.getBytes(StandardCharsets.UTF_8));
         listener.onSaved(msg);
     }
@@ -660,6 +676,12 @@ final class QrConfigServer {
                     "External storage unavailable.".getBytes(StandardCharsets.UTF_8));
             return;
         }
+        long usable = dir.getUsableSpace();
+        if (usable > 0 && usable - len < MIN_FREE_STORAGE_RESERVE) {
+            respond(out, "507 Insufficient Storage", "text/plain; charset=utf-8",
+                    "Not enough free storage on TV (keeps 150 MB reserve).".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
         String rawName = headerValue(head, "X-Font-Filename");
         try {
             if (!rawName.isEmpty()) rawName = URLDecoder.decode(rawName, "UTF-8");
@@ -877,8 +899,12 @@ final class QrConfigServer {
     private String testServiceConnection(String service, String rawUrl, String rawToken) {
         switch (service) {
             case "ha": {
-                String url = rawUrl.isEmpty() ? FeaturePrefs.homeAssistantUrl(appCtx) : rawUrl;
-                String tok = rawToken.isEmpty() ? FeaturePrefs.homeAssistantToken(appCtx) : rawToken;
+                String savedUrl = FeaturePrefs.homeAssistantUrl(appCtx);
+                String url = rawUrl.isEmpty() ? savedUrl : rawUrl;
+                boolean canReuseToken = rawUrl.isEmpty() || sameOrigin(rawUrl, savedUrl);
+                String tok = rawToken.isEmpty()
+                        ? (canReuseToken ? FeaturePrefs.homeAssistantToken(appCtx) : "")
+                        : rawToken;
                 if (url.isEmpty()) return "Enter Home Assistant URL first.";
                 if (!FeaturePrefs.isAllowedServerUrl(url)) return "Invalid URL (HTTPS or private LAN HTTP only).";
                 if (tok.isEmpty()) return "Enter Long-Lived Access Token first.";
@@ -886,8 +912,12 @@ final class QrConfigServer {
                 return probeHttp(endpoint, "Authorization", "Bearer " + tok, "Home Assistant");
             }
             case "immich": {
-                String url = rawUrl.isEmpty() ? FeaturePrefs.immichUrl(appCtx) : rawUrl;
-                String key = rawToken.isEmpty() ? FeaturePrefs.immichKey(appCtx) : rawToken;
+                String savedUrl = FeaturePrefs.immichUrl(appCtx);
+                String url = rawUrl.isEmpty() ? savedUrl : rawUrl;
+                boolean canReuseToken = rawUrl.isEmpty() || sameOrigin(rawUrl, savedUrl);
+                String key = rawToken.isEmpty()
+                        ? (canReuseToken ? FeaturePrefs.immichKey(appCtx) : "")
+                        : rawToken;
                 if (url.isEmpty()) return "Enter Immich URL first.";
                 if (!FeaturePrefs.isAllowedServerUrl(url)) return "Invalid URL (HTTPS or private LAN HTTP only).";
                 if (key.isEmpty()) return "Enter Immich API key first.";
@@ -895,8 +925,12 @@ final class QrConfigServer {
                 return probeHttp(endpoint, "x-api-key", key, "Immich");
             }
             case "plex": {
-                String url = rawUrl.isEmpty() ? FeaturePrefs.plexUrl(appCtx) : rawUrl;
-                String tok = rawToken.isEmpty() ? FeaturePrefs.plexToken(appCtx) : rawToken;
+                String savedUrl = FeaturePrefs.plexUrl(appCtx);
+                String url = rawUrl.isEmpty() ? savedUrl : rawUrl;
+                boolean canReuseToken = rawUrl.isEmpty() || sameOrigin(rawUrl, savedUrl);
+                String tok = rawToken.isEmpty()
+                        ? (canReuseToken ? FeaturePrefs.plexToken(appCtx) : "")
+                        : rawToken;
                 if (url.isEmpty()) return "Enter Plex URL first.";
                 if (!FeaturePrefs.isAllowedServerUrl(url)) return "Invalid URL (HTTPS or private LAN HTTP only).";
                 String endpoint = stripTrailingSlash(url) + (tok.isEmpty() ? "/identity" : "/library/sections");
@@ -917,6 +951,25 @@ final class QrConfigServer {
         }
     }
 
+    static boolean sameOrigin(@Nullable String a, @Nullable String b) {
+        if (a == null || b == null || a.trim().isEmpty() || b.trim().isEmpty()) return false;
+        try {
+            java.net.URI ua = java.net.URI.create(a.trim());
+            java.net.URI ub = java.net.URI.create(b.trim());
+            String sa = ua.getScheme();
+            String sb = ub.getScheme();
+            String ha = ua.getHost();
+            String hb = ub.getHost();
+            if (sa == null || sb == null || ha == null || hb == null) return false;
+            if (!sa.equalsIgnoreCase(sb) || !ha.equalsIgnoreCase(hb)) return false;
+            int pa = ua.getPort() != -1 ? ua.getPort() : ("https".equalsIgnoreCase(sa) ? 443 : 80);
+            int pb = ub.getPort() != -1 ? ub.getPort() : ("https".equalsIgnoreCase(sb) ? 443 : 80);
+            return pa == pb;
+        } catch (IllegalArgumentException ignored) {
+            return false;
+        }
+    }
+
     private static String probeHttp(String endpoint, @Nullable String headerName,
                                     @Nullable String headerVal, String label) {
         java.net.HttpURLConnection conn = null;
@@ -924,7 +977,7 @@ final class QrConfigServer {
             conn = (java.net.HttpURLConnection) new java.net.URL(endpoint).openConnection();
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(6000);
-            conn.setInstanceFollowRedirects(true);
+            conn.setInstanceFollowRedirects(false);
             conn.setRequestProperty("Accept", "application/json");
             if (headerName != null && headerVal != null) {
                 conn.setRequestProperty(headerName, headerVal);
@@ -932,6 +985,9 @@ final class QrConfigServer {
             int code = conn.getResponseCode();
             if (code >= 200 && code < 300) {
                 return "OK \u2014 " + label + " reachable (HTTP " + code + ")";
+            }
+            if (code >= 300 && code < 400) {
+                return "HTTP " + code + " \u2014 Redirect not followed for security (" + label + ")";
             }
             if (code == 401 || code == 403) {
                 return "HTTP " + code + " \u2014 Check API key / token for " + label;

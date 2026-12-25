@@ -156,4 +156,81 @@ public class ReliabilityAndBackupTest {
         // Nothing pending -> false
         assertFalse(FeaturePrefs.computePendingUpdate(false, "v1.2.5", "1.2.5", 0));
     }
+
+    @Test
+    public void qrConfigServerSameOriginGuardPreventsCredentialLeak() {
+        assertTrue(QrConfigServer.sameOrigin("http://192.168.1.5:8123/api/states", "http://192.168.1.5:8123/api/other"));
+        assertTrue(QrConfigServer.sameOrigin("https://ha.local/a", "https://ha.local:443/b"));
+        assertTrue(QrConfigServer.sameOrigin("http://ha.local/a", "http://ha.local:80/b"));
+        assertFalse(QrConfigServer.sameOrigin("https://ha.local/a", "http://ha.local/a"));
+        assertFalse(QrConfigServer.sameOrigin("http://192.168.1.5:8123/a", "http://192.168.1.6:8123/a"));
+        assertFalse(QrConfigServer.sameOrigin("http://192.168.1.5:8123/a", "http://192.168.1.5:8124/a"));
+        assertFalse(QrConfigServer.sameOrigin(null, "http://192.168.1.5:8123/a"));
+    }
+
+    @Test
+    public void selfUpdaterRejectsTraversalUrlsAndLiteralNullSha256() {
+        assertTrue(SelfUpdater.isValidReleaseAssetUrl("ryslavy/matcher",
+                "https://github.com/ryslavy/matcher/releases/download/v1.3.6/matcher-launcher-v1.3.6.apk", ".apk"));
+        assertFalse("Must reject path traversal", SelfUpdater.isValidReleaseAssetUrl("ryslavy/matcher",
+                "https://github.com/ryslavy/matcher/releases/download/../../evil/a.apk", ".apk"));
+        assertFalse("Must reject userinfo '@' spoofing", SelfUpdater.isValidReleaseAssetUrl("ryslavy/matcher",
+                "https://github.com/ryslavy/matcher/releases/download/@evil.com/a.apk", ".apk"));
+        assertFalse("Must reject backslash", SelfUpdater.isValidReleaseAssetUrl("ryslavy/matcher",
+                "https://github.com/ryslavy/matcher/releases/download\\evil/a.apk", ".apk"));
+        assertFalse("Must reject untrusted host", SelfUpdater.isValidReleaseAssetUrl("ryslavy/matcher",
+                "https://evil.example/ryslavy/matcher/releases/download/v1.3.6/a.apk", ".apk"));
+
+        assertNull(SelfUpdater.parseValidSha256(null, "sha256", null));
+        assertNull(SelfUpdater.parseValidSha256(null, "sha256", "null"));
+        assertNull(SelfUpdater.parseValidSha256(null, "sha256", "abc123"));
+        String valid = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        assertEquals(valid, SelfUpdater.parseValidSha256(null, "sha256", valid.toUpperCase()));
+    }
+
+    @Test
+    public void localAdbSanitizesAndMergesAccessibilityServicesSafely() {
+        assertEquals("", LocalAdbClient.sanitizeAccessibilityList(null));
+        assertEquals("", LocalAdbClient.sanitizeAccessibilityList("null"));
+        assertEquals("", LocalAdbClient.sanitizeAccessibilityList("error: device offline"));
+        String clean = LocalAdbClient.sanitizeAccessibilityList(
+                "com.gathin.tvhome/.HomeKeyService:bad;rm -rf /:io.github.luyzfernando08.sleeptimer/.SleepService");
+        assertEquals("com.gathin.tvhome/.HomeKeyService:io.github.luyzfernando08.sleeptimer/.SleepService", clean);
+
+        // Merge preserves existing services and avoids duplicates
+        String merged = LocalAdbClient.mergeAccessibilityService(
+                "io.github.luyzfernando08.sleeptimer/.SleepService", "com.gathin.tvhome/.HomeKeyService");
+        assertTrue(merged.contains("com.gathin.tvhome/.HomeKeyService"));
+        assertTrue(merged.contains("io.github.luyzfernando08.sleeptimer/.SleepService"));
+        assertEquals(merged, LocalAdbClient.mergeAccessibilityService(merged, "com.gathin.tvhome/.HomeKeyService"));
+    }
+
+    @Test
+    public void diagnosticsDistinguishesZeroMbErrorFromUnknownSentinel() {
+        assertEquals(SystemDiagnostics.Severity.ERROR, SystemDiagnostics.resourceSeverity(0L, 500L));
+        assertEquals(SystemDiagnostics.Severity.ERROR, SystemDiagnostics.resourceSeverity(500L, 0L));
+        assertEquals(SystemDiagnostics.Severity.OK, SystemDiagnostics.resourceSeverity(-1L, -1L));
+    }
+
+    @Test
+    public void trendingPicksProviderMatchingAvoidsFalseSubstrings() {
+        assertFalse("Cinemax must not match 'max'", TrendingPicksRepository.matchesProviderToken("cinemax", "max"));
+        assertFalse("IMAX must not match 'max'", TrendingPicksRepository.matchesProviderToken("imax", "max"));
+        assertTrue("HBO Max must match 'max'", TrendingPicksRepository.matchesProviderToken("hbo max", "max"));
+        assertTrue("Exact 'max' must match", TrendingPicksRepository.matchesProviderToken("max", "max"));
+        assertTrue("Amazon Prime Video must match 'prime video'",
+                TrendingPicksRepository.matchesProviderToken("amazon prime video", "prime video"));
+    }
+
+    @Test
+    public void backupManagerExcludesDeviceBoundLocalSourceKeys() {
+        Map<String, Object> raw = new LinkedHashMap<>();
+        raw.put(FeaturePrefs.KEY_GLASS_MATERIAL, "tonal");
+        raw.put(FeaturePrefs.KEY_LOCAL_PHOTO_SOURCE, "/storage/USB1/Photos");
+        raw.put(FeaturePrefs.KEY_LOCAL_VIDEO_SOURCE, "/storage/USB1/Videos");
+        Map<String, Object> exported = BackupManager.filterPrefsForExport(raw, true);
+        assertEquals("tonal", exported.get(FeaturePrefs.KEY_GLASS_MATERIAL));
+        assertFalse("Device-bound photo path excluded", exported.containsKey(FeaturePrefs.KEY_LOCAL_PHOTO_SOURCE));
+        assertFalse("Device-bound video path excluded", exported.containsKey(FeaturePrefs.KEY_LOCAL_VIDEO_SOURCE));
+    }
 }

@@ -1,6 +1,12 @@
 package com.ryslavy.matcher.radio;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -20,6 +26,7 @@ import java.security.SecureRandom;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Semaphore;
 
 /**
  * Ephemeral LAN-only HTTP editor for managing TV radio stations from a phone browser via QR code.
@@ -35,12 +42,16 @@ final class RadioQrServer {
     }
 
     private static final int MAX_BODY_BYTES = 256 * 1024;
+    private static final int MAX_CONCURRENT = 4;
+    private static final long SESSION_TIMEOUT_MS = 15L * 60L * 1000L;
 
     private final Context appCtx;
     private final RadioStore store;
     private final Callbacks callbacks;
     private final String token;
+    private final Semaphore connSlots = new Semaphore(MAX_CONCURRENT);
     private volatile boolean stopped;
+    private volatile long lastActivityMs;
     private ServerSocket serverSocket;
     private Thread acceptThread;
     private String baseUrl;
@@ -57,11 +68,13 @@ final class RadioQrServer {
     }
 
     String start() throws IOException {
-        String ip = findLanIpv4();
-        if (ip == null) return null;
-        serverSocket = new ServerSocket(0);
+        InetAddress lanAddr = findLanAddress(appCtx);
+        if (lanAddr == null) return null;
+        serverSocket = new ServerSocket(0, 8, lanAddr);
+        serverSocket.setSoTimeout(30_000);
         int port = serverSocket.getLocalPort();
-        baseUrl = "http://" + ip + ":" + port + "/?t=" + token;
+        lastActivityMs = SystemClock.uptimeMillis();
+        baseUrl = "http://" + lanAddr.getHostAddress() + ":" + port + "/?t=" + token;
         acceptThread = new Thread(this::acceptLoop, "radio-qr-server");
         acceptThread.setDaemon(true);
         acceptThread.start();
@@ -75,15 +88,32 @@ final class RadioQrServer {
 
     private void acceptLoop() {
         while (!stopped) {
+            if (SystemClock.uptimeMillis() - lastActivityMs > SESSION_TIMEOUT_MS) {
+                stop();
+                break;
+            }
             try {
                 Socket s = serverSocket.accept();
                 if (stopped) {
                     s.close();
                     break;
                 }
-                Thread worker = new Thread(() -> handleSocket(s), "radio-qr-req");
+                if (!connSlots.tryAcquire()) {
+                    try { s.close(); } catch (Exception ignored) { }
+                    continue;
+                }
+                lastActivityMs = SystemClock.uptimeMillis();
+                Thread worker = new Thread(() -> {
+                    try {
+                        handleSocket(s);
+                    } finally {
+                        connSlots.release();
+                    }
+                }, "radio-qr-req");
                 worker.setDaemon(true);
                 worker.start();
+            } catch (java.net.SocketTimeoutException ignored) {
+                // Periodically wakes up to check SESSION_TIMEOUT_MS.
             } catch (Exception ignored) {
                 if (stopped) break;
             }
@@ -376,20 +406,44 @@ final class RadioQrServer {
         return trimmed;
     }
 
-    static String findLanIpv4() {
+    static InetAddress findLanAddress(Context ctx) {
+        if (ctx != null) {
+            try {
+                ConnectivityManager cm = ctx.getSystemService(ConnectivityManager.class);
+                if (cm != null) {
+                    for (Network net : cm.getAllNetworks()) {
+                        NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                        if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
+                        if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                                && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) continue;
+                        LinkProperties lp = cm.getLinkProperties(net);
+                        if (lp == null) continue;
+                        for (LinkAddress la : lp.getLinkAddresses()) {
+                            InetAddress a = la.getAddress();
+                            if (a instanceof Inet4Address && !a.isLoopbackAddress() && a.isSiteLocalAddress()) {
+                                return a;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
         try {
             Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
-            String fallback = null;
+            InetAddress fallback = null;
             while (ifaces != null && ifaces.hasMoreElements()) {
                 NetworkInterface nif = ifaces.nextElement();
                 if (!nif.isUp() || nif.isLoopback() || nif.isVirtual()) continue;
+                String name = nif.getName() != null ? nif.getName().toLowerCase(Locale.ROOT) : "";
+                if (name.startsWith("tun") || name.startsWith("tap") || name.startsWith("wg")
+                        || name.startsWith("ppp") || name.contains("vpn")) continue;
                 Enumeration<InetAddress> addrs = nif.getInetAddresses();
                 while (addrs.hasMoreElements()) {
                     InetAddress addr = addrs.nextElement();
                     if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
-                        String host = addr.getHostAddress();
-                        if (addr.isSiteLocalAddress()) return host;
-                        if (fallback == null) fallback = host;
+                        if (addr.isSiteLocalAddress()) return addr;
+                        if (fallback == null) fallback = addr;
                     }
                 }
             }
@@ -397,5 +451,10 @@ final class RadioQrServer {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    static String findLanIpv4() {
+        InetAddress addr = findLanAddress(null);
+        return addr != null ? addr.getHostAddress() : null;
     }
 }

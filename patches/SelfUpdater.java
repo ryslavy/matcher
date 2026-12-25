@@ -285,18 +285,18 @@ final class SelfUpdater {
                 String actualSha = downloadAndHash(apkUrl, apk, MAX_APK_BYTES, expectedSize, progressCb);
                 if (expectedSha256 != null && !expectedSha256.isEmpty()
                         && !expectedSha256.equalsIgnoreCase(actualSha)) {
-                    //noinspection ResultOfMethodCallIgnored
-                    apk.delete();
                     throw new IOException("SHA-256 mismatch");
                 }
                 verifyApkSignatureAndVersion(app, targetPackage, apk);
                 streamToPackageInstaller(app, targetPackage, apk);
                 postMain(() -> cb.onResult(true, null));
             } catch (Exception e) {
-                //noinspection ResultOfMethodCallIgnored
-                apk.delete();
                 Log.w(TAG, "Update install failed for " + targetPackage, e);
                 postMain(() -> cb.onResult(false, e.getMessage()));
+            } finally {
+                // Always remove temporary downloaded APK from cacheDir after streaming or failure.
+                //noinspection ResultOfMethodCallIgnored
+                apk.delete();
             }
         });
     }
@@ -322,8 +322,27 @@ final class SelfUpdater {
         if (repo == null || repo.trim().isEmpty() || url == null || suffix == null) return false;
         String cleanRepo = repo.trim();
         if (!cleanRepo.matches("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")) return false;
+        if (url.contains("..") || url.contains("@") || url.contains("\\")) return false;
         String prefix = "https://github.com/" + cleanRepo + "/releases/download/";
         return url.startsWith(prefix) && url.toLowerCase(Locale.ROOT).endsWith(suffix.toLowerCase(Locale.ROOT));
+    }
+
+    @Nullable
+    static String normalizeSha256(@Nullable String raw) {
+        if (raw == null) return null;
+        String clean = raw.trim();
+        if (clean.startsWith("sha256:")) clean = clean.substring("sha256:".length()).trim();
+        if (clean.matches("^[0-9a-fA-F]{64}$")) return clean.toLowerCase(Locale.ROOT);
+        return null;
+    }
+
+    @Nullable
+    static String parseValidSha256(@Nullable JSONObject obj, String key, @Nullable String fallback) {
+        if (obj != null && !obj.isNull(key)) {
+            String parsed = normalizeSha256(obj.optString(key, null));
+            if (parsed != null) return parsed;
+        }
+        return normalizeSha256(fallback);
     }
 
     /** Chooses the canonical Matcher launcher APK asset over add-on APKs when manifest.json is absent. */
@@ -437,7 +456,7 @@ final class SelfUpdater {
                             String mUrl = launcherObj.optString("url", "").trim();
                             if (isValidReleaseDownloadUrl(repo, mUrl)) {
                                 apkUrl = mUrl;
-                                sha = launcherObj.optString("sha256", sha);
+                                sha = parseValidSha256(launcherObj, "sha256", sha);
                                 size = launcherObj.optLong("size", size);
                             }
                         }
@@ -457,7 +476,7 @@ final class SelfUpdater {
                                 String aId = ao.optString("id", pkg);
                                 String aName = ao.optString("name", pkg);
                                 String aVer = ao.optString("version", tag);
-                                String aSha = ao.optString("sha256", null);
+                                String aSha = parseValidSha256(ao, "sha256", null);
                                 long curAddonCode = installedVersionCode(app, pkg);
                                 boolean isInstalled = curAddonCode > 0L;
                                 boolean isUpdateAvail = isInstalled && aCode > curAddonCode;
@@ -532,43 +551,52 @@ final class SelfUpdater {
             final long expectedTotal = contentLen > 0L ? contentLen : Math.max(0L, expectedSizeHint);
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             File tmp = new File(dst.getPath() + ".tmp");
+            boolean finalized = false;
             int lastPct = -1;
             long lastNotifyMs = 0L;
             if (progressCb != null) {
                 postMain(() -> progressCb.onProgress(0, 0L, expectedTotal));
             }
-            try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
-                byte[] buf = new byte[16384];
-                long total = 0;
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    total += n;
-                    if (total > maxBytes) throw new IOException("APK exceeds 50 MB limit");
-                    md.update(buf, 0, n);
-                    out.write(buf, 0, n);
-                    if (progressCb != null) {
-                        int pct = expectedTotal > 0L
-                                ? (int) Math.min(99L, (total * 100L) / expectedTotal)
-                                : -1;
-                        long nowMs = android.os.SystemClock.uptimeMillis();
-                        if ((pct >= 0 && pct - lastPct >= 2) || nowMs - lastNotifyMs >= 180L) {
-                            lastPct = pct;
-                            lastNotifyMs = nowMs;
-                            final int fPct = pct;
-                            final long fTot = total;
-                            postMain(() -> progressCb.onProgress(fPct, fTot, expectedTotal));
+            try {
+                try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[16384];
+                    long total = 0;
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > maxBytes) throw new IOException("APK exceeds 50 MB limit");
+                        md.update(buf, 0, n);
+                        out.write(buf, 0, n);
+                        if (progressCb != null) {
+                            int pct = expectedTotal > 0L
+                                    ? (int) Math.min(99L, (total * 100L) / expectedTotal)
+                                    : -1;
+                            long nowMs = android.os.SystemClock.uptimeMillis();
+                            if ((pct >= 0 && pct - lastPct >= 2) || nowMs - lastNotifyMs >= 180L) {
+                                lastPct = pct;
+                                lastNotifyMs = nowMs;
+                                final int fPct = pct;
+                                final long fTot = total;
+                                postMain(() -> progressCb.onProgress(fPct, fTot, expectedTotal));
+                            }
                         }
                     }
+                    out.getFD().sync();
+                    if (progressCb != null) {
+                        final long fTot = total;
+                        postMain(() -> progressCb.onProgress(100, fTot, expectedTotal > 0L ? expectedTotal : fTot));
+                    }
                 }
-                out.getFD().sync();
-                if (progressCb != null) {
-                    final long fTot = total;
-                    postMain(() -> progressCb.onProgress(100, fTot, expectedTotal > 0L ? expectedTotal : fTot));
+                if (dst.exists()) //noinspection ResultOfMethodCallIgnored
+                    dst.delete();
+                if (!tmp.renameTo(dst)) throw new IOException("Failed to finalize downloaded APK");
+                finalized = true;
+            } finally {
+                if (!finalized && tmp.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.delete();
                 }
             }
-            if (dst.exists()) //noinspection ResultOfMethodCallIgnored
-                dst.delete();
-            if (!tmp.renameTo(dst)) throw new IOException("Failed to finalize downloaded APK");
             byte[] dig = md.digest();
             StringBuilder sb = new StringBuilder(dig.length * 2);
             for (byte b : dig) sb.append(String.format(Locale.US, "%02x", b & 0xff));
@@ -887,7 +915,7 @@ final class SelfUpdater {
     public static final class CheckJob extends JobService {
         @Override
         public boolean onStartJob(JobParameters params) {
-            checkNow(this, res -> jobFinished(params, res.error != null));
+            checkNow(this, res -> jobFinished(params, false));
             return true;
         }
 

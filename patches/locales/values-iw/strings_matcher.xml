@@ -336,6 +336,8 @@
     <string name="fs_refract_res_native">מקורית</string>
     <string name="fs_refract_hz_home_label">קצב רענון — דוק וכפתורים</string>
     <string name="fs_refract_hz_modals_label">קצב רענון — חלונות ותוספים</string>
+    <string name="fs_refract_hz_behind_label">קצב רענון — דוק מאחורי תפריטים</string>
+    <string name="fs_refract_paused">מושהה</string>
     <string name="fs_refract_hz_basic_label">קצב רענון — מצב בסיסי (ללא אופטיקה)</string>
     <string name="fs_refract_reset">איפוס ברירת מחדל</string>
     <string name="fs_default_screensaver">שומר מסך ברירת מחדל (Android TV)</string>
@@ -423,7 +425,7 @@
     <string name="fs_screensaver_mode_system">שומר מסך של המערכת</string>
     <string name="fs_screensaver_mode_matcher">תמיד Matcher</string>
     <string name="fs_screensaver_selected_ok">שומר המסך הוגדר ל-%1$s</string>
-    <string name="wallpaper_local_video">סרטונים מקומיים / USB</string>
+    <string name="wallpaper_local_video">סרטונים מקומיים ו-USB</string>
     <string name="wallpaper_local_video_next">סרטון מקומי הבא</string>
     <string name="fs_local_videos">סרטונים מקומיים ו-USB</string>
     <string name="fs_local_videos_browse">עיון</string>
@@ -462,4 +464,12 @@
     <string name="wallpaper_picsum_saved_toast">התמונה נשמרה בתמונות מקומיות (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">תמונה זו כבר שמורה</string>
     <string name="wallpaper_picsum_save_error">לא ניתן לשמור את התמונה</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">תנועת רקע</string>
+    <string name="fs_media_delete_title">למחוק את הקובץ?</string>
+    <string name="fs_media_delete_body">למחוק לצמיתות את \"%1$s\" מהאחסון?</string>
+    <string name="fs_media_delete_btn">מחק</string>
+    <string name="fs_media_deleted_toast">הקובץ נמחק</string>
+    <string name="fs_media_delete_failed">לא ניתן למחוק את הקובץ (אחסון לקריאה בלבד)</string>
 </resources>

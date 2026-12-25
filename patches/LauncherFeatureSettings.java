@@ -80,6 +80,9 @@ final class LauncherFeatureSettings {
     private final List<Runnable> refreshers = new ArrayList<>();
     private final List<View> actionRows = new ArrayList<>();
     @Nullable private Dialog activeDialog;
+    @Nullable private Dialog stackedDialog;
+    @Nullable private ViewGroup stackedParentBox;
+    private boolean repairInFlight;
     private boolean reopenLocalVideoAfterPerm;
     private boolean reopenLocalPhotoAfterPerm;
 
@@ -128,6 +131,14 @@ final class LauncherFeatureSettings {
     }
 
     void dismissActiveDialog() {
+        if (stackedDialog != null) {
+            try { stackedDialog.dismiss(); } catch (Exception ignored) { }
+            stackedDialog = null;
+        }
+        if (stackedParentBox != null) {
+            ExpressiveGlass.clearPanelContentBlurImmediate(stackedParentBox, null);
+            stackedParentBox = null;
+        }
         if (activeDialog != null) {
             try { activeDialog.dismiss(); } catch (Exception ignored) { }
             activeDialog = null;
@@ -255,6 +266,12 @@ final class LauncherFeatureSettings {
         addActionRow(R.string.fs_local_photos,
                 this::localPhotosSummary,
                 this::openLocalPhotoDialog);
+        addToggleRow(R.string.fs_wallpaper_motion,
+                () -> FeaturePrefs.isWallpaperMotionEnabled(activity),
+                v -> {
+                    FeaturePrefs.setWallpaperMotionEnabled(activity, v);
+                    MainActivity.refreshHomeWallpaperMotion();
+                });
         addToggleRow(R.string.fs_oled_drift,
                 () -> FeaturePrefs.isOledDriftEnabled(activity),
                 v -> FeaturePrefs.setOledDriftEnabled(activity, v));
@@ -274,6 +291,11 @@ final class LauncherFeatureSettings {
             return activity.getString(R.string.cc_on) + " (" + photos + ")";
         }, () -> {
             boolean next = !FeaturePrefs.isImmichEnabled(activity);
+            if (next && (FeaturePrefs.immichUrl(activity).isEmpty() || FeaturePrefs.immichKey(activity).isEmpty())) {
+                Toast.makeText(activity, R.string.fs_qr_setup, Toast.LENGTH_SHORT).show();
+                openQrSetupDialog();
+                return;
+            }
             FeaturePrefs.setImmichEnabled(activity, next);
             ImmichSyncManager.scheduleIfEnabled(activity);
             refresh();
@@ -297,7 +319,9 @@ final class LauncherFeatureSettings {
         addSectionHeader(R.string.fs_sec_content);
         addActionRow(R.string.fs_open_discover, () -> "", () -> {
             OverlayActivity.launch(activity, OverlayActivity.MODE_DISCOVER, true);
-            activity.finish();
+            main.postDelayed(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) activity.finish();
+            }, 140L);
         });
         addActionRow(R.string.fs_watch_next, () -> {
             boolean on = FeaturePrefs.isWatchNextEnabled(activity);
@@ -348,7 +372,14 @@ final class LauncherFeatureSettings {
             if (!on) return activity.getString(R.string.cc_off);
             return n > 0 ? (activity.getString(R.string.cc_on) + " (" + n + ")") : activity.getString(R.string.cc_on);
         }, () -> {
-            FeaturePrefs.setHomeAssistantEnabled(activity, !FeaturePrefs.isHomeAssistantEnabled(activity));
+            boolean next = !FeaturePrefs.isHomeAssistantEnabled(activity);
+            if (next && (FeaturePrefs.homeAssistantUrl(activity).isEmpty()
+                    || FeaturePrefs.homeAssistantToken(activity).isEmpty())) {
+                Toast.makeText(activity, R.string.fs_qr_setup, Toast.LENGTH_SHORT).show();
+                openQrSetupDialog();
+                return;
+            }
+            FeaturePrefs.setHomeAssistantEnabled(activity, next);
             refresh();
         });
 
@@ -498,10 +529,8 @@ final class LauncherFeatureSettings {
             Motion.pulseClick(v, animations ? 1.018f : 1f, reducedMotion || !animations);
             onClick.run();
         });
-        if (animations) {
-            Motion.attachPillFocus(row, 1.018f, 1f, density, reducedMotion);
-            FocusRingController.configure(row, 1.018f, 1f, 14f, 0);
-        }
+        Motion.attachPillFocus(row, 1.018f, 1f, density, reducedMotion || !animations);
+        FocusRingController.configure(row, 1.018f, 1f, 14f, 0);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = activeTarget.getChildCount() == 0 ? dp(4) : dp(8);
@@ -609,7 +638,7 @@ final class LauncherFeatureSettings {
         box.setClipChildren(false);
         box.setClipToPadding(false);
         box.setPadding(dp(22), dp(18), dp(22), dp(16));
-        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
 
         TextView title = new TextView(activity);
         title.setText(R.string.diag_title);
@@ -674,7 +703,7 @@ final class LauncherFeatureSettings {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             ExpressiveGlass.clearDialogShadow(w);
             ExpressiveGlass.setWindowDimOnly(w, 0f);
-            w.setLayout(dp(580) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setLayout(dp(600) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setWindowAnimations(0);
         }
 
@@ -755,6 +784,8 @@ final class LauncherFeatureSettings {
             View repairRow = makeModalRow(rows,
                     activity.getString(R.string.diag_repair_adb),
                     "ADB", 0xFF38BDF8, () -> {
+                        if (repairInFlight) return;
+                        repairInFlight = true;
                         Toast.makeText(activity, R.string.adb_connecting, Toast.LENGTH_SHORT).show();
                         new Thread(() -> {
                             LocalAdbClient.RepairSummary sum = null;
@@ -768,6 +799,7 @@ final class LauncherFeatureSettings {
                             final LocalAdbClient.RepairSummary fSum = sum;
                             final String fErr = err;
                             main.post(() -> {
+                                repairInFlight = false;
                                 if (fErr != null) {
                                     Toast.makeText(activity, fErr, Toast.LENGTH_LONG).show();
                                 } else {
@@ -889,7 +921,7 @@ final class LauncherFeatureSettings {
         clrLp.rightMargin = dp(10);
         actions.addView(clearBtn, clrLp);
 
-        TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
+        TextView closeBtn = makeDialogBtn(R.string.close, 0);
         actions.addView(closeBtn);
         box.addView(actions, new LinearLayout.LayoutParams(-1, -2));
         ExpressiveGlass.applyAdaptiveContentTheme(box);
@@ -1817,7 +1849,7 @@ final class LauncherFeatureSettings {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             ExpressiveGlass.clearDialogShadow(w);
             ExpressiveGlass.setWindowDimOnly(w, 0f);
-            w.setLayout(dp(580) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setLayout(dp(600) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setWindowAnimations(0);
         }
 
@@ -3213,6 +3245,200 @@ final class LauncherFeatureSettings {
         }));
     }
 
+    /** Adds a selectable media file row paired with a right-side red delete (×) button for D-pad / pointer use. */
+    private void addMediaFileRow(LinearLayout rows, List<View> actionViews, String label,
+                                 Runnable onSelect, Runnable onDelete) {
+        LinearLayout wrap = new LinearLayout(activity);
+        wrap.setOrientation(LinearLayout.HORIZONTAL);
+        wrap.setGravity(Gravity.CENTER_VERTICAL);
+        wrap.setClipChildren(false);
+        wrap.setClipToPadding(false);
+
+        TextView tv = new TextView(activity);
+        tv.setText(label);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(14.5f);
+        tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
+        tv.setSingleLine(true);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tv.setPadding(dp(15), dp(11), dp(15), dp(11));
+        tv.setFocusable(true);
+        tv.setFocusableInTouchMode(true);
+        tv.setClickable(true);
+        tv.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, true));
+        tv.setOnClickListener(v -> onSelect.run());
+        if (animations) {
+            Motion.attachPillFocus(tv, 1.015f, 1f, density, reducedMotion);
+            FocusRingController.configure(tv, 1.015f, 1f, 14f, 0);
+        }
+        wrap.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView delBtn = new TextView(activity);
+        delBtn.setText("\u00D7");
+        delBtn.setContentDescription(activity.getString(R.string.fs_media_delete_btn));
+        delBtn.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_focused}, new int[0]},
+                new int[]{Color.WHITE, 0xFFFCA5A5}));
+        delBtn.setTextSize(18f);
+        delBtn.setTypeface(UiFont.family(delBtn.getContext(), "sans-serif-medium", R.string.font_medium));
+        delBtn.setGravity(Gravity.CENTER);
+        delBtn.setIncludeFontPadding(false);
+        delBtn.setFocusable(true);
+        delBtn.setFocusableInTouchMode(true);
+        delBtn.setClickable(true);
+        delBtn.setBackground(ExpressiveGlass.makeAdaptiveTileBg(density, 14f, 0xFFEF4444));
+        delBtn.setOnClickListener(v -> onDelete.run());
+        if (animations) {
+            Motion.attachPillFocus(delBtn, 1.04f, 1f, density, reducedMotion);
+            FocusRingController.configure(delBtn, 1.04f, 1f, 14f, 0xFFEF4444);
+        }
+        LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(dp(44), -1);
+        delLp.setMarginStart(dp(8));
+        wrap.addView(delBtn, delLp);
+
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = rows.getChildCount() == 0 ? 0 : dp(7);
+        rows.addView(wrap, rowLp);
+        actionViews.add(tv);
+    }
+
+    /** Opens a stacked Layer-4 confirmation modal above an existing Layer-3 dialog with proper parent blur & refraction. */
+    private void showConfirmStacked(@Nullable ViewGroup parentBox, String titleText, String msgText,
+                                    int okRes, int okAccent, Runnable onConfirm) {
+        if (stackedDialog != null) {
+            try { stackedDialog.dismiss(); } catch (Exception ignored) { }
+            stackedDialog = null;
+        }
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClipChildren(false);
+        box.setClipToPadding(false);
+        box.setPadding(dp(24), dp(20), dp(24), dp(18));
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
+
+        TextView title = new TextView(activity);
+        title.setText(titleText);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(19f);
+        title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
+        ExpressiveGlass.applyLuminousTitle(title, density, false);
+        box.addView(title);
+
+        TextView msg = new TextView(activity);
+        msg.setText(msgText);
+        msg.setTextColor(0xD0DCE8F8);
+        msg.setTextSize(14f);
+        LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(-1, -2);
+        mLp.topMargin = dp(8);
+        mLp.bottomMargin = dp(18);
+        box.addView(msg, mLp);
+
+        final Dialog dlg = new Dialog(activity);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final boolean reduce = reducedMotion || !animations;
+        final int dialogPad = FocusRingController.wrapInsetPx(density);
+        final boolean[] dismissing = {false};
+        final Runnable[] dismissRunner = new Runnable[1];
+
+        LinearLayout buttons = new LinearLayout(activity);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.END);
+        buttons.setClipChildren(false);
+        buttons.setClipToPadding(false);
+
+        TextView cancel = makeDialogBtn(R.string.fs_cancel, 0);
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(-2, -2);
+        cLp.setMarginEnd(dp(10));
+        buttons.addView(cancel, cLp);
+
+        TextView confirm = makeDialogBtn(okRes, okAccent);
+        buttons.addView(confirm);
+        box.addView(buttons);
+        ExpressiveGlass.applyAdaptiveContentTheme(box);
+
+        FrameLayout ringHost = FocusRingController.wrapPopup(box, density, animations, reducedMotion);
+        FrameLayout keyHost = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && dismissRunner[0] != null) {
+                        dismissRunner[0].run();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        keyHost.setClipChildren(false);
+        keyHost.setClipToPadding(false);
+        keyHost.addView(ringHost, new FrameLayout.LayoutParams(-1, -2));
+        PointerSupport.install(keyHost);
+        UiClickSound.attachFocusSound(keyHost);
+        dlg.setContentView(keyHost);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ExpressiveGlass.clearDialogShadow(w);
+            ExpressiveGlass.setWindowDimOnly(w, parentBox != null ? 0f : 0.35f);
+            w.setLayout(dp(460) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(0);
+        }
+
+        Consumer<Runnable> animateClose = afterDismiss -> {
+            if (dismissing[0]) return;
+            dismissing[0] = true;
+            if (parentBox != null) {
+                ExpressiveGlass.animatePanelContentBlur(parentBox, null, density, false, reduce);
+            }
+            if (!dlg.isShowing()) {
+                if (afterDismiss != null) afterDismiss.run();
+                return;
+            }
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            Motion.dismissModal(keyHost, density, reduce, () -> {
+                if (dlg.isShowing()) dlg.dismiss();
+                if (afterDismiss != null) afterDismiss.run();
+            });
+        };
+        dismissRunner[0] = () -> animateClose.accept(null);
+
+        cancel.setOnClickListener(v -> dismissRunner[0].run());
+        confirm.setOnClickListener(v -> animateClose.accept(onConfirm));
+
+        dlg.setOnDismissListener(d1 -> {
+            Motion.cancelPanelAnim(keyHost);
+            if (stackedDialog == dlg) {
+                stackedDialog = null;
+                if (stackedParentBox == parentBox && parentBox != null) {
+                    ExpressiveGlass.animatePanelContentBlur(parentBox, null, density, false, reduce);
+                    stackedParentBox = null;
+                }
+            }
+        });
+        stackedDialog = dlg;
+        stackedParentBox = parentBox;
+
+        keyHost.setAlpha(0f);
+        if (!reduce) {
+            keyHost.setScaleX(0.94f);
+            keyHost.setScaleY(0.94f);
+            keyHost.setTranslationY(60f * density);
+        }
+        dlg.show();
+        cancel.requestFocus();
+        keyHost.post(() -> keyHost.postOnAnimation(() -> {
+            if (stackedDialog != dlg || !dlg.isShowing() || dismissing[0]
+                    || activity.isFinishing() || activity.isDestroyed()) return;
+            keyHost.setPivotX(keyHost.getWidth() / 2f);
+            keyHost.setPivotY(keyHost.getHeight() / 2f);
+            if (parentBox != null) {
+                ExpressiveGlass.animatePanelContentBlur(parentBox, null, density, true, reduce);
+            }
+            Motion.revealModal(keyHost, density, reduce);
+        }));
+    }
+
     private TextView makeDialogBtn(int textRes, int accentColor) {
         TextView tv = new TextView(activity);
         tv.setText(textRes);
@@ -3220,7 +3446,6 @@ final class LauncherFeatureSettings {
         tv.setTextSize(14.5f);
         tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
         tv.setGravity(Gravity.CENTER);
-        tv.setIncludeFontPadding(false);
         tv.setSingleLine(true);
         tv.setMinHeight(dp(40));
         tv.setMinWidth(dp(72));
@@ -3228,7 +3453,7 @@ final class LauncherFeatureSettings {
         tv.setFocusableInTouchMode(true);
         tv.setClickable(true);
         tv.setBackground(ExpressiveGlass.makeAdaptiveTileBg(density, 16f, accentColor));
-        tv.setPadding(dp(20), dp(10), dp(20), dp(10));
+        tv.setPadding(dp(22), dp(9), dp(22), dp(11));
         Motion.attachPillFocus(tv, 1.06f, 1.5f, density, reducedMotion || !animations);
         FocusRingController.configure(tv, 1.06f, 1.5f, 16f, accentColor);
         return tv;
@@ -3242,6 +3467,7 @@ final class LauncherFeatureSettings {
         return w + "\u00D7" + h + " \u00B7 "
                 + FeaturePrefs.refractHomeHz(activity) + "/"
                 + FeaturePrefs.refractModalHz(activity) + "/"
+                + FeaturePrefs.refractBehindHz(activity) + "/"
                 + FeaturePrefs.refractBasicHz(activity) + " Hz";
     }
 
@@ -3254,30 +3480,30 @@ final class LauncherFeatureSettings {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setClipChildren(false);
         box.setClipToPadding(false);
-        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        box.setPadding(dp(22), dp(14), dp(22), dp(14));
         ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
 
         TextView title = new TextView(activity);
         title.setText(R.string.fs_refract_quality);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(20f);
+        title.setTextSize(19.5f);
         title.setTypeface(UiFont.family(title.getContext(), "sans-serif-medium", R.string.font_medium));
-        title.setPadding(dp(6), 0, dp(6), dp(4));
+        title.setPadding(dp(6), 0, dp(6), dp(3));
         ExpressiveGlass.applyLuminousTitle(title, density, false);
         box.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         TextView hint = new TextView(activity);
         hint.setText(R.string.fs_refract_quality_hint);
         hint.setTextColor(0xB3FFFFFF);
-        hint.setTextSize(12.5f);
-        hint.setPadding(dp(6), 0, dp(6), dp(12));
+        hint.setTextSize(12f);
+        hint.setPadding(dp(6), 0, dp(6), dp(8));
         box.addView(hint, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setClipChildren(false);
         rows.setClipToPadding(false);
-        rows.setPadding(dp(4), dp(2), dp(4), dp(6));
+        rows.setPadding(dp(4), dp(2), dp(4), dp(2));
         box.addView(rows, new LinearLayout.LayoutParams(-1, -2));
 
         final List<Runnable> sliderRefreshers = new ArrayList<>();
@@ -3286,6 +3512,7 @@ final class LauncherFeatureSettings {
                     FeaturePrefs.refractResolutionTier(activity),
                     FeaturePrefs.refractHomeHz(activity),
                     FeaturePrefs.refractModalHz(activity),
+                    FeaturePrefs.refractBehindHz(activity),
                     FeaturePrefs.refractBasicHz(activity));
             for (Runnable r : sliderRefreshers) r.run();
             refresh();
@@ -3337,6 +3564,17 @@ final class LauncherFeatureSettings {
                     applyLive.run();
                 }, sliderRefreshers);
 
+        addQualitySliderRow(rows, R.string.fs_refract_hz_behind_label, ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS,
+                () -> ExpressiveGlass.stepIndex(FeaturePrefs.refractBehindHz(activity), ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS),
+                idx -> {
+                    int hz = ExpressiveGlass.REFRACT_HZ_BEHIND_STEPS[idx];
+                    return hz <= 0 ? activity.getString(R.string.fs_refract_paused) : (hz + " Hz");
+                },
+                val -> {
+                    FeaturePrefs.setRefractBehindHz(activity, val);
+                    applyLive.run();
+                }, sliderRefreshers);
+
         addQualitySliderRow(rows, R.string.fs_refract_hz_basic_label, ExpressiveGlass.REFRACT_HZ_BASIC_STEPS,
                 () -> ExpressiveGlass.stepIndex(FeaturePrefs.refractBasicHz(activity), ExpressiveGlass.REFRACT_HZ_BASIC_STEPS),
                 idx -> ExpressiveGlass.REFRACT_HZ_BASIC_STEPS[idx] + " Hz",
@@ -3351,7 +3589,7 @@ final class LauncherFeatureSettings {
         btnBar.setClipChildren(false);
         btnBar.setClipToPadding(false);
         LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
-        bbLp.topMargin = dp(10);
+        bbLp.topMargin = dp(8);
         box.addView(btnBar, bbLp);
 
         TextView resetBtn = makeDialogBtn(R.string.fs_refract_reset, 0);
@@ -3395,7 +3633,7 @@ final class LauncherFeatureSettings {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             ExpressiveGlass.clearDialogShadow(w);
             ExpressiveGlass.setWindowDimOnly(w, 0f);
-            w.setLayout(dp(580) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setLayout(dp(600) + 2 * dialogPad, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setWindowAnimations(0);
         }
 
@@ -3450,7 +3688,7 @@ final class LauncherFeatureSettings {
                                      List<Runnable> sliderRefreshers) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(dp(14), dp(11), dp(14), dp(11));
+        row.setPadding(dp(14), dp(8), dp(14), dp(8));
         row.setFocusable(true);
         row.setFocusableInTouchMode(true);
         row.setClickable(true);
@@ -3482,7 +3720,7 @@ final class LauncherFeatureSettings {
         trackRow.setOrientation(LinearLayout.HORIZONTAL);
         trackRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(-1, -2);
-        trLp.topMargin = dp(8);
+        trLp.topMargin = dp(5);
         row.addView(trackRow, trLp);
 
         TextView leftArrow = new TextView(activity);
@@ -3519,7 +3757,8 @@ final class LauncherFeatureSettings {
         Runnable update = () -> {
             int idx = Math.max(0, Math.min(steps.length - 1, currentIndexSupplier.getAsInt()));
             valTv.setText(labelFormatter.apply(idx));
-            float frac = steps.length <= 1 ? 1f : (0.06f + 0.94f * (idx / (float) (steps.length - 1)));
+            float frac = steps.length <= 1 ? 1f
+                    : (steps[0] == 0 && idx == 0 ? 0f : (0.06f + 0.94f * (idx / (float) (steps.length - 1))));
             ((LinearLayout.LayoutParams) fill.getLayoutParams()).weight = frac;
             ((LinearLayout.LayoutParams) rest.getLayoutParams()).weight = Math.max(0f, 1f - frac);
             fill.requestLayout();
@@ -3581,7 +3820,7 @@ final class LauncherFeatureSettings {
         }
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = parent.getChildCount() == 0 ? dp(2) : dp(8);
+        lp.topMargin = parent.getChildCount() == 0 ? dp(2) : dp(6);
         parent.addView(row, lp);
         return row;
     }
@@ -3677,10 +3916,21 @@ final class LauncherFeatureSettings {
     }
 
     void openLocalPhotoDialog() {
+        final Context appCtx = activity.getApplicationContext();
+        AmbientWeather.runAsync(() -> {
+            List<LocalPhotoCatalog.PhotoEntry> scanned = LocalPhotoCatalog.scanAllPhotos(appCtx);
+            main.post(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                    showLocalPhotoDialogWithEntries(scanned);
+                }
+            });
+        });
+    }
+
+    private void showLocalPhotoDialogWithEntries(List<LocalPhotoCatalog.PhotoEntry> allPhotos) {
         dismissActiveDialog();
         final boolean reduce = reducedMotion || !animations;
         final boolean hasPerm = LocalPhotoCatalog.hasImagePermission(activity);
-        final List<LocalPhotoCatalog.PhotoEntry> allPhotos = LocalPhotoCatalog.scanAllPhotos(activity);
         final List<LocalPhotoCatalog.FolderGroup> folders = LocalPhotoCatalog.groupFolders(allPhotos);
         final String currentSource = FeaturePrefs.localPhotoSource(activity);
         final String wpChoice = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
@@ -3692,7 +3942,7 @@ final class LauncherFeatureSettings {
         box.setClipChildren(false);
         box.setClipToPadding(false);
         box.setPadding(dp(22), dp(18), dp(22), dp(16));
-        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
 
         TextView title = new TextView(activity);
         title.setText(R.string.fs_local_photos);
@@ -3715,16 +3965,20 @@ final class LauncherFeatureSettings {
         scroll.setFocusable(false);
         scroll.setFocusableInTouchMode(false);
         scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        scroll.setClipChildren(false);
-        scroll.setClipToPadding(false);
+        scroll.setClipChildren(true);
+        scroll.setClipToPadding(true);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(18));
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setClipChildren(false);
         rows.setClipToPadding(false);
-        rows.setPadding(dp(4), dp(2), dp(4), dp(6));
+        rows.setPadding(dp(12), dp(10), dp(12), dp(12));
         scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
-        box.addView(scroll, new LinearLayout.LayoutParams(-1, dp(340)));
+        int mediaScrollH = Math.min(dp(286), Math.max(dp(150),
+                activity.getResources().getDisplayMetrics().heightPixels - dp(254)));
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, mediaScrollH));
 
         final Dialog dlg = new Dialog(activity);
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -3748,8 +4002,8 @@ final class LauncherFeatureSettings {
             tv.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, true));
             tv.setOnClickListener(v -> action.run());
             if (animations) {
-                Motion.attachPillFocus(tv, 1.02f, 1f, density, reducedMotion);
-                FocusRingController.configure(tv, 1.02f, 1f, 14f, 0);
+                Motion.attachPillFocus(tv, 1.015f, 1f, density, reducedMotion);
+                FocusRingController.configure(tv, 1.015f, 1f, 14f, 0);
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = rows.getChildCount() == 0 ? 0 : dp(7);
@@ -3776,23 +4030,36 @@ final class LauncherFeatureSettings {
             });
         }
 
-        final int curInterval = FeaturePrefs.localPhotoIntervalMinutes(activity);
-        addRow.accept(activity.getString(R.string.fs_local_photos_interval, localPhotoIntervalLabel(curInterval)), () -> {
-            FeaturePrefs.setLocalPhotoIntervalMinutes(activity, FeaturePrefs.nextLocalPhotoIntervalMinutes(curInterval));
+        final int[] curInterval = {FeaturePrefs.localPhotoIntervalMinutes(activity)};
+        final TextView[] intervalRowRef = new TextView[1];
+        addRow.accept(activity.getString(R.string.fs_local_photos_interval, localPhotoIntervalLabel(curInterval[0])), () -> {
+            curInterval[0] = FeaturePrefs.nextLocalPhotoIntervalMinutes(curInterval[0]);
+            FeaturePrefs.setLocalPhotoIntervalMinutes(activity, curInterval[0]);
             Config.invalidateCache();
             if (isLocalActive) MainActivity.applyLiveWallpaperChoice();
-            openLocalPhotoDialog();
+            if (intervalRowRef[0] != null) {
+                intervalRowRef[0].setText(activity.getString(
+                        R.string.fs_local_photos_interval, localPhotoIntervalLabel(curInterval[0])));
+            }
+            refresh();
         });
+        intervalRowRef[0] = (TextView) actionViews.get(actionViews.size() - 1);
 
-        final String curOrder = FeaturePrefs.localPhotoOrder(activity);
-        boolean seq = FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL.equals(curOrder);
+        final boolean[] seqOrder = {FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL.equals(FeaturePrefs.localPhotoOrder(activity))};
+        final TextView[] orderRowRef = new TextView[1];
         addRow.accept(activity.getString(R.string.fs_local_videos_order,
-                activity.getString(seq ? R.string.fs_local_videos_sequential : R.string.fs_local_videos_shuffle)), () -> {
-            String next = seq ? FeaturePrefs.LOCAL_VIDEO_ORDER_SHUFFLE : FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL;
+                activity.getString(seqOrder[0] ? R.string.fs_local_videos_sequential : R.string.fs_local_videos_shuffle)), () -> {
+            seqOrder[0] = !seqOrder[0];
+            String next = seqOrder[0] ? FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL : FeaturePrefs.LOCAL_VIDEO_ORDER_SHUFFLE;
             FeaturePrefs.setLocalPhotoOrder(activity, next);
             if (isLocalActive) MainActivity.applyLiveWallpaperChoice();
-            openLocalPhotoDialog();
+            if (orderRowRef[0] != null) {
+                orderRowRef[0].setText(activity.getString(R.string.fs_local_videos_order,
+                        activity.getString(seqOrder[0] ? R.string.fs_local_videos_sequential : R.string.fs_local_videos_shuffle)));
+            }
+            refresh();
         });
+        orderRowRef[0] = (TextView) actionViews.get(actionViews.size() - 1);
 
         if (allPhotos.isEmpty()) {
             TextView empty = new TextView(activity);
@@ -3829,12 +4096,48 @@ final class LauncherFeatureSettings {
                 String token = LocalPhotoCatalog.PREFIX_URI + pe.uri;
                 String prefix = (isLocalActive && token.equals(currentSource)) ? "\u2713  " : "";
                 String suffix = pe.isRemovable ? "  [USB]" : "";
-                addRow.accept(prefix + pe.title + suffix, () -> {
+                addMediaFileRow(rows, actionViews, prefix + pe.title + suffix, () -> {
                     FeaturePrefs.setLocalPhotoSource(activity, token);
                     activateSource.run();
                     Toast.makeText(activity, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
                     if (dismissRunner[0] != null) dismissRunner[0].run();
-                });
+                }, () -> showConfirmStacked(
+                        box,
+                        activity.getString(R.string.fs_media_delete_title),
+                        activity.getString(R.string.fs_media_delete_body, pe.title),
+                        R.string.fs_media_delete_btn,
+                        0xFFEF4444,
+                        () -> {
+                            boolean ok = LocalPhotoCatalog.deletePhoto(activity, pe);
+                            if (!ok) {
+                                Toast.makeText(activity, R.string.fs_media_delete_failed, Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            if (token.equals(FeaturePrefs.localPhotoSource(activity))) {
+                                FeaturePrefs.setLocalPhotoSource(activity, "");
+                            }
+                            Toast.makeText(activity, R.string.fs_media_deleted_toast, Toast.LENGTH_SHORT).show();
+                            final Context appCtx = activity.getApplicationContext();
+                            AmbientWeather.runAsync(() -> {
+                                List<LocalPhotoCatalog.PhotoEntry> remaining = LocalPhotoCatalog.scanAllPhotos(appCtx);
+                                main.post(() -> {
+                                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                                    if (isLocalActive) {
+                                        if (remaining.isEmpty()) {
+                                            activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
+                                                    .edit()
+                                                    .remove(Config.WALLPAPER_CHOICE_KEY)
+                                                    .putLong(Config.SETTINGS_REVISION_KEY, System.currentTimeMillis())
+                                                    .apply();
+                                        }
+                                        Config.invalidateCache();
+                                        MainActivity.applyLiveWallpaperChoice();
+                                        refresh();
+                                    }
+                                    showLocalPhotoDialogWithEntries(remaining);
+                                });
+                            });
+                        }));
             }
         }
 
@@ -3844,7 +4147,7 @@ final class LauncherFeatureSettings {
         LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
         bbLp.topMargin = dp(10);
         box.addView(btnBar, bbLp);
-        TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
+        TextView closeBtn = makeDialogBtn(R.string.close, 0);
         btnBar.addView(closeBtn, new LinearLayout.LayoutParams(-2, -2));
 
         ExpressiveGlass.applyAdaptiveContentTheme(box);
@@ -3917,10 +4220,21 @@ final class LauncherFeatureSettings {
     }
 
     void openLocalVideoDialog() {
+        final Context appCtx = activity.getApplicationContext();
+        AmbientWeather.runAsync(() -> {
+            List<LocalVideoCatalog.VideoEntry> scanned = LocalVideoCatalog.scanAllVideos(appCtx);
+            main.post(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                    showLocalVideoDialogWithEntries(scanned);
+                }
+            });
+        });
+    }
+
+    private void showLocalVideoDialogWithEntries(List<LocalVideoCatalog.VideoEntry> allVideos) {
         dismissActiveDialog();
         final boolean reduce = reducedMotion || !animations;
         final boolean hasPerm = LocalVideoCatalog.hasVideoPermission(activity);
-        final List<LocalVideoCatalog.VideoEntry> allVideos = LocalVideoCatalog.scanAllVideos(activity);
         final List<LocalVideoCatalog.FolderGroup> folders = LocalVideoCatalog.groupFolders(allVideos);
         final String currentSource = FeaturePrefs.localVideoSource(activity);
         final String curTarget = FeaturePrefs.localVideoTarget(activity);
@@ -3935,7 +4249,7 @@ final class LauncherFeatureSettings {
         box.setClipChildren(false);
         box.setClipToPadding(false);
         box.setPadding(dp(22), dp(18), dp(22), dp(16));
-        ExpressiveGlass.applyPanelSurface(box, density, 24f, true, false);
+        ExpressiveGlass.applyPanelSurface(box, density, 24f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
 
         TextView title = new TextView(activity);
         title.setText(R.string.fs_local_videos);
@@ -3958,16 +4272,20 @@ final class LauncherFeatureSettings {
         scroll.setFocusable(false);
         scroll.setFocusableInTouchMode(false);
         scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        scroll.setClipChildren(false);
-        scroll.setClipToPadding(false);
+        scroll.setClipChildren(true);
+        scroll.setClipToPadding(true);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(18));
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setClipChildren(false);
         rows.setClipToPadding(false);
-        rows.setPadding(dp(4), dp(2), dp(4), dp(6));
+        rows.setPadding(dp(12), dp(10), dp(12), dp(12));
         scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
-        box.addView(scroll, new LinearLayout.LayoutParams(-1, dp(340)));
+        int mediaScrollH = Math.min(dp(286), Math.max(dp(150),
+                activity.getResources().getDisplayMetrics().heightPixels - dp(254)));
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, mediaScrollH));
 
         final Dialog dlg = new Dialog(activity);
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -3991,8 +4309,8 @@ final class LauncherFeatureSettings {
             tv.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 14f, true));
             tv.setOnClickListener(v -> action.run());
             if (animations) {
-                Motion.attachPillFocus(tv, 1.02f, 1f, density, reducedMotion);
-                FocusRingController.configure(tv, 1.02f, 1f, 14f, 0);
+                Motion.attachPillFocus(tv, 1.015f, 1f, density, reducedMotion);
+                FocusRingController.configure(tv, 1.015f, 1f, 14f, 0);
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = rows.getChildCount() == 0 ? 0 : dp(7);
@@ -4034,18 +4352,28 @@ final class LauncherFeatureSettings {
             });
         }
 
-        final String curOrder = FeaturePrefs.localVideoOrder(activity);
-        boolean seq = FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL.equals(curOrder);
+        final boolean[] seqOrder = {FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL.equals(FeaturePrefs.localVideoOrder(activity))};
+        final TextView[] orderRowRef = new TextView[1];
         addRow.accept(activity.getString(R.string.fs_local_videos_order,
-                activity.getString(seq ? R.string.fs_local_videos_sequential : R.string.fs_local_videos_shuffle)), () -> {
-            String next = seq ? FeaturePrefs.LOCAL_VIDEO_ORDER_SHUFFLE : FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL;
+                activity.getString(seqOrder[0] ? R.string.fs_local_videos_sequential : R.string.fs_local_videos_shuffle)), () -> {
+            seqOrder[0] = !seqOrder[0];
+            String next = seqOrder[0] ? FeaturePrefs.LOCAL_VIDEO_ORDER_SEQUENTIAL : FeaturePrefs.LOCAL_VIDEO_ORDER_SHUFFLE;
             FeaturePrefs.setLocalVideoOrder(activity, next);
             MainActivity.refreshHomeAerialQuality();
-            openLocalVideoDialog();
+            if (orderRowRef[0] != null) {
+                orderRowRef[0].setText(activity.getString(R.string.fs_local_videos_order,
+                        activity.getString(seqOrder[0] ? R.string.fs_local_videos_sequential : R.string.fs_local_videos_shuffle)));
+            }
+            refresh();
         });
+        orderRowRef[0] = (TextView) actionViews.get(actionViews.size() - 1);
 
-        addRow.accept(activity.getString(R.string.fs_local_videos_target, localVideoTargetLabel(curTarget)), () -> {
-            String nextTarget = FeaturePrefs.nextLocalVideoTarget(curTarget);
+        final String[] targetRef = {curTarget};
+        final TextView[] targetRowRef = new TextView[1];
+        addRow.accept(activity.getString(R.string.fs_local_videos_target, localVideoTargetLabel(targetRef[0])), () -> {
+            String prevTarget = targetRef[0];
+            String nextTarget = FeaturePrefs.nextLocalVideoTarget(prevTarget);
+            targetRef[0] = nextTarget;
             FeaturePrefs.setLocalVideoTarget(activity, nextTarget);
             SharedPreferences wpPrefs = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
             boolean homeWasLocal = LocalVideoCatalog.isChoiceLocalVideo(wpPrefs.getString(Config.WALLPAPER_CHOICE_KEY, null));
@@ -4057,7 +4385,7 @@ final class LauncherFeatureSettings {
                 Config.invalidateCache();
                 MainActivity.applyLiveWallpaperChoice();
             } else if (FeaturePrefs.localVideoAppliesToHome(nextTarget)
-                    && FeaturePrefs.LOCAL_VIDEO_TARGET_OFF.equals(curTarget)
+                    && FeaturePrefs.LOCAL_VIDEO_TARGET_OFF.equals(prevTarget)
                     && !allVideos.isEmpty()) {
                 wpPrefs.edit()
                         .putString(Config.WALLPAPER_CHOICE_KEY, LocalVideoCatalog.CHOICE_LOCAL_VIDEO)
@@ -4067,9 +4395,13 @@ final class LauncherFeatureSettings {
                 MainActivity.applyLiveWallpaperChoice();
                 MainActivity.refreshHomeAerialQuality();
             }
+            if (targetRowRef[0] != null) {
+                targetRowRef[0].setText(activity.getString(
+                        R.string.fs_local_videos_target, localVideoTargetLabel(nextTarget)));
+            }
             refresh();
-            openLocalVideoDialog();
         });
+        targetRowRef[0] = (TextView) actionViews.get(actionViews.size() - 1);
 
         if (allVideos.isEmpty()) {
             TextView empty = new TextView(activity);
@@ -4106,12 +4438,50 @@ final class LauncherFeatureSettings {
                 String token = LocalVideoCatalog.PREFIX_URI + ve.uri;
                 String prefix = (isLocalActive && token.equals(currentSource)) ? "\u2713  " : "";
                 String suffix = ve.isRemovable ? "  [USB]" : "";
-                addRow.accept(prefix + ve.title + suffix, () -> {
+                addMediaFileRow(rows, actionViews, prefix + ve.title + suffix, () -> {
                     FeaturePrefs.setLocalVideoSource(activity, token);
                     activateSource.run();
                     Toast.makeText(activity, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
                     if (dismissRunner[0] != null) dismissRunner[0].run();
-                });
+                }, () -> showConfirmStacked(
+                        box,
+                        activity.getString(R.string.fs_media_delete_title),
+                        activity.getString(R.string.fs_media_delete_body, ve.title),
+                        R.string.fs_media_delete_btn,
+                        0xFFEF4444,
+                        () -> {
+                            boolean ok = LocalVideoCatalog.deleteVideo(activity, ve);
+                            if (!ok) {
+                                Toast.makeText(activity, R.string.fs_media_delete_failed, Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            if (token.equals(FeaturePrefs.localVideoSource(activity))) {
+                                FeaturePrefs.setLocalVideoSource(activity, "");
+                            }
+                            Toast.makeText(activity, R.string.fs_media_deleted_toast, Toast.LENGTH_SHORT).show();
+                            final Context appCtx = activity.getApplicationContext();
+                            AmbientWeather.runAsync(() -> {
+                                List<LocalVideoCatalog.VideoEntry> remaining = LocalVideoCatalog.scanAllVideos(appCtx);
+                                main.post(() -> {
+                                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                                    if (isLocalActive) {
+                                        SharedPreferences wpPrefs = activity.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+                                        if (remaining.isEmpty() && LocalVideoCatalog.isChoiceLocalVideo(
+                                                wpPrefs.getString(Config.WALLPAPER_CHOICE_KEY, null))) {
+                                            wpPrefs.edit()
+                                                    .remove(Config.WALLPAPER_CHOICE_KEY)
+                                                    .putLong(Config.SETTINGS_REVISION_KEY, System.currentTimeMillis())
+                                                    .apply();
+                                        }
+                                        Config.invalidateCache();
+                                        MainActivity.applyLiveWallpaperChoice();
+                                        MainActivity.refreshHomeAerialQuality();
+                                        refresh();
+                                    }
+                                    showLocalVideoDialogWithEntries(remaining);
+                                });
+                            });
+                        }));
             }
         }
 
@@ -4121,7 +4491,7 @@ final class LauncherFeatureSettings {
         LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
         bbLp.topMargin = dp(10);
         box.addView(btnBar, bbLp);
-        TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
+        TextView closeBtn = makeDialogBtn(R.string.close, 0);
         btnBar.addView(closeBtn, new LinearLayout.LayoutParams(-2, -2));
 
         ExpressiveGlass.applyAdaptiveContentTheme(box);
@@ -4233,16 +4603,20 @@ final class LauncherFeatureSettings {
         scroll.setFocusable(false);
         scroll.setFocusableInTouchMode(false);
         scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        scroll.setClipChildren(false);
-        scroll.setClipToPadding(false);
+        scroll.setClipChildren(true);
+        scroll.setClipToPadding(true);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(18));
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setClipChildren(false);
         rows.setClipToPadding(false);
-        rows.setPadding(dp(4), dp(2), dp(4), dp(6));
+        rows.setPadding(dp(12), dp(10), dp(12), dp(12));
         scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
-        int listMaxH = Math.min(dp(330), Math.max(dp(180), (installed.size() + 3) * dp(54)));
+        int screenCapH = Math.min(dp(286), Math.max(dp(150),
+                activity.getResources().getDisplayMetrics().heightPixels - dp(254)));
+        int listMaxH = Math.min(screenCapH, Math.max(dp(160), (installed.size() + 3) * dp(54)));
         box.addView(scroll, new LinearLayout.LayoutParams(-1, listMaxH));
 
         final Dialog dlg = new Dialog(activity);
@@ -4276,14 +4650,23 @@ final class LauncherFeatureSettings {
             actionViews.add(tv);
         };
 
-        // 1. Manual trigger behavior: Follow system screensaver (default) vs Always Matcher clock
+        // 1. Manual trigger behavior: Follow system screensaver (default) vs Always Matcher clock (in-place update, zero blur flicker)
+        final boolean[] forceMatcherRef = {forceMatcher};
+        final TextView[] modeRowRef = new TextView[1];
         addChoice.accept(activity.getString(R.string.fs_screensaver_launch_mode,
-                activity.getString(forceMatcher
+                activity.getString(forceMatcherRef[0]
                         ? R.string.fs_screensaver_mode_matcher : R.string.fs_screensaver_mode_system)), () -> {
+            forceMatcherRef[0] = !forceMatcherRef[0];
             FeaturePrefs.setScreensaverLaunchMode(activity,
-                    forceMatcher ? FeaturePrefs.SAVER_LAUNCH_SYSTEM : FeaturePrefs.SAVER_LAUNCH_MATCHER);
-            showScreensaverDefaultDialog();
+                    forceMatcherRef[0] ? FeaturePrefs.SAVER_LAUNCH_MATCHER : FeaturePrefs.SAVER_LAUNCH_SYSTEM);
+            if (modeRowRef[0] != null) {
+                modeRowRef[0].setText(activity.getString(R.string.fs_screensaver_launch_mode,
+                        activity.getString(forceMatcherRef[0]
+                                ? R.string.fs_screensaver_mode_matcher : R.string.fs_screensaver_mode_system)));
+            }
+            refresh();
         });
+        modeRowRef[0] = (TextView) actionViews.get(actionViews.size() - 1);
 
         // 2. Every installed DreamService app on the TV (Matcher, Google Ambient, custom user apps, etc.)
         for (LocalAdbClient.ScreensaverOption opt : installed) {
@@ -4315,7 +4698,7 @@ final class LauncherFeatureSettings {
         LinearLayout.LayoutParams bbLp = new LinearLayout.LayoutParams(-1, -2);
         bbLp.topMargin = dp(12);
         box.addView(btnBar, bbLp);
-        TextView closeBtn = makeDialogBtn(R.string.fs_cancel, 0);
+        TextView closeBtn = makeDialogBtn(R.string.close, 0);
         btnBar.addView(closeBtn, new LinearLayout.LayoutParams(-2, -2));
 
         ExpressiveGlass.applyAdaptiveContentTheme(box);

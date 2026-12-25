@@ -79,7 +79,8 @@ final class RemotePicker extends Dialog {
         root.setPadding(dp(26), dp(22), dp(26), dp(22));
         root.setClipChildren(false);
         root.setClipToPadding(false);
-        GlassKit.applyPanelSurface(root, d, 24f, true, false, 0x261E45);
+        boolean overSharp = parentModal != null && parentModal.overSharpHome;
+        GlassKit.applyPanelSurface(root, d, 24f, !GlassKit.hasActiveBackdropForSubmenu(), false, 0x261E45, overSharp);
 
         TextView heading = GlassKit.makeTitle(getContext(), title);
         heading.setPadding(0, 0, 0, dp(14));
@@ -205,6 +206,7 @@ final class RemotePicker extends Dialog {
         });
 
         refresh();
+        GlassKit.installPointerSupport(root);
         GlassKit.applyAdaptiveContentTheme(root);
 
         final boolean[] pushedBlur = {false};

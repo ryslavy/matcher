@@ -230,7 +230,7 @@
     <!-- تخصيص أزرار جهاز التحكم داخل التطبيق -->
     <string name="rm_title">أزرار جهاز التحكم</string>
     <string name="rm_subtitle_ready">عيّن لأي زر إجراء للضغط القصير أو المزدوج أو المطوّل</string>
-    <string name="rm_subtitle_need_a11y">فعّل إمكانية الوصول ← زر الشاشة الرئيسية في إعدادات التلفاز لتخصيص الأزرار في كل مكان</string>
+    <string name="rm_subtitle_need_a11y">فعّل إمكانية الوصول ← زر الرئيسية في إعدادات التلفاز لتخصيص الأزرار في كل مكان</string>
     <string name="rm_open_a11y">فتح إعدادات إمكانية الوصول</string>
     <string name="rm_open_a11y_sub">مطلوب لتخصيص أزرار الريموت على مستوى النظام</string>
     <string name="rm_learn_btn">تعلّم زرًا جديدًا</string>
@@ -338,6 +338,8 @@
     <string name="fs_refract_res_native">أصلية</string>
     <string name="fs_refract_hz_home_label">التحديث — الشريط والأزرار</string>
     <string name="fs_refract_hz_modals_label">التحديث — النوافذ والإضافات</string>
+    <string name="fs_refract_hz_behind_label">التحديث — الشريط خلف القوائم</string>
+    <string name="fs_refract_paused">متوقف مؤقتًا</string>
     <string name="fs_refract_hz_basic_label">التحديث — الوضع الأساسي (دون بصريات)</string>
     <string name="fs_refract_reset">استعادة الافتراضي</string>
     <string name="fs_default_screensaver">شاشة التوقف الافتراضية (Android TV)</string>
@@ -425,9 +427,9 @@
     <string name="fs_screensaver_mode_system">شاشة توقف النظام</string>
     <string name="fs_screensaver_mode_matcher">دائماً Matcher</string>
     <string name="fs_screensaver_selected_ok">تم تعيين شاشة التوقف إلى %1$s</string>
-    <string name="wallpaper_local_video">فيديوهات محلية / USB</string>
+    <string name="wallpaper_local_video">فيديوهات محلية وUSB</string>
     <string name="wallpaper_local_video_next">الفيديو المحلي التالي</string>
-    <string name="fs_local_videos">فيديوهات محلية و USB</string>
+    <string name="fs_local_videos">فيديوهات محلية وUSB</string>
     <string name="fs_local_videos_browse">استعراض</string>
     <string name="fs_local_videos_all_short">كل الفيديوهات</string>
     <string name="fs_local_videos_desc">تشغيل ملفات .mp4 و .mov و .mkv أو .webm من فلاشة USB أو مجلد Movies أو /Android/data/com.gathin.tvhome/files/videos/</string>
@@ -445,9 +447,9 @@
     <string name="library_sorted_newest">تم الفرز حسب الأحدث تثبيتًا</string>
     <string name="library_sorted_oldest">تم الفرز حسب الأقدم تثبيتًا</string>
     <string name="recents_grid_hint">اضغط مطولًا على OK فوق تطبيق لإغلاقه أو عرض معلوماته</string>
-    <string name="wallpaper_local_photo">الصور المحلية وUSB</string>
+    <string name="wallpaper_local_photo">صور محلية وUSB</string>
     <string name="wallpaper_local_photo_next">الصورة التالية</string>
-    <string name="fs_local_photos">الصور المحلية وUSB</string>
+    <string name="fs_local_photos">صور محلية وUSB</string>
     <string name="fs_local_photos_desc">استخدم الصور من ذاكرة التلفاز أو المرفوعة عبر QR أو من فلاش USB كخلفية ثابتة أو متبدلة.</string>
     <string name="fs_local_photos_grant">منح إذن التخزين للصور المحلية وUSB</string>
     <string name="fs_local_photos_interval">فاصل التبديل: %1$s</string>
@@ -464,4 +466,12 @@
     <string name="wallpaper_picsum_saved_toast">تم حفظ الصورة في الصور المحلية (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">هذه الصورة محفوظة بالفعل</string>
     <string name="wallpaper_picsum_save_error">تعذر حفظ الصورة</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">حركة الخلفية</string>
+    <string name="fs_media_delete_title">حذف الملف؟</string>
+    <string name="fs_media_delete_body">هل تريد حذف «%1$s» نهائياً من التخزين؟</string>
+    <string name="fs_media_delete_btn">حذف</string>
+    <string name="fs_media_deleted_toast">تم حذف الملف</string>
+    <string name="fs_media_delete_failed">تعذر حذف الملف (التخزين للقراءة فقط)</string>
 </resources>

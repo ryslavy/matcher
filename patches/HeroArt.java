@@ -7,7 +7,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 
 /**
- * The cinematic shelf's backdrop: an app's artwork reduced to 48×27 pixels, saturated and smoothed,
+ * The cinematic shelf's backdrop: an app's artwork reduced to 128×72 pixels, saturated and smoothed,
  * then stretched over the screen by its ImageView. Bilinear filtering of an image that small is a
  * blur that costs one tiny texture; a real blur would mean RenderScript or a shader pass per frame,
  * which a 1 GB TV cannot spare.
@@ -19,7 +19,7 @@ final class HeroArt {
     private HeroArt() {
     }
 
-    /** The softened artwork, about 5 KB; null when there is nothing to draw. */
+    /** The softened artwork, about 36 KB; null when there is nothing to draw. */
     static Bitmap from(Drawable live) {
         return processRasterized(rasterize(live));
     }

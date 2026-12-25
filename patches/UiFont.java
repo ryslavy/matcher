@@ -547,10 +547,10 @@ final class UiFont {
     /**
      * Lets layout XML follow the active UI font: each inflated view whose android:fontFamily (set directly or by its
      * style) is one of the Outfit roles gets the chosen font for that role. Installs nothing under the default
-     * font. Needs Android 10 (LayoutInflater.createView with a context); older versions keep Outfit in layouts.
+     * font. Works on Android 9+ (uses 4-arg createView on API 29+, 3-arg fallback on API 28).
      */
     static void install(LayoutInflater inflater, Context context) {
-        if (inflater == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        if (inflater == null) return;
         if (OUTFIT.equals(current(context))) return;
         try {
             inflater.setFactory2(new Factory(inflater));
@@ -594,10 +594,28 @@ final class UiFont {
             TypedArray a = context.obtainStyledAttributes(attrs, FONT_ATTR);
             try {
                 TypedValue v = a.peekValue(0);
-                if (v == null || v.resourceId == 0) return null;
-                Resources res = context.getResources();
-                if (!"font".equals(res.getResourceTypeName(v.resourceId))) return null;
-                return roleOfOutfit(res.getResourceEntryName(v.resourceId));
+                if (v == null) return null;
+                if (v.resourceId != 0) {
+                    Resources res = context.getResources();
+                    if ("font".equals(res.getResourceTypeName(v.resourceId))) {
+                        return roleOfOutfit(res.getResourceEntryName(v.resourceId));
+                    }
+                }
+                // Locales like values-vi alias @string/font_* to system family names ("sans-serif-light", etc.).
+                // When INTER or CUSTOM is active, map those back to the matching semantic role so XML follows UiFont.
+                if (v.string != null) {
+                    String choice = current(context);
+                    if (INTER.equals(choice) || CUSTOM.equals(choice)) {
+                        switch (v.string.toString()) {
+                            case "sans-serif-thin": return "font_extralight";
+                            case "sans-serif-light": return "font_light";
+                            case "sans-serif-medium": return "font_medium";
+                            case "sans-serif": return "font_regular";
+                            default: return null;
+                        }
+                    }
+                }
+                return null;
             } catch (Resources.NotFoundException e) {
                 return null;
             } finally {
@@ -616,7 +634,10 @@ final class UiFont {
 
         private View tryCreate(String name, String prefix, Context context, AttributeSet attrs) {
             try {
-                return inflater.createView(context, name, prefix, attrs);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    return inflater.createView(context, name, prefix, attrs);
+                }
+                return inflater.createView(name, prefix, attrs);
             } catch (ClassNotFoundException | InflateException e) {
                 return null;
             }

@@ -36,6 +36,8 @@ final class FrostedPillDrawable extends Drawable {
 
     private static Bitmap sharedBackdropBmp;
     private static BitmapShader sharedBackdropShader;
+    private static Bitmap sharedSharpBmp;
+    private static BitmapShader sharedSharpShader;
     private static Bitmap sharedHeroBmp;
     private static BitmapShader sharedHeroShader;
     private static Bitmap sharedAmbientBmp;
@@ -44,6 +46,8 @@ final class FrostedPillDrawable extends Drawable {
     static void clearSharedShaders() {
         sharedBackdropBmp = null;
         sharedBackdropShader = null;
+        sharedSharpBmp = null;
+        sharedSharpShader = null;
         sharedHeroBmp = null;
         sharedHeroShader = null;
         sharedAmbientBmp = null;
@@ -64,18 +68,20 @@ final class FrostedPillDrawable extends Drawable {
     private final int accentColor;
 
     private final Paint backdropPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint crystalSharpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint heroPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint ambientPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private int cachedAmbientFilterRgb = -1;
     @Nullable
     private PorterDuffColorFilter cachedAmbientFilter;
+    private int lastBackdropFilterStyle = -1;
+    private int lastBackdropFilterOpacity = -1;
+    @Nullable
+    private android.graphics.ColorFilter cachedBackdropFilter;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint outerContrast = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    @Nullable
-    private Paint noise;
     private final Paint focusedFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint activatedFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint activatedRim = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -94,7 +100,7 @@ final class FrostedPillDrawable extends Drawable {
     @Nullable
     private RuntimeShader liquidShader;
     private boolean liquidFailed;
-    private int boundBackdropVersion = -1;
+    private long boundBackdropKey = -1L;
     private int lastRimRgb = -1;
     private float cachedRimR = 1f, cachedRimG = 1f, cachedRimB = 1f;
     private int liquidAlpha = 255;
@@ -107,6 +113,8 @@ final class FrostedPillDrawable extends Drawable {
     private int shaderOpacity = -1;
     private boolean shaderFrostedFill = true;
     private int shaderStyle = -1;
+    private int cachedTintTopArgb;
+    private int cachedTintBotArgb;
 
     FrostedPillDrawable(View host, FrameLayout root, WallpaperPlayer wallpaperPlayer,
                         @Nullable ImageView heroArt, @Nullable View ambientView,
@@ -147,6 +155,21 @@ final class FrostedPillDrawable extends Drawable {
         activatedRim.setStyle(Paint.Style.STROKE);
         activatedRim.setStrokeWidth(1.5f * density);
         activatedRim.setColor(0xFF6EC1FF);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            host.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) { }
+                @Override public void onViewDetachedFromWindow(View v) {
+                    RuntimeShader s = liquidShader;
+                    if (s != null) {
+                        liquidShader = null;
+                        boundBackdropKey = -1L;
+                        liquidPaint.setShader(null);
+                        ExpressiveGlass.recycleLiquidShader(s);
+                    }
+                }
+            });
+        }
     }
 
     /**
@@ -232,20 +255,67 @@ final class FrostedPillDrawable extends Drawable {
             if (backdropPaint.getShader() != sharedBackdropShader) {
                 backdropPaint.setShader(sharedBackdropShader);
             }
-            float zoom = ExpressiveGlass.REFRACTION_ZOOM;
+            float zoom = ExpressiveGlass.isHomeLiquidOpticsEnabled() ? 1.0f : ExpressiveGlass.REFRACTION_ZOOM;
             shaderMatrix.reset();
             shaderMatrix.setScale(root.getWidth() / (float) blurred.getWidth(),
                     root.getHeight() / (float) blurred.getHeight());
+            ExpressiveGlass.applyHomeWallpaperMotionToMatrix(shaderMatrix, root.getWidth(), root.getHeight());
             shaderMatrix.postTranslate(-rootPos[0], -rootPos[1]);
-            shaderMatrix.postScale(zoom, zoom, rect.centerX(), rect.centerY());
+            if (zoom != 1.0f) {
+                shaderMatrix.postScale(zoom, zoom, rect.centerX(), rect.centerY());
+            }
             sharedBackdropShader.setLocalMatrix(shaderMatrix);
-            backdropPaint.setAlpha(ExpressiveGlass.dockBackdropAlpha(glassOp));
+            int curStyle = ExpressiveGlass.glassStyle();
+            if (curStyle != lastBackdropFilterStyle || glassOp != lastBackdropFilterOpacity) {
+                lastBackdropFilterStyle = curStyle;
+                lastBackdropFilterOpacity = glassOp;
+                cachedBackdropFilter = ExpressiveGlass.createBackdropFilter(curStyle, glassOp);
+            }
+            backdropPaint.setColorFilter(ExpressiveGlass.isHomeLiquidOpticsEnabled() ? cachedBackdropFilter : null);
+            // Full opaque replacement of underlying sharp wallpaper behind frosted glass (opacity slider controls fill tint).
+            backdropPaint.setAlpha(255);
             c.drawRoundRect(rect, r, r, backdropPaint);
+
+            // Matched STYLE_CLEAR crystal pass (1:1 with PanelDrawable & DockDecoration): blends proportional
+            // crisp wallpaper into the frosted interior so STYLE_CLEAR stays translucent with zero bezel-to-interior seam.
+            int sharpCrystalAlpha = ExpressiveGlass.isHomeLiquidOpticsEnabled()
+                    ? ExpressiveGlass.panelInteriorSharpAlpha(curStyle, glassOp, false) : 0;
+            if (sharpCrystalAlpha > 0) {
+                ExpressiveGlass.RefractionBackdrop bg = ExpressiveGlass.homeWallpaperRefraction();
+                if (bg != null && !bg.sharp.isRecycled() && bg.sharp.getWidth() > 0 && bg.sharp.getHeight() > 0) {
+                    if (bg.sharp != sharedSharpBmp || sharedSharpShader == null) {
+                        sharedSharpBmp = bg.sharp;
+                        sharedSharpShader = new BitmapShader(bg.sharp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            sharedSharpShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                        }
+                    }
+                    crystalSharpPaint.setDither(true);
+                    if (crystalSharpPaint.getShader() != sharedSharpShader) {
+                        crystalSharpPaint.setShader(sharedSharpShader);
+                    }
+                    shaderMatrix.reset();
+                    shaderMatrix.setScale(root.getWidth() / (float) bg.sharp.getWidth(),
+                            root.getHeight() / (float) bg.sharp.getHeight());
+                    ExpressiveGlass.applyHomeWallpaperMotionToMatrix(shaderMatrix, root.getWidth(), root.getHeight());
+                    shaderMatrix.postTranslate(-rootPos[0], -rootPos[1]);
+                    sharedSharpShader.setLocalMatrix(shaderMatrix);
+                    crystalSharpPaint.setColorFilter(cachedBackdropFilter);
+                    crystalSharpPaint.setAlpha(sharpCrystalAlpha);
+                    c.drawRoundRect(rect, r, r, crystalSharpPaint);
+                }
+            }
         }
 
         if (activated) {
+            int actFill = ExpressiveGlass.isLightGlass() ? 0x6E2563EB : 0x5C6EC1FF;
+            int actRim = ExpressiveGlass.isLightGlass() ? 0xFF1D4ED8 : 0xFF6EC1FF;
+            activatedFill.setColor(actFill);
+            activatedRim.setColor(actRim);
+            cachedTintTopArgb = actFill;
+            cachedTintBotArgb = actFill;
             c.drawRoundRect(rect, r, r, activatedFill);
-            drawLiquidRim(c, r, 0x6EC1FF);
+            drawLiquidRim(c, r, actRim & 0x00FFFFFF);
             c.drawRoundRect(rect, r, r, activatedRim);
             return;
         }
@@ -257,24 +327,41 @@ final class FrostedPillDrawable extends Drawable {
         if (w != shaderWidth || h != shaderHeight || seed != shaderSeed || style != shaderStyle
                 || glassOp != shaderOpacity || frostedFill != shaderFrostedFill) {
             if (accentColor != 0) {
+                float opScale = Math.max(0.0f, Math.min(1.0f, glassOp / 100f));
+                if (!frostedFill) opScale *= 0.65f;
                 if (style == ExpressiveGlass.STYLE_FROST) {
                     int deep = ExpressiveGlass.refineLightFocusAccent(accentColor);
+                    int c0 = (Math.round(0xD8 * opScale) << 24) | 0xF5F8FD;
+                    int c1 = (Math.round(0xDC * opScale) << 24) | 0xE8EEF8;
+                    int c2 = (Math.round(0xE2 * opScale) << 24) | 0xDCE4F2;
+                    cachedTintTopArgb = c0;
+                    cachedTintBotArgb = c2;
                     fill.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
-                            new int[]{0xD8F5F8FD, 0xDCE8EEF8, 0xE2DCE4F2},
+                            new int[]{c0, c1, c2},
                             new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
                     rim.setShader(null);
                     rim.setColor(0xFF000000 | deep);
                     focusedFill.setColor((0x2C << 24) | deep);
                 } else if (style == ExpressiveGlass.STYLE_OBSIDIAN) {
+                    int c0 = (Math.round(0xC8 * opScale) << 24) | 0x090B10;
+                    int c1 = (Math.round(0xD4 * opScale) << 24) | 0x030406;
+                    int c2 = (Math.round(0xDE * opScale) << 24) | 0x000002;
+                    cachedTintTopArgb = c0;
+                    cachedTintBotArgb = c2;
                     fill.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
-                            new int[]{0xC8090B10, 0xD4030406, 0xDE000002},
+                            new int[]{c0, c1, c2},
                             new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
                     rim.setShader(null);
                     rim.setColor(accentColor);
                     focusedFill.setColor((0x2C << 24) | (accentColor & 0xFFFFFF));
                 } else {
+                    int c0 = (Math.round(0x86 * opScale) << 24) | 0x141A24;
+                    int c1 = (Math.round(0x7A * opScale) << 24) | 0x0B1018;
+                    int c2 = (Math.round(0x66 * opScale) << 24) | 0x080C14;
+                    cachedTintTopArgb = c0;
+                    cachedTintBotArgb = c2;
                     fill.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
-                            new int[]{0x86141A24, 0x7A0B1018, 0x66080C14},
+                            new int[]{c0, c1, c2},
                             new float[]{0f, 0.30f, 1f}, Shader.TileMode.CLAMP));
                     rim.setShader(null);
                     rim.setColor(accentColor);
@@ -288,7 +375,10 @@ final class FrostedPillDrawable extends Drawable {
                 int caustic = style == ExpressiveGlass.STYLE_OBSIDIAN ? 0x0C
                         : (style == ExpressiveGlass.STYLE_FROST ? 0x28
                         : (style == ExpressiveGlass.STYLE_LIQUID_CLEAR ? 0x20 : 0x18));
-                int topWithCaustic = blendOverWhite(glassCols[0], caustic);
+                int scaledCaustic = glassOp <= 0 ? 0 : Math.max(2, Math.round(caustic * (glassOp / 100f)));
+                int topWithCaustic = scaledCaustic > 0 ? blendOverWhite(glassCols[0], scaledCaustic) : glassCols[0];
+                cachedTintTopArgb = topWithCaustic;
+                cachedTintBotArgb = glassCols[2];
                 int stop24 = lerpArgb(glassCols[0], glassCols[1], 0.24f / 0.48f);
                 fill.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
                         new int[]{topWithCaustic, stop24, glassCols[1], glassCols[2]},
@@ -309,7 +399,9 @@ final class FrostedPillDrawable extends Drawable {
                             new float[]{0f, 0.35f, 0.70f, 1f}, Shader.TileMode.CLAMP));
                 }
             }
+            fill.setAlpha(liquidAlpha);
             fill.setDither(true);
+            rim.setAlpha(liquidAlpha);
             rim.setDither(true);
             shaderWidth = w;
             shaderHeight = h;
@@ -438,13 +530,16 @@ final class FrostedPillDrawable extends Drawable {
     }
 
     private boolean drawLiquidPass(Canvas c, float radius, int rimTintRgb, boolean interiorFill) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || liquidFailed) return false;
+        if (!ExpressiveGlass.isHomeLiquidOpticsEnabled()
+                || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || liquidFailed) {
+            return false;
+        }
         if (!host.isAttachedToWindow()) return false;
         ExpressiveGlass.RefractionBackdrop bg = ExpressiveGlass.homeWallpaperRefraction();
         if (bg == null) return false;
         if (liquidShader == null) {
             liquidShader = ExpressiveGlass.acquireLiquidShader();
-            boundBackdropVersion = -1;
+            boundBackdropKey = -1L;
             if (liquidShader == null) {
                 liquidFailed = true;
                 return false;
@@ -467,6 +562,7 @@ final class FrostedPillDrawable extends Drawable {
         float h = rect.height();
         boolean optical = ExpressiveGlass.isHomeLiquidOpticsEnabled();
         boolean crystal = ExpressiveGlass.isLiquidClear();
+        boolean frostedFill = ExpressiveGlass.isGlassFrostedFillEnabled();
         float bezel = Math.min((optical ? 16.5f : 12f) * density, Math.min(w, h) * 0.38f);
         float refract = Math.min((optical ? 31f : 22f) * density, bezel * 2.0f);
 
@@ -476,10 +572,11 @@ final class FrostedPillDrawable extends Drawable {
             cachedRimB = (rimTintRgb & 0xFF) / 255f;
             lastRimRgb = rimTintRgb;
         }
-        if (boundBackdropVersion != bg.version) {
+        long bgKey = bg.shaderStateKey();
+        if (boundBackdropKey != bgKey) {
             liquidShader.setInputShader("uSharp", bg.sharpShader);
             liquidShader.setInputShader("uBlur", bg.blurShader);
-            boundBackdropVersion = bg.version;
+            boundBackdropKey = bgKey;
         }
         liquidShader.setFloatUniform("uPanelSize", w, h);
         liquidShader.setFloatUniform("uScreenOrigin", originX, originY);
@@ -488,14 +585,32 @@ final class FrostedPillDrawable extends Drawable {
         liquidShader.setFloatUniform("uBezel", bezel);
         liquidShader.setFloatUniform("uRefract", refract);
         liquidShader.setFloatUniform("uChromatic", (optical ? 3.6f : 2.0f) * density);
+        int curStyle = ExpressiveGlass.glassStyle();
+        int curOp = ExpressiveGlass.glassOpacity();
+        int sharpCrystalAlpha = (frostedFill && optical && !crystal)
+                ? ExpressiveGlass.panelInteriorSharpAlpha(curStyle, curOp, false) : 0;
+        float frostedInterior = !frostedFill ? 0.0f
+                : (crystal ? -1.0f : (sharpCrystalAlpha > 0 ? (1.0f - sharpCrystalAlpha / 255f) : 1.0f));
         liquidShader.setFloatUniform("uEdgeClarity",
-                interiorFill ? 0.0f : (optical ? (crystal ? 0.84f : 0.88f) : 0.16f));
+                interiorFill ? 0.0f : (optical ? (crystal ? 0.84f : 0.90f) : 0.16f));
         liquidShader.setFloatUniform("uInteriorFill", interiorFill ? 2.0f : 0.0f);
         liquidShader.setFloatUniform("uLiquidMode", optical ? 1.0f : 0.0f);
         liquidShader.setFloatUniform("uCrystalSurface", crystal ? 1.0f : 0.0f);
         liquidShader.setFloatUniform("uSurfaceLight", ExpressiveGlass.isLightGlass() ? 1.0f : 0.0f);
-        liquidShader.setFloatUniform("uInteriorDim", ExpressiveGlass.interiorDimForStyle(ExpressiveGlass.glassStyle()));
+        liquidShader.setFloatUniform("uInteriorDim",
+                ExpressiveGlass.interiorDimForStyle(curStyle, curOp));
         liquidShader.setFloatUniform("uRimTint", cachedRimR, cachedRimG, cachedRimB);
+        liquidShader.setFloatUniform("uTintTop",
+                ((cachedTintTopArgb >> 16) & 0xFF) / 255f,
+                ((cachedTintTopArgb >> 8) & 0xFF) / 255f,
+                (cachedTintTopArgb & 0xFF) / 255f,
+                ((cachedTintTopArgb >>> 24) & 0xFF) / 255f);
+        liquidShader.setFloatUniform("uTintBot",
+                ((cachedTintBotArgb >> 16) & 0xFF) / 255f,
+                ((cachedTintBotArgb >> 8) & 0xFF) / 255f,
+                (cachedTintBotArgb & 0xFF) / 255f,
+                ((cachedTintBotArgb >>> 24) & 0xFF) / 255f);
+        liquidShader.setFloatUniform("uFrostedInterior", frostedInterior);
         liquidShader.setFloatUniform("uWobble", 0.0f);
         liquidShader.setFloatUniform("uPhase", 0.0f);
 
@@ -536,7 +651,7 @@ final class FrostedPillDrawable extends Drawable {
         liquidAlpha = alpha;
         backdropPaint.setAlpha(alpha);
         fill.setAlpha(alpha);
-        sheen.setAlpha(alpha);
+        outerContrast.setAlpha(alpha);
         rim.setAlpha(alpha);
         shadow.setAlpha(alpha);
         ambientPaint.setAlpha(alpha);

@@ -141,10 +141,18 @@ public class QuickActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         GlassKit.installQuickBarBackdropFromIntent(this, intent);
-        if (trackBg != null) trackBg.setColor(GlassKit.isLightGlass() ? 0x260F172A : 0x2EFFFFFF);
+        float d = GlassKit.density(this);
+        if (trackBg != null) {
+            trackBg.setColor(GlassKit.isLightGlass() ? 0x260F172A : 0x2EFFFFFF);
+            trackBg.setCornerRadius(GlassKit.effectiveRadiusPx(5f * d));
+        }
         if (fillBg != null) {
             fillBg.setColors(GlassKit.isLightGlass()
                     ? new int[]{0xFFD97706, 0xFF92400E} : new int[]{0xFFF5A524, 0xFFFFFFFF});
+            fillBg.setCornerRadius(GlassKit.effectiveRadiusPx(5f * d));
+        }
+        if (fill != null && fill.getParent() instanceof View) {
+            ((View) fill.getParent()).invalidateOutline();
         }
         GlassKit.applyAdaptiveContentTheme(panel);
         GlassKit.invalidateLiquidPanels(panel);

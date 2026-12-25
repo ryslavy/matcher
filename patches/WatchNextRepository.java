@@ -157,6 +157,11 @@ final class WatchNextRepository {
         if (item.intentUri != null && !item.intentUri.isEmpty()) {
             try {
                 Intent parsed = Intent.parseUri(item.intentUri, Intent.URI_INTENT_SCHEME);
+                parsed.setSelector(null);
+                parsed.setFlags(parsed.getFlags() & ~(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION));
                 if (parsed.getPackage() == null && parsed.getComponent() == null) {
                     parsed.setPackage(item.pkg);
                 }
@@ -249,7 +254,7 @@ final class WatchNextRepository {
                 r.positionMs = colLong(c, TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS);
                 r.engagedAtMs = isWatchNext
                         ? colLong(c, TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS)
-                        : System.currentTimeMillis();
+                        : 0L;
                 r.poster = colStr(c, TvContract.WatchNextPrograms.COLUMN_POSTER_ART_URI);
                 r.thumbnail = colStr(c, TvContract.WatchNextPrograms.COLUMN_THUMBNAIL_URI);
                 r.intentUri = colStr(c, TvContract.WatchNextPrograms.COLUMN_INTENT_URI);

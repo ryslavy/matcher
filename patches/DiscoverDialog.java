@@ -46,6 +46,7 @@ import java.util.concurrent.Executors;
 final class DiscoverDialog {
 
     private static final ExecutorService IO = Executors.newFixedThreadPool(2);
+    private static final ExecutorService IMG_IO = Executors.newFixedThreadPool(3);
 
     private final Activity activity;
     private final float density;
@@ -643,7 +644,7 @@ final class DiscoverDialog {
             return;
         }
         View menuPanel = activity.getLayoutInflater().inflate(R.layout.popup_inputs, panel, false);
-        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, true, false);
+        ExpressiveGlass.applyPanelSurface(menuPanel, density, 20f, !ExpressiveGlass.hasActiveBackdropForSubmenu(), false);
         LinearLayout rows = menuPanel.findViewById(R.id.rows);
 
         // Header showing the selected title + "Open in…"
@@ -819,17 +820,29 @@ final class DiscoverDialog {
     }
 
     private void loadUriAsync(Uri uri, ImageView target) {
-        IO.execute(() -> {
+        final int maxW = dp(260);
+        IMG_IO.execute(() -> {
             Bitmap bmp = null;
             try {
                 if ("https".equalsIgnoreCase(uri.getScheme())) {
-                    bmp = TrendingPicksRepository.loadCachedBitmap(activity, uri.toString(), dp(260));
+                    bmp = TrendingPicksRepository.loadCachedBitmap(activity, uri.toString(), maxW);
                 } else {
+                    BitmapFactory.Options bounds = new BitmapFactory.Options();
+                    bounds.inJustDecodeBounds = true;
                     try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
-                        if (in != null) bmp = BitmapFactory.decodeStream(in);
+                        if (in != null) BitmapFactory.decodeStream(in, null, bounds);
+                    }
+                    int sample = 1;
+                    if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                        while (bounds.outWidth / (sample * 2) >= maxW) sample *= 2;
+                    }
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inSampleSize = sample;
+                    try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
+                        if (in != null) bmp = BitmapFactory.decodeStream(in, null, opts);
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception | OutOfMemoryError ignored) {
             }
             if (bmp != null) {
                 final Bitmap ready = bmp;
@@ -879,13 +892,12 @@ final class DiscoverDialog {
         tv.setTextSize(13f);
         tv.setTypeface(UiFont.family(tv.getContext(), "sans-serif-medium", R.string.font_medium));
         tv.setGravity(Gravity.CENTER);
-        tv.setIncludeFontPadding(false);
         tv.setSingleLine(true);
         tv.setMinHeight(dp(34));
         tv.setFocusable(true);
         tv.setClickable(true);
         tv.setBackground(ExpressiveGlass.makeAdaptiveTileBg(density, 17f, 0));
-        tv.setPadding(dp(16), 0, dp(16), 0);
+        tv.setPadding(dp(16), 0, dp(16), dp(1));
         Motion.attachPillFocus(tv, 1.04f, 1f, density, reducedMotion);
         FocusRingController.configure(tv, 1.04f, 1f, 17f, 0);
         return tv;

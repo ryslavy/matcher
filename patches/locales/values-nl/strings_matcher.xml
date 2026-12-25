@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">Origineel</string>
     <string name="fs_refract_hz_home_label">Verversing — Dock &amp; knoppen</string>
     <string name="fs_refract_hz_modals_label">Verversing — Vensters &amp; add-ons</string>
+    <string name="fs_refract_hz_behind_label">Verversing — Dock achter menu\'s</string>
+    <string name="fs_refract_paused">Gepauzeerd</string>
     <string name="fs_refract_hz_basic_label">Verversing — Basismodus (zonder optiek)</string>
     <string name="fs_refract_reset">Standaard herstellen</string>
     <string name="fs_default_screensaver">Standaard schermbeveiliging (Android TV)</string>
@@ -421,9 +423,9 @@
     <string name="fs_screensaver_mode_system">Systeemschermbeveiliging</string>
     <string name="fs_screensaver_mode_matcher">Altijd Matcher</string>
     <string name="fs_screensaver_selected_ok">Schermbeveiliging: %1$s</string>
-    <string name="wallpaper_local_video">Lokale / USB-video\'s</string>
+    <string name="wallpaper_local_video">Lokale &amp; USB-video’s</string>
     <string name="wallpaper_local_video_next">Volgende lokale video</string>
-    <string name="fs_local_videos">Lokale &amp; USB-video\'s</string>
+    <string name="fs_local_videos">Lokale &amp; USB-video’s</string>
     <string name="fs_local_videos_browse">Bladeren</string>
     <string name="fs_local_videos_all_short">Alle video\'s</string>
     <string name="fs_local_videos_desc">Speel .mp4, .mov, .mkv of .webm af vanaf een USB-stick, Movies of /Android/data/com.gathin.tvhome/files/videos/</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">Foto opgeslagen in Lokale foto\'s (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Deze foto is al opgeslagen</string>
     <string name="wallpaper_picsum_save_error">Kan foto niet opslaan</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Achtergrondbeweging</string>
+    <string name="fs_media_delete_title">Bestand verwijderen?</string>
+    <string name="fs_media_delete_body">“%1$s” definitief uit opslag verwijderen?</string>
+    <string name="fs_media_delete_btn">Verwijderen</string>
+    <string name="fs_media_deleted_toast">Bestand verwijderd</string>
+    <string name="fs_media_delete_failed">Kan bestand niet verwijderen (alleen-lezen opslag)</string>
 </resources>

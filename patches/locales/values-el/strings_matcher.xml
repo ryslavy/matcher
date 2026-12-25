@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">Εγγενής</string>
     <string name="fs_refract_hz_home_label">Ρυθμός ανανέωσης — Γραμμή εφαρμογών &amp; στοιχεία</string>
     <string name="fs_refract_hz_modals_label">Ρυθμός ανανέωσης — Παράθυρα &amp; πρόσθετα</string>
+    <string name="fs_refract_hz_behind_label">Ρυθμός ανανέωσης — Γραμμή πίσω από μενού</string>
+    <string name="fs_refract_paused">Σε παύση</string>
     <string name="fs_refract_hz_basic_label">Ρυθμός ανανέωσης — Βασική λειτουργία (χωρίς οπτική)</string>
     <string name="fs_refract_reset">Επαναφορά προεπιλογών</string>
     <string name="fs_default_screensaver">Προεπιλεγμένη προφύλαξη οθόνης (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">Προφύλαξη συστήματος</string>
     <string name="fs_screensaver_mode_matcher">Πάντα Matcher</string>
     <string name="fs_screensaver_selected_ok">Προφύλαξη οθόνης: %1$s</string>
-    <string name="wallpaper_local_video">Τοπικά / USB βίντεο</string>
+    <string name="wallpaper_local_video">Τοπικά και USB βίντεο</string>
     <string name="wallpaper_local_video_next">Επόμενο τοπικό βίντεο</string>
     <string name="fs_local_videos">Τοπικά και USB βίντεο</string>
     <string name="fs_local_videos_browse">Περιήγηση</string>
@@ -441,9 +443,9 @@
     <string name="library_sorted_newest">Ταξινόμηση από τις νεότερες εγκαταστάσεις</string>
     <string name="library_sorted_oldest">Ταξινόμηση από τις παλαιότερες εγκαταστάσεις</string>
     <string name="recents_grid_hint">Κρατήστε πατημένο το OK σε μια εφαρμογή για κλείσιμο ή πληροφορίες</string>
-    <string name="wallpaper_local_photo">Τοπικές &amp; USB φωτογραφίες</string>
+    <string name="wallpaper_local_photo">Τοπικές και USB φωτογραφίες</string>
     <string name="wallpaper_local_photo_next">Επόμενη φωτογραφία</string>
-    <string name="fs_local_photos">Τοπικές &amp; USB φωτογραφίες</string>
+    <string name="fs_local_photos">Τοπικές και USB φωτογραφίες</string>
     <string name="fs_local_photos_desc">Χρησιμοποιήστε φωτογραφίες από τη μνήμη της TV, μεταφορτώσεις QR ή USB ως σταθερή ή εναλλασσόμενη ταπετσαρία.</string>
     <string name="fs_local_photos_grant">Παροχή πρόσβασης αποθήκευσης για τοπικές &amp; USB φωτογραφίες</string>
     <string name="fs_local_photos_interval">Διάστημα εναλλαγής: %1$s</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">Η φωτογραφία αποθηκεύτηκε στις Τοπικές φωτογραφίες (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Αυτή η φωτογραφία έχει ήδη αποθηκευτεί</string>
     <string name="wallpaper_picsum_save_error">Αδυναμία αποθήκευσης φωτογραφίας</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Κίνηση ταπετσαρίας</string>
+    <string name="fs_media_delete_title">Διαγραφή αρχείου;</string>
+    <string name="fs_media_delete_body">Οριστική διαγραφή του «%1$s» από τον χώρο αποθήκευσης;</string>
+    <string name="fs_media_delete_btn">Διαγραφή</string>
+    <string name="fs_media_deleted_toast">Το αρχείο διαγράφηκε</string>
+    <string name="fs_media_delete_failed">Δεν είναι δυνατή η διαγραφή (αποθήκευση μόνο για ανάγνωση)</string>
 </resources>

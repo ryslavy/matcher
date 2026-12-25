@@ -83,52 +83,67 @@ final class UiClickSound {
 
     static void playMove(Context ctx) {
         if (!enabled) return;
-        init(ctx);
         UiClickSound self = instance;
+        if (self == null) {
+            init(ctx);
+            self = instance;
+        }
         if (self == null) return;
         long now = android.os.SystemClock.uptimeMillis();
         if (now - self.lastMoveMs < MIN_MOVE_GAP_MS) return;
         self.lastMoveMs = now;
-        self.handler.post(() -> {
-            SoundPool p = self.pool;
-            int id = self.moveSoundId;
+        final UiClickSound s = self;
+        s.handler.post(() -> {
+            SoundPool p = s.pool;
+            int id = s.moveSoundId;
             if (p != null && id != 0) p.play(id, 0.13f, 0.13f, 1, 0, 1.0f);
         });
     }
 
     static void playOpen(Context ctx) {
         if (!enabled) return;
-        init(ctx);
         UiClickSound self = instance;
+        if (self == null) {
+            init(ctx);
+            self = instance;
+        }
         if (self == null) return;
-        self.handler.post(() -> {
-            SoundPool p = self.pool;
-            int id = self.openSoundId;
+        final UiClickSound s = self;
+        s.handler.post(() -> {
+            SoundPool p = s.pool;
+            int id = s.openSoundId;
             if (p != null && id != 0) p.play(id, 0.17f, 0.17f, 1, 0, 1.0f);
         });
     }
 
     static void playBack(Context ctx) {
         if (!enabled) return;
-        init(ctx);
         UiClickSound self = instance;
+        if (self == null) {
+            init(ctx);
+            self = instance;
+        }
         if (self == null) return;
-        self.handler.post(() -> {
-            SoundPool p = self.pool;
-            int id = self.backSoundId;
+        final UiClickSound s = self;
+        s.handler.post(() -> {
+            SoundPool p = s.pool;
+            int id = s.backSoundId;
             if (p != null && id != 0) p.play(id, 0.12f, 0.12f, 1, 0, 1.0f);
         });
     }
 
     /** Plays subtle move sound whenever focus shifts between two distinct views under {@code root}. */
-    static void attachFocusSound(@Nullable android.view.View root) {
-        if (root == null) return;
+    @Nullable
+    static android.view.ViewTreeObserver.OnGlobalFocusChangeListener attachFocusSound(@Nullable android.view.View root) {
+        if (root == null) return null;
         final Context app = root.getContext().getApplicationContext();
-        root.getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus, newFocus) -> {
+        android.view.ViewTreeObserver.OnGlobalFocusChangeListener listener = (oldFocus, newFocus) -> {
             if (oldFocus != null && newFocus != null && oldFocus != newFocus) {
                 playMove(app);
             }
-        });
+        };
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener(listener);
+        return listener;
     }
 
     /** Plays subtle open/back click for remote OK/Enter and Back key presses (ACTION_DOWN, repeat 0). */

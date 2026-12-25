@@ -2,6 +2,7 @@ package io.github.sumyabazar1.weather;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -97,6 +98,12 @@ public final class WeatherActivity extends Activity {
             message.setText(R.string.pick_first);
             pickCity();
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (modal != null) modal.onNewIntent(intent);
     }
 
     @Override
@@ -298,7 +305,7 @@ public final class WeatherActivity extends Activity {
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        GlassKit.applyPanelSurface(box, d, 24f, true, false, 0x163858);
+        GlassKit.applyPanelSurface(box, d, 24f, !GlassKit.hasActiveBackdropForSubmenu(), false, 0x163858);
         box.setPadding(GlassKit.dp(this, 20), GlassKit.dp(this, 18), GlassKit.dp(this, 20), GlassKit.dp(this, 16));
         box.setClipChildren(false);
         box.setClipToPadding(false);
@@ -373,7 +380,7 @@ public final class WeatherActivity extends Activity {
                 if (position == 0) {
                     if (subDialog != null && subDialog.isShowing()) subDialog.dismiss();
                     subDialog = GlassKit.showListDialog(
-                            this, null, getString(R.string.setting_units),
+                            this, modal, box, dialog, getString(R.string.setting_units),
                             new String[]{getString(R.string.unit_c), getString(R.string.unit_f)},
                             fahrenheit ? 1 : 0, ACCENT_SKY, null, null,
                             which -> {
@@ -385,7 +392,7 @@ public final class WeatherActivity extends Activity {
                     for (int k = 0; k < dayChoices.length; k++) dayChoices[k] = dayCount(k + Forecast.MIN_DAYS);
                     if (subDialog != null && subDialog.isShowing()) subDialog.dismiss();
                     subDialog = GlassKit.showListDialog(
-                            this, null, getString(R.string.setting_days),
+                            this, modal, box, dialog, getString(R.string.setting_days),
                             dayChoices, forecastDays - Forecast.MIN_DAYS, ACCENT_SKY, null, null,
                             which -> {
                                 options.edit().putInt("forecast_days", which + Forecast.MIN_DAYS).apply();
@@ -421,7 +428,7 @@ public final class WeatherActivity extends Activity {
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        GlassKit.applyPanelSurface(box, d, 24f, true, false, 0x163858);
+        GlassKit.applyPanelSurface(box, d, 24f, !GlassKit.hasActiveBackdropForSubmenu(), false, 0x163858);
         box.setPadding(GlassKit.dp(this, 22), GlassKit.dp(this, 18), GlassKit.dp(this, 22), GlassKit.dp(this, 16));
         box.setClipChildren(false);
         box.setClipToPadding(false);

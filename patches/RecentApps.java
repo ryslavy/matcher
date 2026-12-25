@@ -75,8 +75,11 @@ final class RecentApps {
     /** Records an app launch from Home so Recents stays populated immediately even without UsageStats. */
     static void recordLaunch(Context ctx, @Nullable String pkg) {
         if (pkg == null || pkg.isEmpty() || pkg.equals(ctx.getPackageName())) return;
-        ctx.getSharedPreferences(PREFS_LAUNCHED, Context.MODE_PRIVATE)
+        Context app = ctx.getApplicationContext();
+        app.getSharedPreferences(PREFS_LAUNCHED, Context.MODE_PRIVATE)
                 .edit().putLong(pkg, System.currentTimeMillis()).apply();
+        app.getSharedPreferences(PREFS_DISMISSED, Context.MODE_PRIVATE)
+                .edit().remove(pkg).apply();
     }
 
     /** Suppresses synthetic UsageStats entries caused by automated AppForceStopper Settings opens. */
@@ -367,7 +370,9 @@ final class RecentApps {
             String pkg = e.getKey();
             long usedMs = e.getValue();
             long dismissedAt = dismissedPrefs.getLong(pkg, 0L);
-            boolean isPlaying = Boolean.TRUE.equals(mediaPlaying.get(pkg));
+            // Ignore stale MediaSession playing state briefly lingering during async force-stop teardown.
+            boolean recentlyDismissed = dismissedAt > 0L && (now - dismissedAt) >= 0L && (now - dismissedAt) < 5_000L;
+            boolean isPlaying = !recentlyDismissed && Boolean.TRUE.equals(mediaPlaying.get(pkg));
             if (!shouldInclude(pkg, excluded, usedMs, dismissedAt, isPlaying)) continue;
             if (!leanbackByPkg.containsKey(pkg) && !isLaunchableUserApp(pm, pkg)) continue;
             candidates.add(e);

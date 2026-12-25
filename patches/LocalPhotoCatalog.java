@@ -410,8 +410,9 @@ final class LocalPhotoCatalog {
             }
         } else if (src.startsWith(PREFIX_DIR)) {
             String dirKey = src.substring(PREFIX_DIR.length());
+            String prefix = dirKey.endsWith("/") ? dirKey : (dirKey + "/");
             for (PhotoEntry e : all) {
-                if (dirKey.equals(e.folderKey)) out.add(e);
+                if (dirKey.equals(e.folderKey) || e.folderKey.startsWith(prefix)) out.add(e);
             }
         }
         // Fallback cleanly to all remaining photos if a previously selected USB drive was unplugged.
@@ -456,5 +457,37 @@ final class LocalPhotoCatalog {
         }
         if (candidates.isEmpty()) candidates = playlist;
         return candidates.get(random.nextInt(candidates.size()));
+    }
+
+    /**
+     * Deletes a local or writable USB/MediaStore photo entry. Returns true if removed (or already absent),
+     * false if the filesystem/storage denied deletion (e.g. read-only USB drive or Android scoped-storage lock).
+     */
+    static boolean deletePhoto(Context ctx, @Nullable PhotoEntry entry) {
+        if (ctx == null || entry == null || entry.uri == null || entry.uri.trim().isEmpty()) return false;
+        String target = entry.uri.trim();
+        if (entry.isContentUri || target.startsWith("content://")) {
+            try {
+                return ctx.getContentResolver().delete(Uri.parse(target), null, null) > 0;
+            } catch (RuntimeException ignored) {
+                return false;
+            }
+        }
+        try {
+            File f = new File(target);
+            boolean deleted = !f.exists() || f.delete();
+            if (deleted) {
+                try {
+                    ctx.getContentResolver().delete(
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                            MediaStore.Images.Media.DATA + "=?",
+                            new String[]{f.getAbsolutePath()});
+                } catch (RuntimeException ignored) {
+                }
+            }
+            return deleted;
+        } catch (SecurityException ignored) {
+            return false;
+        }
     }
 }

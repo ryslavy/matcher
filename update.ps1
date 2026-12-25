@@ -15,6 +15,20 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+
+function Invoke-AdbRaw {
+    param([string]$AdbPath, [string[]]$AdbArgs)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & $AdbPath @AdbArgs 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+    return @{ Output = (($out | ForEach-Object { "$_" }) -join "`n"); ExitCode = $code }
+}
 
 function Find-Adb {
     $candidates = @(
@@ -28,8 +42,8 @@ function Find-Adb {
 }
 
 function Get-InstalledVersionCode([string]$adbPath, [string]$target, [string]$pkg) {
-    $out = & $adbPath -s $target shell "dumpsys package $pkg 2>/dev/null | grep -m1 'versionCode='"
-    if ("$out" -match 'versionCode=(\d+)') { return [int64]$Matches[1] }
+    $r = Invoke-AdbRaw $adbPath @('-s', $target, 'shell', "dumpsys package $pkg 2>/dev/null | grep -m1 'versionCode='")
+    if ($r.Output -match 'versionCode=(\d+)') { return [int64]$Matches[1] }
     return -1
 }
 
@@ -42,12 +56,14 @@ function Verify-Sha256([string]$filePath, [string]$expected) {
     }
 }
 
+$target = if ($TvHost -match ':') { $TvHost } else { "${TvHost}:5555" }
 $adb = Find-Adb
 Write-Host "Using ADB: $adb"
-& $adb connect $TvHost | Out-Null
-$state = (& $adb -s $TvHost get-state 2>&1) -join ''
+$null = Invoke-AdbRaw $adb @('connect', $target)
+$stateRes = Invoke-AdbRaw $adb @('-s', $target, 'get-state')
+$state = $stateRes.Output.Trim()
 if ($state -notmatch 'device') {
-    throw "Cannot connect to $TvHost via ADB (state: $state). Check IP/port and Wireless Debugging."
+    throw "Cannot connect to $target via ADB (state: $state). Check IP/port and Wireless Debugging."
 }
 
 Write-Host "Fetching latest release info from github.com/$Repo ..."
@@ -61,7 +77,7 @@ $manifest = Invoke-RestMethod -Uri $manifestAsset.browser_download_url -Headers 
 Write-Host "Latest release: $($manifest.tag) (Launcher versionCode $($manifest.launcher.versionCode))"
 
 # Save exact existing Accessibility services BEFORE installing anything
-$prevA11y = ((& $adb -s $TvHost shell "settings get secure enabled_accessibility_services") -join '').Trim()
+$prevA11y = (Invoke-AdbRaw $adb @('-s', $target, 'shell', 'settings get secure enabled_accessibility_services')).Output.Trim()
 
 $tmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("matcher-update-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
@@ -70,7 +86,7 @@ $updatedCount = 0
 try {
     # 1. Launcher
     $lPkg = $manifest.launcher.packageName
-    $curCode = Get-InstalledVersionCode $adb $TvHost $lPkg
+    $curCode = Get-InstalledVersionCode $adb $target $lPkg
     $remCode = [int64]$manifest.launcher.versionCode
     if ($Force -or $curCode -lt $remCode) {
         Write-Host "Updating Launcher ($curCode -> $remCode): $($manifest.launcher.apk) ..."
@@ -79,11 +95,11 @@ try {
         Verify-Sha256 $apkPath $manifest.launcher.sha256
         # Dismiss any active ClockDream & reset userActivity timeout so force-stopping
         # the launcher during `adb install -r` cannot trigger immediate sleep + HDMI-CEC Standby.
-        & $adb -s $TvHost shell "input keyevent KEYCODE_WAKEUP" | Out-Null
+        $null = Invoke-AdbRaw $adb @('-s', $target, 'shell', 'input keyevent KEYCODE_WAKEUP')
         Start-Sleep -Milliseconds 500
-        $res = (& $adb -s $TvHost install -r $apkPath 2>&1) -join "`n"
-        Write-Host $res
-        if ($LASTEXITCODE -ne 0 -or $res -notmatch 'Success') {
+        $res = Invoke-AdbRaw $adb @('-s', $target, 'install', '-r', $apkPath)
+        Write-Host $res.Output
+        if ($res.ExitCode -ne 0 -or $res.Output -notmatch 'Success') {
             throw "Launcher install failed. If INSTALL_FAILED_UPDATE_INCOMPATIBLE, the installed build uses a different signing key."
         }
         $updatedCount++
@@ -94,7 +110,7 @@ try {
     # 2. Only installed Add-ons
     if (-not $LauncherOnly -and $manifest.addons) {
         foreach ($addon in $manifest.addons) {
-            $aCur = Get-InstalledVersionCode $adb $TvHost $addon.packageName
+            $aCur = Get-InstalledVersionCode $adb $target $addon.packageName
             if ($aCur -lt 0) { continue } # Not installed on this TV - skip!
             $aRem = [int64]$addon.versionCode
             if ($Force -or $aCur -lt $aRem) {
@@ -102,9 +118,9 @@ try {
                 $apkPath = Join-Path $tmpDir $addon.apk
                 Invoke-WebRequest -Uri $addon.url -OutFile $apkPath -UseBasicParsing
                 Verify-Sha256 $apkPath $addon.sha256
-                $res = (& $adb -s $TvHost install -r $apkPath 2>&1) -join "`n"
-                Write-Host $res
-                if ($LASTEXITCODE -ne 0 -or $res -notmatch 'Success') {
+                $res = Invoke-AdbRaw $adb @('-s', $target, 'install', '-r', $apkPath)
+                Write-Host $res.Output
+                if ($res.ExitCode -ne 0 -or $res.Output -notmatch 'Success') {
                     Write-Warning "Skipping add-on $($addon.name) due to install error (different signing key?)."
                 } else {
                     $updatedCount++
@@ -115,22 +131,23 @@ try {
 
     if ($updatedCount -gt 0) {
         # Re-assert launcher runtime permissions safely (no debloat or theme touched)
-        & $adb -s $TvHost shell "pm grant com.gathin.tvhome android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION 2>/dev/null; true" | Out-Null
+        $null = Invoke-AdbRaw $adb @('-s', $target, 'shell', 'pm grant com.gathin.tvhome android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION 2>/dev/null; cmd notification allow_listener com.gathin.tvhome/.GuardRevival 2>/dev/null; pm grant com.gathin.tvhome android.permission.READ_TV_LISTINGS 2>/dev/null; pm grant com.gathin.tvhome com.android.providers.tv.permission.READ_EPG_DATA 2>/dev/null; pm grant com.gathin.tvhome com.android.providers.tv.permission.WRITE_EPG_DATA 2>/dev/null; cmd appops set com.gathin.tvhome GET_USAGE_STATS allow 2>/dev/null; cmd appops set com.gathin.tvhome APP_AUTO_START allow 2>/dev/null; true')
         if ($prevA11y -and $prevA11y -ne 'null') {
             Write-Host "Re-binding Accessibility services: $prevA11y"
-            & $adb -s $TvHost shell "settings put secure enabled_accessibility_services ''"
+            $null = Invoke-AdbRaw $adb @('-s', $target, 'shell', "settings put secure enabled_accessibility_services ''")
             Start-Sleep -Seconds 1
-            & $adb -s $TvHost shell "settings put secure enabled_accessibility_services '$prevA11y'; settings put secure accessibility_enabled 1; sync"
+            $null = Invoke-AdbRaw $adb @('-s', $target, 'shell', "settings put secure enabled_accessibility_services '$prevA11y'; settings put secure accessibility_enabled 1; sync")
         } else {
-            & $adb -s $TvHost shell "sync"
+            $null = Invoke-AdbRaw $adb @('-s', $target, 'shell', 'sync')
         }
         Start-Sleep -Seconds 2
-        & $adb -s $TvHost shell "am broadcast -a com.gathin.tvhome.ACTION_RELOAD -p com.gathin.tvhome --ez tiles true 2>/dev/null; am start -n com.gathin.tvhome/.MainActivity" | Out-Null
+        $null = Invoke-AdbRaw $adb @('-s', $target, 'shell', 'am broadcast -a com.gathin.tvhome.ACTION_RELOAD -p com.gathin.tvhome --ez tiles true 2>/dev/null; am start -n com.gathin.tvhome/.MainActivity')
         Write-Host "`n=== Accessibility Check ==="
-        & $adb -s $TvHost shell "dumpsys accessibility | grep -E 'Bound services|Service\[label=|Crashed services'"
+        $a11yCheck = Invoke-AdbRaw $adb @('-s', $target, 'shell', "dumpsys accessibility | grep -E 'Bound services|Service\[label=|Crashed services'")
+        Write-Host $a11yCheck.Output
         Write-Host "`nDone! Updated $updatedCount package(s). Wait 15 seconds before rebooting your TV."
     } else {
-        Write-Host "`nEverything installed on $TvHost is already up to date!"
+        Write-Host "`nEverything installed on $target is already up to date!"
     }
 } finally {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmpDir

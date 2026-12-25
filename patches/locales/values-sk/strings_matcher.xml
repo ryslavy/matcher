@@ -336,6 +336,8 @@
     <string name="fs_refract_res_native">Natívne</string>
     <string name="fs_refract_hz_home_label">Obnovovanie — Dock a pilulky</string>
     <string name="fs_refract_hz_modals_label">Obnovovanie — Okná, menu a doplnky</string>
+    <string name="fs_refract_hz_behind_label">Obnovovanie — Dock za otvorenými oknami</string>
+    <string name="fs_refract_paused">Pozastavené</string>
     <string name="fs_refract_hz_basic_label">Obnovovanie — Základný režim (bez optiky)</string>
     <string name="fs_refract_reset">Obnoviť predvolené</string>
     <string name="fs_default_screensaver">Predvolený šetrič obrazovky (Android TV)</string>
@@ -423,9 +425,9 @@
     <string name="fs_screensaver_mode_system">Systémový šetrič</string>
     <string name="fs_screensaver_mode_matcher">Vždy Matcher</string>
     <string name="fs_screensaver_selected_ok">Šetrič nastavený na %1$s</string>
-    <string name="wallpaper_local_video">Lokálne / USB videá</string>
+    <string name="wallpaper_local_video">Miestne a USB videá</string>
     <string name="wallpaper_local_video_next">Ďalšie lokálne video</string>
-    <string name="fs_local_videos">Lokálne a USB videá</string>
+    <string name="fs_local_videos">Miestne a USB videá</string>
     <string name="fs_local_videos_browse">Prehliadať</string>
     <string name="fs_local_videos_all_short">Všetky videá</string>
     <string name="fs_local_videos_desc">Prehrávajte .mp4, .mov, .mkv alebo .webm z USB kľúča, priečinka Movies alebo /Android/data/com.gathin.tvhome/files/videos/</string>
@@ -462,4 +464,12 @@
     <string name="wallpaper_picsum_saved_toast">Fotka uložená do Miestnych fotiek (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Táto fotka je už uložená</string>
     <string name="wallpaper_picsum_save_error">Fotku sa nepodarilo uložiť</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Pohyb tapety</string>
+    <string name="fs_media_delete_title">Vymazať súbor?</string>
+    <string name="fs_media_delete_body">Natrvalo vymazať „%1$s“ z úložiska?</string>
+    <string name="fs_media_delete_btn">Vymazať</string>
+    <string name="fs_media_deleted_toast">Súbor vymazaný</string>
+    <string name="fs_media_delete_failed">Súbor sa nedá vymazať (úložisko len na čítanie)</string>
 </resources>

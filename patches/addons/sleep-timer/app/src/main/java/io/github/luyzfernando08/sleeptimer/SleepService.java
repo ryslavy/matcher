@@ -10,7 +10,7 @@ import android.view.accessibility.AccessibilityEvent;
  * device-admin feature, the Mi Box S among them. The service asks for no events and reads no windows.
  */
 public class SleepService extends AccessibilityService {
-    private static SleepService instance;
+    private static volatile SleepService instance;
 
     static boolean running() {
         return instance != null;

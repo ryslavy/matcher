@@ -134,10 +134,16 @@ final class GlassKit {
     static final String EXTRA_LIVE_SHM_BUNDLE = "com.gathin.tvhome.LIVE_SHM_BUNDLE";
     static final String EXTRA_LIVE_SHM_BINDER = "com.gathin.tvhome.LIVE_SHM_BINDER";
     static final String EXTRA_LIVE_SHM_SESSION = "com.gathin.tvhome.LIVE_SHM_SESSION";
+    static final String EXTRA_WP_MOTION_ACTIVE = "com.gathin.tvhome.WP_MOTION_ACTIVE";
+    static final String EXTRA_WP_MOTION_START_MS = "com.gathin.tvhome.WP_MOTION_START_MS";
+    static final String EXTRA_WP_MOTION_SEED = "com.gathin.tvhome.WP_MOTION_SEED";
+    static final String EXTRA_WP_MOTION_HZ = "com.gathin.tvhome.WP_MOTION_HZ";
+    static final String EXTRA_REFRACT_MODAL_HZ = "com.gathin.tvhome.REFRACT_MODAL_HZ";
     private static final String SHM_INTERFACE_TOKEN = "com.gathin.tvhome.ILiveBackdropShm";
     private static final int SHM_TX_GET_HANDLE = IBinder.FIRST_CALL_TRANSACTION + 17;
     static final String ACTION_ADDON_DISMISSING = "com.gathin.tvhome.ACTION_ADDON_DISMISSING";
     static final String ACTION_ADDON_RESUMED = "com.gathin.tvhome.ACTION_ADDON_RESUMED";
+    static final String ACTION_ADDON_INTERACTION = "com.gathin.tvhome.ACTION_ADDON_INTERACTION";
     static final String ACTION_ADDON_BACKDROP_UPDATED = "com.gathin.tvhome.ACTION_ADDON_BACKDROP_UPDATED";
 
     /** Cross-process SharedMemory header layout matching Launcher's ExpressiveGlass/WallpaperPlayer verbatim. */
@@ -201,24 +207,11 @@ final class GlassKit {
                     + "uniform float uSurfaceLight;\n"
                     + "uniform float uInteriorDim;\n"
                     + "uniform float3 uRimTint;\n"
+                    + "uniform float4 uTintTop;\n"
+                    + "uniform float4 uTintBot;\n"
+                    + "uniform float uFrostedInterior;\n"
                     + "uniform float uWobble;\n"
                     + "uniform float uPhase;\n"
-                    + "half3 sampleBlur(float2 coord) {\n"
-                    + "    half3 c = uBlur.eval(coord).rgb * half(0.36);\n"
-                    + "    c += uBlur.eval(coord + float2( 5.25,  2.15)).rgb * half(0.16);\n"
-                    + "    c += uBlur.eval(coord + float2(-5.25, -2.15)).rgb * half(0.16);\n"
-                    + "    c += uBlur.eval(coord + float2(-2.15,  5.25)).rgb * half(0.16);\n"
-                    + "    c += uBlur.eval(coord + float2( 2.15, -5.25)).rgb * half(0.16);\n"
-                    + "    return c;\n"
-                    + "}\n"
-                    + "half3 sampleSharpSmooth(float2 coord) {\n"
-                    + "    half3 c = uSharp.eval(coord).rgb * half(0.36);\n"
-                    + "    c += uSharp.eval(coord + float2( 4.25,  1.75)).rgb * half(0.16);\n"
-                    + "    c += uSharp.eval(coord + float2(-4.25, -1.75)).rgb * half(0.16);\n"
-                    + "    c += uSharp.eval(coord + float2(-1.75,  4.25)).rgb * half(0.16);\n"
-                    + "    c += uSharp.eval(coord + float2( 1.75, -4.25)).rgb * half(0.16);\n"
-                    + "    return c;\n"
-                    + "}\n"
                     + "half3 sampleCrystalSharp(float2 coord) {\n"
                     + "    half3 c = uSharp.eval(coord + float2( 0.90, -0.30)).rgb;\n"
                     + "    c += uSharp.eval(coord + float2( 0.30,  0.90)).rgb;\n"
@@ -230,11 +223,9 @@ final class GlassKit {
                     + "    half luma = dot(col, half3(0.2126, 0.7152, 0.0722));\n"
                     + "    half satNow = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));\n"
                     + "    half satRoom = half(1.0) - smoothstep(half(0.18), half(0.82), satNow);\n"
-                    + "    half hlProtect = half(1.0) - smoothstep(half(0.70), half(0.96), luma);\n"
+                    + "    half hlProtect = half(1.0) - smoothstep(half(0.72), half(0.96), luma);\n"
                     + "    half vibAmt = half(1.0) + vibBoost * mix(half(0.28), half(1.0), satRoom * hlProtect);\n"
                     + "    half3 v = clamp(mix(half3(luma), col, vibAmt), half3(0.0), half3(1.0));\n"
-                    + "    half hlTone = smoothstep(half(0.68), half(0.98), luma);\n"
-                    + "    v = mix(v, v * half(0.84), hlTone * half(0.35));\n"
                     + "    return clamp(v + half3(dither), half3(0.0), half3(1.0));\n"
                     + "}\n"
                     + "half4 main(float2 fragCoord) {\n"
@@ -253,16 +244,14 @@ final class GlassKit {
                     + "        if (uCrystalSurface > 0.5 && uLiquidMode > 0.5) {\n"
                     + "            half3 crystal;\n"
                     + "            if (uInteriorFill > 1.5) {\n"
-                    + "                float2 centerScreen = uScreenOrigin + halfSize * uScreenScale;\n"
-                    + "                float2 magPos = centerScreen + (screenPos - centerScreen) * 0.978;\n"
-                    + "                crystal = sampleCrystalSharp(magPos);\n"
+                    + "                crystal = sampleCrystalSharp(screenPos);\n"
                     + "            } else {\n"
-                    + "                crystal = mix(sampleBlur(screenPos), sampleSharpSmooth(screenPos), half(0.10));\n"
+                    + "                crystal = mix(uBlur.eval(screenPos).rgb, uSharp.eval(screenPos).rgb, half(0.10));\n"
                     + "            }\n"
-                    + "            crystal = applyVibrancyAndAdapt(crystal * half(uInteriorDim), half(0.28), dither);\n"
+                    + "            crystal = applyVibrancyAndAdapt(crystal * half(uInteriorDim), half(0.20), dither);\n"
                     + "            return half4(crystal * half(mask), half(mask));\n"
                     + "        }\n"
-                    + "        half3 baseBlur = sampleBlur(screenPos);\n"
+                    + "        half3 baseBlur = uBlur.eval(screenPos).rgb;\n"
                     + "        baseBlur = applyVibrancyAndAdapt(baseBlur * half(uInteriorDim), half(0.24), dither);\n"
                     + "        if (uSurfaceLight > 0.5) {\n"
                     + "            baseBlur = mix(baseBlur, half3(0.95, 0.97, 1.0), half(0.46));\n"
@@ -276,23 +265,26 @@ final class GlassKit {
                     + "            : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));\n"
                     + "    float2 n = grad * float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);\n"
                     + "    float t = clamp(distIn / max(1.0, uBezel), 0.0, 1.0);\n"
-                    + "    float u = 1.0 - t;\n"
-                    + "    float grav = (pow(1.0 + 4.0 * t, -2.0) - 0.04) / 0.96;\n"
+                    + "    float tLens = clamp(t / 0.78, 0.0, 1.0);\n"
+                    + "    float u = 1.0 - tLens;\n"
+                    + "    float grav = (pow(1.0 + 4.0 * tLens, -2.0) - 0.04) / 0.96;\n"
                     + "    float circleProf = 1.0 - sqrt(max(0.0, 1.0 - u * u));\n"
-                    + "    float lensCurve = mix(grav, circleProf, 0.35);\n"
+                    + "    float lensCurve = mix(grav, circleProf, 0.44) * (1.0 - smoothstep(0.68, 1.0, tLens));\n"
                     + "    float2 ripple = float2(0.0);\n"
                     + "    if (uWobble > 0.001) {\n"
                     + "        ripple = float2(sin(fragCoord.y * 0.045 + uPhase), cos(fragCoord.x * 0.032 + uPhase * 1.3))\n"
                     + "                * (uWobble * 6.5 * (0.35 + 0.65 * lensCurve));\n"
                     + "    }\n"
                     + "    float disp = lensCurve * uRefract;\n"
-                    + "    float cornerPrism = 0.28 + 0.72 * clamp(abs((p.x * p.y) / max(1.0, halfSize.x * halfSize.y)) * 1.65, 0.0, 1.0);\n"
+                    + "    float dEdgeX = max(0.0, halfSize.x - abs(p.x));\n"
+                    + "    float dEdgeY = max(0.0, halfSize.y - abs(p.y));\n"
+                    + "    float cornerSpan = max(r * 1.35, uBezel * 1.4);\n"
+                    + "    float nearCorner = (1.0 - smoothstep(0.0, cornerSpan, dEdgeX)) * (1.0 - smoothstep(0.0, cornerSpan, dEdgeY));\n"
+                    + "    float cornerPrism = 0.30 + 0.70 * nearCorner;\n"
                     + "    float ca = lensCurve * uChromatic * cornerPrism;\n"
                     + "    float2 baseUv = screenPos + ripple - n * disp;\n"
                     + "    float2 uvR = baseUv + n * ca;\n"
-                    + "    float2 uvO = baseUv + n * (ca * 0.45);\n"
                     + "    float2 uvG = baseUv;\n"
-                    + "    float2 uvC = baseUv - n * (ca * 0.45);\n"
                     + "    float2 uvB = baseUv - n * ca;\n"
                     + "    float lightDot = dot(n, float2(-0.4472, -0.8944));\n"
                     + "    float lobeF = pow(max(lightDot, 0.0), 3.6);\n"
@@ -300,59 +292,72 @@ final class GlassKit {
                     + "    half3 specCol = mix(half3(1.0), half3(uRimTint), half(0.24));\n"
                     + "    float hair = clamp(1.0 - abs(distIn - 1.0) / 2.2, 0.0, 1.0);\n"
                     + "    float glowIn = clamp((distIn - 0.8) / 2.2, 0.0, 1.0) * pow(clamp(1.0 - distIn / max(4.0, uBezel * 0.44), 0.0, 1.0), 1.6);\n"
+                    + "    float fy = clamp(fragCoord.y / max(1.0, uPanelSize.y), 0.0, 1.0);\n"
+                    + "    float4 tint = mix(uTintTop, uTintBot, fy);\n"
+                    + "    half tintA = half(clamp(tint.a, 0.0, 1.0));\n"
+                    + "    float blurW = clamp(uFrostedInterior, 0.0, 1.0);\n"
+                    + "    float replaceW = 1.0 - smoothstep(0.78, 1.0, t);\n"
+                    + "    float prismW = clamp(pow(lensCurve, 0.65), 0.0, 1.0);\n"
+                    + "    half3 refracted;\n"
+                    + "    float caustic = 0.0;\n"
                     + "    if (uLiquidMode > 0.5) {\n"
-                    + "        half3 sR = uSharp.eval(uvR).rgb;\n"
-                    + "        half3 sO = uSharp.eval(uvO).rgb;\n"
-                    + "        half3 sG = uSharp.eval(uvG).rgb;\n"
-                    + "        half3 sC = uSharp.eval(uvC).rgb;\n"
-                    + "        half3 sB = uSharp.eval(uvB).rgb;\n"
-                    + "        half3 lensFrost = half3((sR.r * half(0.55) + sO.r * half(0.45)),\n"
-                    + "                (sO.g * half(0.22) + sG.g * half(0.56) + sC.g * half(0.22)),\n"
-                    + "                (sC.b * half(0.45) + sB.b * half(0.55)));\n"
-                    + "        half3 deepBlur = half3(sampleBlur(uvR).r, sampleBlur(uvG).g, sampleBlur(uvB).b);\n"
-                    + "        float clarity = clamp(pow(lensCurve, 0.68) * uEdgeClarity, 0.0, 0.92);\n"
-                    + "        half3 refracted = mix(deepBlur, lensFrost, half(clarity));\n"
-                    + "        float edgeDim = uSurfaceLight > 0.5 ? 1.0 : (uInteriorDim < 0.65 ? 0.78 : (uCrystalSurface > 0.5 ? 0.96 : 0.94));\n"
-                    + "        refracted = applyVibrancyAndAdapt(refracted * half(edgeDim), half(0.46), dither);\n"
+                    + "        half3 lensSharp = half3(uSharp.eval(uvR).r, uSharp.eval(uvG).g, uSharp.eval(uvB).b);\n"
+                    + "        half3 rawRefr = lensSharp;\n"
+                    + "        if (blurW > 0.005) {\n"
+                    + "            half3 deepBlur = half3(uBlur.eval(uvR).r, uBlur.eval(uvG).g, uBlur.eval(uvB).b);\n"
+                    + "            float clarity = clamp(prismW * uEdgeClarity, 0.0, 0.94);\n"
+                    + "            rawRefr = mix(deepBlur, lensSharp, half(max(clarity, 1.0 - blurW)));\n"
+                    + "        }\n"
                     + "        if (uSurfaceLight > 0.5) {\n"
-                    + "            refracted = mix(refracted, half3(0.96, 0.98, 1.0), half(0.22));\n"
+                    + "            float frostScale = clamp(uInteriorDim, 0.0, 1.0);\n"
+                    + "            float liftAmt = blurW > 0.005 ? mix(0.46 * blurW, 0.30 * blurW, prismW) * frostScale : 0.0;\n"
+                    + "            refracted = mix(rawRefr, half3(0.95, 0.97, 1.0), half(liftAmt));\n"
+                    + "            refracted = applyVibrancyAndAdapt(refracted, half(0.28 * prismW), dither);\n"
+                    + "        } else if (uFrostedInterior < -0.5) {\n"
+                    + "            refracted = applyVibrancyAndAdapt(rawRefr * half(uInteriorDim), half(0.20 + 0.16 * prismW), dither);\n"
+                    + "        } else {\n"
+                    + "            float baseDim = blurW > 0.005\n"
+                    + "                    ? mix((uCrystalSurface > 0.5 || uInteriorDim > 0.90) ? uInteriorDim : 1.0, uInteriorDim, blurW)\n"
+                    + "                    : 1.0;\n"
+                    + "            float dimNow = mix(baseDim, min(1.0, baseDim + (uInteriorDim < 0.65 ? 0.14 : 0.0)), prismW);\n"
+                    + "            refracted = applyVibrancyAndAdapt(rawRefr * half(dimNow), half(0.32 * prismW), dither);\n"
                     + "        }\n"
-                    + "        float caustic = smoothstep(uBezel * 0.36, 0.0, abs(distIn - uBezel * 0.30)) * (0.12 * lobeF + 0.06 * lobeB);\n"
-                    + "        float rimWeight = smoothstep(1.0, 0.0, t);\n"
-                    + "        float refractAlpha = pow(rimWeight, 1.08) * (uSurfaceLight > 0.5 ? 0.78 : 0.84);\n"
-                    + "        float specAlpha = clamp(hair * (0.06 + 0.68 * (lobeF + lobeB)) + glowIn * (0.18 * lobeF + 0.06 * lobeB) + caustic, 0.0, 0.94);\n"
-                    + "        half3 rimSpec = uSurfaceLight > 0.5 ? mix(specCol, half3(0.14, 0.20, 0.32), half(hair * 0.44)) : specCol;\n"
-                    + "        if (uCrystalSurface > 0.5) {\n"
-                    + "            half rimLum = dot(refracted, half3(0.2126, 0.7152, 0.0722));\n"
-                    + "            half head = half(1.0) - smoothstep(half(0.84), half(1.0), rimLum);\n"
-                    + "            float outerEdge = (1.0 - smoothstep(0.4, 1.6, distIn)) * (0.24 + 0.48 * n.x * n.x);\n"
-                    + "            refracted = clamp(refracted * half(1.0 - 0.11 * outerEdge), half3(0.0), half3(1.0));\n"
-                    + "            half3 screened = half3(1.0) - (half3(1.0) - refracted) * (half3(1.0) - rimSpec * half(specAlpha * 0.70) * head);\n"
-                    + "            float outA = clamp(max(refractAlpha, specAlpha) + 0.10 * hair, 0.0, 0.94);\n"
-                    + "            half3 finalCol = mix(refracted, screened, half(clamp(specAlpha + 0.22 * hair, 0.0, 1.0)));\n"
-                    + "            half3 premul = clamp(finalCol * half(outA), half3(0.0), half3(outA));\n"
-                    + "            return half4(premul * half(mask), half(outA * mask));\n"
+                    + "        caustic = (1.0 - smoothstep(0.0, uBezel * 0.36, abs(distIn - uBezel * 0.30))) * (0.12 * lobeF + 0.06 * lobeB);\n"
+                    + "    } else {\n"
+                    + "        half3 deepBlur = half3(uBlur.eval(uvR).r, uBlur.eval(uvG).g, uBlur.eval(uvB).b);\n"
+                    + "        half3 rawRefr = deepBlur;\n"
+                    + "        if (uEdgeClarity > 0.01 && tLens < 0.99) {\n"
+                    + "            half3 sharpEdge = uSharp.eval(uvG).rgb;\n"
+                    + "            rawRefr = mix(deepBlur, sharpEdge, half(prismW * uEdgeClarity * 0.42));\n"
                     + "        }\n"
-                    + "        float outA = clamp(specAlpha + refractAlpha * (1.0 - specAlpha), 0.0, 0.96);\n"
-                    + "        half3 premul = clamp(rimSpec * half(specAlpha) + refracted * half(refractAlpha * (1.0 - specAlpha)), half3(0.0), half3(outA));\n"
-                    + "        return half4(premul * half(mask), half(outA * mask));\n"
+                    + "        if (uSurfaceLight > 0.5) {\n"
+                    + "            float frostScale = clamp(uInteriorDim, 0.0, 1.0);\n"
+                    + "            float liftAmt = blurW > 0.005 ? mix(0.46 * blurW, 0.34 * blurW, prismW) * frostScale : 0.0;\n"
+                    + "            refracted = mix(rawRefr, half3(0.95, 0.97, 1.0), half(liftAmt));\n"
+                    + "        } else {\n"
+                    + "            float baseDim = blurW > 0.005 ? mix(1.0, uInteriorDim, blurW) : 1.0;\n"
+                    + "            float dimNow = mix(baseDim, min(1.0, baseDim + (uInteriorDim < 0.65 ? 0.10 : 0.0)), prismW);\n"
+                    + "            refracted = applyVibrancyAndAdapt(rawRefr * half(dimNow), half(0.22 * prismW), dither);\n"
+                    + "        }\n"
                     + "    }\n"
-                    + "    half3 refracted = half3(sampleBlur(uvR).r, sampleBlur(uvG).g, sampleBlur(uvB).b);\n"
-                    + "    if (uEdgeClarity > 0.01 && t < 0.99) {\n"
-                    + "        half3 sharpEdge = half3(sampleSharpSmooth(uvR).r, sampleSharpSmooth(uvG).g, sampleSharpSmooth(uvB).b);\n"
-                    + "        refracted = mix(refracted, sharpEdge, half(pow(lensCurve, 1.05) * uEdgeClarity * 0.38));\n"
+                    + "    float thinFactor = uSurfaceLight > 0.5 ? 0.22 : (uInteriorDim < 0.65 ? 0.20 : 0.14);\n"
+                    + "    half effTintA = tintA * half(1.0 - thinFactor * prismW);\n"
+                    + "    half3 glassRgb = refracted * (half(1.0) - effTintA) + half3(tint.rgb) * effTintA;\n"
+                    + "    float specAlpha = clamp(hair * (0.06 + 0.68 * (lobeF + lobeB)) + glowIn * (0.18 * lobeF + 0.06 * lobeB) + caustic, 0.0, 0.94);\n"
+                    + "    half3 rimSpec = uSurfaceLight > 0.5 ? mix(specCol, half3(0.14, 0.20, 0.32), half(hair * 0.44)) : specCol;\n"
+                    + "    half rimLum = dot(glassRgb, half3(0.2126, 0.7152, 0.0722));\n"
+                    + "    half head = half(1.0) - smoothstep(half(0.80), half(1.0), rimLum);\n"
+                    + "    float outerEdge = (1.0 - smoothstep(0.4, 1.6, distIn)) * (uSurfaceLight > 0.5 ? 0.28 : (0.20 + 0.40 * n.x * n.x));\n"
+                    + "    glassRgb = clamp(glassRgb * half(1.0 - 0.12 * outerEdge), half3(0.0), half3(1.0));\n"
+                    + "    half3 finalCol;\n"
+                    + "    if (uCrystalSurface > 0.5) {\n"
+                    + "        half3 screened = half3(1.0) - (half3(1.0) - glassRgb) * (half3(1.0) - rimSpec * half(specAlpha * 0.72) * head);\n"
+                    + "        finalCol = mix(glassRgb, screened, half(clamp(specAlpha + 0.22 * hair, 0.0, 1.0)));\n"
+                    + "    } else {\n"
+                    + "        finalCol = clamp(rimSpec * half(specAlpha) + glassRgb * half(1.0 - specAlpha), half3(0.0), half3(1.0));\n"
                     + "    }\n"
-                    + "    float smDim = uSurfaceLight > 0.5 ? 0.98 : (uInteriorDim < 0.65 ? 0.72 : 0.90);\n"
-                    + "    refracted = applyVibrancyAndAdapt(refracted * half(smDim), half(0.30), dither);\n"
-                    + "    if (uSurfaceLight > 0.5) {\n"
-                    + "        refracted = mix(refracted, half3(0.95, 0.97, 1.0), half(0.30));\n"
-                    + "    }\n"
-                    + "    float rimWeight = smoothstep(1.0, 0.0, t);\n"
-                    + "    float refractAlpha = pow(rimWeight, 1.55) * 0.44;\n"
-                    + "    float specAlpha = clamp(hair * (0.06 + 0.62 * (lobeF + lobeB)) + glowIn * (0.14 * lobeF + 0.05 * lobeB), 0.0, 0.90);\n"
-                    + "    half3 rimSpec2 = uSurfaceLight > 0.5 ? mix(specCol, half3(0.14, 0.20, 0.32), half(hair * 0.44)) : specCol;\n"
-                    + "    float outA = clamp(specAlpha + refractAlpha * (1.0 - specAlpha), 0.0, 0.92);\n"
-                    + "    half3 premul = clamp(rimSpec2 * half(specAlpha) + refracted * half(refractAlpha * (1.0 - specAlpha)), half3(0.0), half3(outA));\n"
+                    + "    float outA = clamp(max(replaceW, specAlpha), 0.0, 1.0);\n"
+                    + "    half3 premul = clamp(finalCol * half(outA), half3(0.0), half3(outA));\n"
                     + "    return half4(premul * half(mask), half(outA * mask));\n"
                     + "}";
 
@@ -365,6 +370,12 @@ final class GlassKit {
         final int screenH;
         final int version;
         final boolean overHome;
+        private final Matrix sharpLocalMatrix = new Matrix();
+        private final Matrix blurLocalMatrix = new Matrix();
+        volatile int transformGen;
+        private float motionScale = 1f;
+        private float motionTx;
+        private float motionTy;
 
         RefractionBackdrop(Bitmap sharp, Bitmap blur, int screenW, int screenH, int version, boolean overHome) {
             this.sharp = sharp;
@@ -379,30 +390,314 @@ final class GlassKit {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 this.sharpShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             }
-            Matrix sm = new Matrix();
-            sm.setScale(Math.max(1, screenW) / (float) Math.max(1, sharp.getWidth()),
+            this.sharpLocalMatrix.setScale(Math.max(1, screenW) / (float) Math.max(1, sharp.getWidth()),
                     Math.max(1, screenH) / (float) Math.max(1, sharp.getHeight()));
-            this.sharpShader.setLocalMatrix(sm);
+            this.sharpShader.setLocalMatrix(this.sharpLocalMatrix);
 
             this.blurShader = new BitmapShader(blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 this.blurShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             }
-            Matrix bm = new Matrix();
-            bm.setScale(Math.max(1, screenW) / (float) Math.max(1, blur.getWidth()),
+            this.blurLocalMatrix.setScale(Math.max(1, screenW) / (float) Math.max(1, blur.getWidth()),
                     Math.max(1, screenH) / (float) Math.max(1, blur.getHeight()));
-            this.blurShader.setLocalMatrix(bm);
+            this.blurShader.setLocalMatrix(this.blurLocalMatrix);
+        }
+
+        long shaderStateKey() {
+            return (((long) version) << 32) | (transformGen & 0xFFFFFFFFL);
+        }
+
+        boolean setMotionTransform(float scale, float tx, float ty) {
+            if (sharp.isRecycled() || blur.isRecycled()) return false;
+            float cleanScale = scale > 0.5f ? scale : 1f;
+            if (Math.abs(cleanScale - motionScale) < 1e-4f
+                    && Math.abs(tx - motionTx) < 0.08f
+                    && Math.abs(ty - motionTy) < 0.08f) {
+                return false;
+            }
+            motionScale = cleanScale;
+            motionTx = tx;
+            motionTy = ty;
+
+            sharpLocalMatrix.setScale(screenW / (float) Math.max(1, sharp.getWidth()),
+                    screenH / (float) Math.max(1, sharp.getHeight()));
+            if (cleanScale != 1f || tx != 0f || ty != 0f) {
+                sharpLocalMatrix.postScale(cleanScale, cleanScale, screenW * 0.5f, screenH * 0.5f);
+                sharpLocalMatrix.postTranslate(tx, ty);
+            }
+            sharpShader.setLocalMatrix(sharpLocalMatrix);
+
+            blurLocalMatrix.setScale(screenW / (float) Math.max(1, blur.getWidth()),
+                    screenH / (float) Math.max(1, blur.getHeight()));
+            if (cleanScale != 1f || tx != 0f || ty != 0f) {
+                blurLocalMatrix.postScale(cleanScale, cleanScale, screenW * 0.5f, screenH * 0.5f);
+                blurLocalMatrix.postTranslate(tx, ty);
+            }
+            blurShader.setLocalMatrix(blurLocalMatrix);
+            transformGen++;
+            return true;
+        }
+
+        void applyMotionPost(Matrix dst, int targetScreenW, int targetScreenH) {
+            if (motionScale == 1f && motionTx == 0f && motionTy == 0f) return;
+            float kx = targetScreenW / (float) Math.max(1, screenW);
+            float ky = targetScreenH / (float) Math.max(1, screenH);
+            dst.postScale(motionScale, motionScale, targetScreenW * 0.5f, targetScreenH * 0.5f);
+            dst.postTranslate(motionTx * kx, motionTy * ky);
+        }
+
+        void restoreBlurMatrix() {
+            blurShader.setLocalMatrix(blurLocalMatrix);
         }
     }
 
+    /** Zero-IPC deterministic Ken Burns wallpaper sync matching Launcher's WallpaperMotion clock 1:1. */
+    private static final class WallpaperMotionSync {
+        private static final float MIN_SCALE = 1.035f;
+        private static final float MAX_SCALE = 1.115f;
+        private static final float PAN_SAFETY_X = 0.80f;
+        private static final float PAN_SAFETY_Y = 0.72f;
+        private static final double ZOOM_PERIOD_MS = 34_000.0;
+        private static final double PAN_X_PERIOD_MS = 46_000.0;
+        private static final double PAN_Y_PERIOD_MS = 58_000.0;
+
+        final long startUptimeMs;
+        final double phaseSeed;
+        final int targetHz;
+        final long minIntervalMs;
+        final WeakReference<Activity> actRef;
+        final float[] scratch = new float[3];
+        final Runnable tickRunnable = this::onScheduledTick;
+        boolean running;
+        long lastTickMs;
+        boolean stopped;
+
+        WallpaperMotionSync(Activity activity, long startUptimeMs, double phaseSeed, int hz) {
+            this.actRef = new WeakReference<>(activity);
+            this.startUptimeMs = startUptimeMs;
+            this.phaseSeed = phaseSeed;
+            int clampedHz = Math.max(1, Math.min(15, hz));
+            this.targetHz = clampedHz;
+            this.minIntervalMs = Math.max(66L, Math.round(1000.0 / clampedHz));
+        }
+
+        void computeNow(int w, int h, float[] out) {
+            if (w <= 0 || h <= 0) {
+                out[0] = 1f; out[1] = 0f; out[2] = 0f;
+                return;
+            }
+            double t = Math.max(0L, SystemClock.uptimeMillis() - startUptimeMs);
+            double zoomAngle = (2.0 * Math.PI * (t / ZOOM_PERIOD_MS)) + phaseSeed;
+            double panXAngle = (2.0 * Math.PI * (t / PAN_X_PERIOD_MS)) + phaseSeed * 1.37 + 0.65;
+            double panYAngle = (2.0 * Math.PI * (t / PAN_Y_PERIOD_MS)) + phaseSeed * 0.79 + 1.90;
+            double zoomWave = 0.5 - 0.5 * Math.cos(zoomAngle);
+            float scale = (float) (MIN_SCALE + (MAX_SCALE - MIN_SCALE) * zoomWave);
+            float maxX = (w * (scale - 1f) * 0.5f) * PAN_SAFETY_X;
+            float maxY = (h * (scale - 1f) * 0.5f) * PAN_SAFETY_Y;
+            out[0] = scale;
+            out[1] = (float) (Math.sin(panXAngle) * maxX);
+            out[2] = (float) (Math.sin(panYAngle) * maxY);
+        }
+
+        void seedBackdrop(RefractionBackdrop bg) {
+            if (stopped || bg == null) return;
+            computeNow(bg.screenW, bg.screenH, scratch);
+            bg.setMotionTransform(scratch[0], scratch[1], scratch[2]);
+        }
+
+        void start() {
+            if (stopped || running) return;
+            running = true;
+            MAIN_HANDLER.removeCallbacks(tickRunnable);
+            tick();
+            if (running && !stopped) {
+                MAIN_HANDLER.postDelayed(tickRunnable, minIntervalMs);
+            }
+        }
+
+        void requestImmediateTick() {
+            lastTickMs = 0L;
+            tick();
+        }
+
+        private void onScheduledTick() {
+            if (stopped || !running) return;
+            tick();
+            if (running && !stopped) {
+                long delay = Math.max(minIntervalMs, 16L);
+                long now = SystemClock.uptimeMillis();
+                if (now < addonInteractionUntilMs) {
+                    delay = Math.max(delay, Math.min(250L, addonInteractionUntilMs - now + 16L));
+                }
+                MAIN_HANDLER.postDelayed(tickRunnable, delay);
+            }
+        }
+
+        private void tick() {
+            if (stopped || activeLiveShm != null) return;
+            if (isAddonMotionActive() || SystemClock.uptimeMillis() < addonInteractionUntilMs) return;
+            Activity a = actRef.get();
+            if (a == null || a.isFinishing() || a.isDestroyed()) {
+                stop();
+                return;
+            }
+            Window w = a.getWindow();
+            View decor = w != null ? w.peekDecorView() : null;
+            if (decor == null || !decor.isAttachedToWindow() || decor.getWindowVisibility() != View.VISIBLE) {
+                return;
+            }
+            RefractionBackdrop bg = activeBackdrop;
+            if (bg == null || bg.sharp.isRecycled() || bg.blur.isRecycled()) return;
+            long now = SystemClock.uptimeMillis();
+            if (lastTickMs != 0L && (now - lastTickMs) < minIntervalMs) return;
+            lastTickMs = now;
+            computeNow(bg.screenW, bg.screenH, scratch);
+            if (bg.setMotionTransform(scratch[0], scratch[1], scratch[2])) {
+                invalidateLiquidPanels(decor);
+                for (Dialog dlg : new ArrayList<>(DIALOG_RINGS.keySet())) {
+                    if (dlg != null && dlg.isShowing() && dlg.getWindow() != null) {
+                        invalidateLiquidPanels(dlg.getWindow().peekDecorView());
+                    }
+                }
+            }
+        }
+
+        void pause() {
+            running = false;
+            MAIN_HANDLER.removeCallbacks(tickRunnable);
+        }
+
+        void resume() {
+            if (stopped) return;
+            if (!running) start();
+            else requestImmediateTick();
+        }
+
+        void stop() {
+            stopped = true;
+            pause();
+        }
+    }
+
+    private static volatile WallpaperMotionSync activeMotionSync;
+
+    private static void stopWallpaperMotionSync() {
+        WallpaperMotionSync cur = activeMotionSync;
+        activeMotionSync = null;
+        if (cur != null) cur.stop();
+    }
+
+    private static void stopWallpaperMotionSyncForActivity(Activity activity) {
+        WallpaperMotionSync cur = activeMotionSync;
+        if (cur != null && (activity == null || cur.actRef.get() == activity)) {
+            stopWallpaperMotionSync();
+        }
+    }
+
+    private static void startWallpaperMotionSyncFromIntent(Activity activity, Intent intent, boolean overHome) {
+        stopWallpaperMotionSync();
+        if (!overHome || activity == null || intent == null || activeLiveShm != null) return;
+        if (!intent.getBooleanExtra(EXTRA_WP_MOTION_ACTIVE, false)) return;
+        long startMs = intent.getLongExtra(EXTRA_WP_MOTION_START_MS, SystemClock.uptimeMillis());
+        double seed = intent.getDoubleExtra(EXTRA_WP_MOTION_SEED, 0.0);
+        int hz = intent.getIntExtra(EXTRA_WP_MOTION_HZ, 24);
+        final WallpaperMotionSync sync = new WallpaperMotionSync(activity, startMs, seed, hz);
+        activeMotionSync = sync;
+        RefractionBackdrop bg = activeBackdrop;
+        if (bg != null) sync.seedBackdrop(bg);
+        sync.start();
+        Window win = activity.getWindow();
+        View decor = win != null ? win.getDecorView() : null;
+        if (decor != null) {
+            decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) { }
+                @Override public void onViewDetachedFromWindow(View v) {
+                    v.removeOnAttachStateChangeListener(this);
+                    if (activeMotionSync == sync) activeMotionSync = null;
+                    sync.stop();
+                }
+            });
+        }
+    }
+
+    private static final class NestedLayer {
+        final WeakReference<ViewGroup> source;
+        final RefractionBackdrop backdrop;
+
+        NestedLayer(ViewGroup source, RefractionBackdrop backdrop) {
+            this.source = new WeakReference<>(source);
+            this.backdrop = backdrop;
+        }
+    }
+
+    private static final ArrayList<NestedLayer> NESTED_STACK = new ArrayList<>(4);
     private static volatile RefractionBackdrop activeBackdrop;
     private static volatile RefractionBackdrop nestedBackdrop;
     private static volatile WeakReference<ViewGroup> nestedSourcePanel;
+
+    private static boolean isNestedBackdrop(RefractionBackdrop bg) {
+        if (bg == null) return false;
+        if (bg == nestedBackdrop) return true;
+        synchronized (NESTED_STACK) {
+            for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+                if (NESTED_STACK.get(i).backdrop == bg) return true;
+            }
+        }
+        return false;
+    }
+
+    private static RefractionBackdrop findNestedBackdropFor(View host) {
+        synchronized (NESTED_STACK) {
+            for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+                NestedLayer layer = NESTED_STACK.get(i);
+                ViewGroup src = layer.source.get();
+                if (src == null || layer.backdrop.sharp.isRecycled() || layer.backdrop.blur.isRecycled()) {
+                    NESTED_STACK.remove(i);
+                    continue;
+                }
+                if (host == null || !isSameOrDescendant(host, src)) {
+                    return layer.backdrop;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void syncTopNestedPointersLocked() {
+        for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+            NestedLayer top = NESTED_STACK.get(i);
+            if (top.source.get() == null || top.backdrop.sharp.isRecycled() || top.backdrop.blur.isRecycled()) {
+                NESTED_STACK.remove(i);
+                continue;
+            }
+            nestedBackdrop = top.backdrop;
+            nestedSourcePanel = top.source;
+            return;
+        }
+        nestedBackdrop = null;
+        nestedSourcePanel = null;
+    }
+    /** True whenever a live/static refraction backdrop is ready so nested submenus stay crisp instead of smoked. */
+    static boolean hasActiveBackdropForSubmenu() {
+        if (findNestedBackdropFor(null) != null) return true;
+        RefractionBackdrop bg = activeBackdrop;
+        return bg != null && !bg.sharp.isRecycled() && !bg.blur.isRecycled();
+    }
+
     private static volatile Bitmap activeSharpOnly;
     private static volatile int backdropVersionCounter = 1;
     private static volatile int activeGlassStyle = STYLE_LIQUID_CLEAR;
     private static volatile int glassOpacity = 70;
     private static volatile boolean glassFrostedFillEnabled = true;
+    private static volatile int refractModalHz = 60;
+
+    private static long shmPollIntervalMs() {
+        int hz = refractModalHz;
+        if (hz <= 0) return 250L;
+        // Cross-process SharedMemory upload + RenderNode re-record stays <= 12 Hz (83 ms) so two
+        // concurrent GL contexts (Launcher + Add-on) never stall Mali-G310 while FocusRing runs at 60 FPS.
+        return Math.max(83L, Math.min(250L, Math.round(1000.0 / hz)));
+    }
     private static volatile boolean sharpCornersEnabled = false;
     private static volatile boolean animationsEnabled = true;
     private static volatile int windowAnimStyle = WINDOW_ANIM_LIQUID_RISE;
@@ -416,6 +711,25 @@ final class GlassKit {
     private static volatile LiveShmReader activeLiveShm;
     private static int addonMotionDepth;
     private static long addonMotionDeadlineMs;
+    private static volatile long addonInteractionUntilMs;
+    private static volatile long lastInteractionBroadcastMs;
+    private static volatile WeakReference<Context> activeAddonAppCtx;
+
+    private static void noteAddonInteraction() {
+        long now = SystemClock.uptimeMillis();
+        addonInteractionUntilMs = now + 450L;
+        if ((now - lastInteractionBroadcastMs) >= 200L) {
+            WeakReference<Context> ref = activeAddonAppCtx;
+            Context ctx = ref != null ? ref.get() : null;
+            if (ctx != null) {
+                lastInteractionBroadcastMs = now;
+                try {
+                    ctx.sendBroadcast(new Intent(ACTION_ADDON_INTERACTION).setPackage("com.gathin.tvhome"));
+                } catch (RuntimeException ignored) {
+                }
+            }
+        }
+    }
     private static int backdropEffectCacheStyle = -1;
     private static volatile ExecutorService backdropExec;
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
@@ -512,6 +826,50 @@ final class GlassKit {
         }
     }
 
+    static float interiorDimForStyle(int style, int opacityPercent) {
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        float k = clamped >= 30 ? 1.0f : (clamped / 30f);
+        if (style == STYLE_FROST) {
+            return k;
+        }
+        float base = interiorDimForStyle(style);
+        return 1.0f - (1.0f - base) * k;
+    }
+
+    private static float backdropVeilDimForStyle(int style) {
+        switch (style) {
+            case STYLE_OBSIDIAN:
+                return 0.66f;
+            case STYLE_FROST:
+                return 0.16f;
+            case STYLE_LIQUID_CLEAR:
+                return 0.92f;
+            case STYLE_CLEAR:
+                return 0.90f;
+            case STYLE_CHROMATIC:
+            case STYLE_TONAL:
+            default:
+                return 0.86f;
+        }
+    }
+
+    private static ColorFilter createBackdropFilter(int style, int opacityPercent) {
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        if (isLightGlass(style)) {
+            float k = clamped >= 30 ? 1.0f : (clamped / 30f);
+            if (k <= 0.005f) return null;
+            int mul = Math.max(0, Math.min(255, Math.round(255f - (255f - 0x8A) * k)));
+            int addR = Math.max(0, Math.min(255, Math.round(0x70 * k)));
+            int addG = Math.max(0, Math.min(255, Math.round(0x72 * k)));
+            int addB = Math.max(0, Math.min(255, Math.round(0x76 * k)));
+            return new android.graphics.LightingColorFilter(
+                    (mul << 16) | (mul << 8) | mul,
+                    (addR << 16) | (addG << 8) | addB);
+        }
+        int m = Math.max(0, Math.min(255, Math.round(interiorDimForStyle(style, clamped) * 255f)));
+        return m >= 254 ? null : new android.graphics.LightingColorFilter((m << 16) | (m << 8) | m, 0);
+    }
+
     private static int effectivePanelSeed(int fallbackSeed) {
         int wp = activeWallpaperSeed & 0x00FFFFFF;
         int fb = fallbackSeed & 0x00FFFFFF;
@@ -548,7 +906,7 @@ final class GlassKit {
             nestedMenuBlurEnabled = sp.getBoolean("nested_menu_blur", true);
             liquidOpticsEnabled = sp.getBoolean("liquid_optics", true);
             liveMotionRefractionEnabled = sp.getBoolean("live_motion_refraction", true);
-            glassOpacity = Math.max(30, Math.min(100, sp.getInt("glass_opacity", 70)));
+            glassOpacity = Math.max(0, Math.min(100, sp.getInt("glass_opacity", 70)));
             glassFrostedFillEnabled = sp.getBoolean("glass_frosted_fill", true);
             sharpCornersEnabled = sp.getBoolean("sharp_corners", false);
             animationsEnabled = sp.getBoolean("animations", true);
@@ -617,10 +975,14 @@ final class GlassKit {
             anyStyleExtra = true;
             liveMotionRefractionEnabled = intent.getBooleanExtra(EXTRA_LIVE_MOTION_REFRACTION, true);
         }
+        if (intent.hasExtra(EXTRA_REFRACT_MODAL_HZ)) {
+            int hz = intent.getIntExtra(EXTRA_REFRACT_MODAL_HZ, 60);
+            refractModalHz = Math.max(0, Math.min(60, hz));
+        }
         if (intent.hasExtra(EXTRA_GLASS_OPACITY)) {
             anyStyleExtra = true;
             int rawOp = intent.getIntExtra(EXTRA_GLASS_OPACITY, 70);
-            glassOpacity = Math.max(30, Math.min(100, rawOp));
+            glassOpacity = Math.max(0, Math.min(100, rawOp));
         }
         if (intent.hasExtra(EXTRA_GLASS_FROSTED_FILL)) {
             anyStyleExtra = true;
@@ -772,6 +1134,12 @@ final class GlassKit {
                     to.putExtra(EXTRA_LIVE_SHM_SESSION, sid);
                 }
             }
+            if (src.getBooleanExtra(EXTRA_WP_MOTION_ACTIVE, false)) {
+                to.putExtra(EXTRA_WP_MOTION_ACTIVE, true);
+                to.putExtra(EXTRA_WP_MOTION_START_MS, src.getLongExtra(EXTRA_WP_MOTION_START_MS, SystemClock.uptimeMillis()));
+                to.putExtra(EXTRA_WP_MOTION_SEED, src.getDoubleExtra(EXTRA_WP_MOTION_SEED, 0.0));
+                to.putExtra(EXTRA_WP_MOTION_HZ, src.getIntExtra(EXTRA_WP_MOTION_HZ, 24));
+            }
         }
         to.putExtra(EXTRA_GLASS_STYLE, activeGlassStyle);
         to.putExtra(EXTRA_GLASS_OPACITY, glassOpacity);
@@ -782,6 +1150,7 @@ final class GlassKit {
         to.putExtra(EXTRA_NESTED_MENU_BLUR, nestedMenuBlurEnabled);
         to.putExtra(EXTRA_LIQUID_OPTICS, liquidOpticsEnabled);
         to.putExtra(EXTRA_LIVE_MOTION_REFRACTION, liveMotionRefractionEnabled);
+        to.putExtra(EXTRA_REFRACT_MODAL_HZ, refractModalHz);
         if (activeFont != null && !activeFont.isEmpty()) {
             to.putExtra(EXTRA_FONT, activeFont);
         }
@@ -955,7 +1324,11 @@ final class GlassKit {
         void start() {
             if (closed) return;
             MAIN_HANDLER.removeCallbacks(pollTick);
-            MAIN_HANDLER.postDelayed(pollTick, SHM_POLL_MS);
+            MAIN_HANDLER.postDelayed(pollTick, shmPollIntervalMs());
+        }
+
+        void pause() {
+            MAIN_HANDLER.removeCallbacks(pollTick);
         }
 
         void requestImmediatePoll() {
@@ -971,8 +1344,8 @@ final class GlassKit {
                 closeLiveShmIfActive(this);
                 return;
             }
-            if (isAddonMotionActive()) {
-                MAIN_HANDLER.postDelayed(pollTick, SHM_POLL_MS);
+            if (isAddonMotionActive() || SystemClock.uptimeMillis() < addonInteractionUntilMs) {
+                MAIN_HANDLER.postDelayed(pollTick, Math.max(shmPollIntervalMs(), 80L));
                 return;
             }
             ByteBuffer buf = roBuf;
@@ -1020,16 +1393,20 @@ final class GlassKit {
                             ByteBuffer pb = planes[slot * 2 + 1];
                             ps.clear();
                             sharpBufs[dstIdx].copyPixelsFromBuffer(ps);
-                            pb.clear();
-                            blurBufs[dstIdx].copyPixelsFromBuffer(pb);
+                            boolean needBlurCopy = glassFrostedFillEnabled || !overHome || activeGlassStyle == STYLE_FROST;
+                            if (needBlurCopy) {
+                                pb.clear();
+                                blurBufs[dstIdx].copyPixelsFromBuffer(pb);
+                            }
                             SHM_FENCE.get();
                             int seqAfter = roBuf.getInt(SHM_OFF_SEQ);
                             if (seqAfter - curSeq >= 2) return;
                             lastSeq = curSeq;
                             if (seed != 0) activeWallpaperSeed = seed;
                             activeSharpOnly = sharpBufs[dstIdx];
+                            Bitmap blurForBg = needBlurCopy ? blurBufs[dstIdx] : blurBufs[dstIdx ^ 1];
                             activeBackdrop = new RefractionBackdrop(
-                                    sharpBufs[dstIdx], blurBufs[dstIdx], sw, sh, ++backdropVersionCounter, overHome);
+                                    sharpBufs[dstIdx], blurForBg, sw, sh, ++backdropVersionCounter, overHome);
                             updated = true;
                         }
                     } catch (RuntimeException ignored) {
@@ -1048,7 +1425,7 @@ final class GlassKit {
                 });
             }
             if (!closed && activeLiveShm == this) {
-                MAIN_HANDLER.postDelayed(pollTick, SHM_POLL_MS);
+                MAIN_HANDLER.postDelayed(pollTick, shmPollIntervalMs());
             }
         }
 
@@ -1153,17 +1530,28 @@ final class GlassKit {
         }
         if (BACKDROP_RECEIVERS.containsKey(activity)) return;
         final WeakReference<Activity> actRef = new WeakReference<>(activity);
+        final long[] lastUpdateMs = {0L};
         final BroadcastReceiver rx = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent bIntent) {
                 if (bIntent == null || !ACTION_ADDON_BACKDROP_UPDATED.equals(bIntent.getAction())) return;
                 if (activeLiveShm != null) return;
+                long now = SystemClock.uptimeMillis();
+                if (now - lastUpdateMs[0] < 250L) return;
+                lastUpdateMs[0] = now;
                 Activity a = actRef.get();
                 if (a == null || a.isFinishing() || a.isDestroyed()) return;
                 byte[] jpeg = bIntent.getByteArrayExtra(EXTRA_BACKDROP_JPEG);
                 if (jpeg == null || jpeg.length == 0 || jpeg.length > MAX_LIVE_BACKDROP_JPEG_BYTES) return;
                 final int seed = bIntent.getIntExtra(EXTRA_WALLPAPER_SEED, 0) & 0x00FFFFFF;
                 final boolean overSharp = bIntent.getBooleanExtra(EXTRA_OVER_SHARP_BACKDROP, false);
+                if (bIntent.hasExtra(EXTRA_WP_MOTION_ACTIVE)) {
+                    if (bIntent.getBooleanExtra(EXTRA_WP_MOTION_ACTIVE, false)) {
+                        startWallpaperMotionSyncFromIntent(a, bIntent, true);
+                    } else {
+                        stopWallpaperMotionSync();
+                    }
+                }
                 final android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
                 final int sw = dm.widthPixels, sh = dm.heightPixels;
                 backdropExec().execute(() -> {
@@ -1178,8 +1566,12 @@ final class GlassKit {
                         if (activeLiveShm != null) return;
                         if (seed != 0) activeWallpaperSeed = seed;
                         activeSharpOnly = sharp;
-                        activeBackdrop = new RefractionBackdrop(sharp, blur, sw, sh, ++backdropVersionCounter, true);
+                        RefractionBackdrop built = new RefractionBackdrop(sharp, blur, sw, sh, ++backdropVersionCounter, true);
                         MAIN_HANDLER.post(() -> {
+                            if (activeLiveShm != null) return;
+                            WallpaperMotionSync sync = activeMotionSync;
+                            if (sync != null) sync.seedBackdrop(built);
+                            activeBackdrop = built;
                             Activity live = actRef.get();
                             if (live != null && !live.isFinishing() && !live.isDestroyed() && live.getWindow() != null) {
                                 invalidateLiquidPanels(live.getWindow().peekDecorView());
@@ -1258,6 +1650,9 @@ final class GlassKit {
     }
 
     static boolean installBackdropFromIntent(Activity activity, Intent intent) {
+        if (activity != null) {
+            activeAddonAppCtx = new WeakReference<>(activity.getApplicationContext());
+        }
         readGlassStyleFromIntent(activity, intent);
         applyLocaleOverride(activity, intent);
         final boolean overHome = intent != null && intent.getBooleanExtra(EXTRA_OVER_HOME, false);
@@ -1267,8 +1662,10 @@ final class GlassKit {
             persistBackdropJpegAsync(activity, jpeg);
         }
         if (attachLiveShmFromIntent(activity, intent, overHome)) {
+            stopWallpaperMotionSync();
             return overHome;
         }
+        startWallpaperMotionSyncFromIntent(activity, intent, overHome);
         registerBackdropUpdateReceiver(activity, overHome);
         if (jpeg == null || jpeg.length == 0) {
             // Launched externally without launcher extras (e.g. ADB / Assistant / third-party intent):
@@ -1287,16 +1684,24 @@ final class GlassKit {
                     if (overSharp) {
                         Bitmap blur = makeFastBlurred(sharp, 240, 135);
                         if (blur != null) {
-                            activeBackdrop = new RefractionBackdrop(sharp, blur, sw, sh, ++backdropVersionCounter, overHome);
+                            RefractionBackdrop built = new RefractionBackdrop(sharp, blur, sw, sh, ++backdropVersionCounter, overHome);
+                            WallpaperMotionSync sync = activeMotionSync;
+                            if (sync != null) sync.seedBackdrop(built);
+                            activeBackdrop = built;
                             return overHome;
                         }
                     }
                     final WeakReference<Activity> actRef = new WeakReference<>(activity);
+                    // Clear stale wallpaper backdrop from any prior session so Frame 0 never refracts an old wallpaper.
+                    activeBackdrop = null;
                     backdropExec().execute(() -> {
                         Bitmap blur = makeFastBlurred(sharp, 360, 202);
                         if (blur != null) {
-                            activeBackdrop = new RefractionBackdrop(sharp, blur, sw, sh, ++backdropVersionCounter, overHome);
+                            RefractionBackdrop built = new RefractionBackdrop(sharp, blur, sw, sh, ++backdropVersionCounter, overHome);
                             MAIN_HANDLER.post(() -> {
+                                WallpaperMotionSync sync = activeMotionSync;
+                                if (sync != null) sync.seedBackdrop(built);
+                                activeBackdrop = built;
                                 Activity a = actRef.get();
                                 if (a != null && !a.isFinishing() && !a.isDestroyed() && a.getWindow() != null) {
                                     invalidateLiquidPanels(a.getWindow().peekDecorView());
@@ -1329,8 +1734,10 @@ final class GlassKit {
             persistBackdropJpegAsync(activity, jpeg);
         }
         if (attachLiveShmFromIntent(activity, intent, overHome)) {
+            stopWallpaperMotionSync();
             return overHome;
         }
+        startWallpaperMotionSyncFromIntent(activity, intent, overHome);
         registerBackdropUpdateReceiver(activity, overHome);
         if (jpeg == null || jpeg.length == 0) {
             jpeg = readCachedBackdropJpeg(activity);
@@ -1345,8 +1752,11 @@ final class GlassKit {
                     Bitmap blur = makeFastBlurred(sharp, 240, 135);
                     if (blur != null) {
                         android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-                        activeBackdrop = new RefractionBackdrop(
+                        RefractionBackdrop built = new RefractionBackdrop(
                                 sharp, blur, dm.widthPixels, dm.heightPixels, ++backdropVersionCounter, overHome);
+                        WallpaperMotionSync sync = activeMotionSync;
+                        if (sync != null) sync.seedBackdrop(built);
+                        activeBackdrop = built;
                     }
                     return overHome;
                 }
@@ -2887,7 +3297,7 @@ final class GlassKit {
                 softChildren.recycle();
             }
 
-            float rad = pd != null ? pd.cornerRadiusPx : 24f * density;
+            float rad = effectiveRadiusPx(pd != null ? pd.cornerRadiusPx : 24f * density);
             int seed = effectivePanelSeed(pd != null ? pd.seedRgb : DEFAULT_SEED_RGB);
             return new ExpressiveBlurVeilDrawable(sharpChildren, swFallback, rad, 1.5f * density, density, seed, activeGlassStyle);
         } catch (RuntimeException | OutOfMemoryError ignored) {
@@ -2920,28 +3330,40 @@ final class GlassKit {
         }
     }
 
+    private static void drawBackdropBitmapWithMotion(Canvas c, RefractionBackdrop base,
+                                                     boolean useSharp, int cw, int ch, Paint fp) {
+        Bitmap src = (useSharp && !base.sharp.isRecycled()) ? base.sharp : base.blur;
+        if (src == null || src.isRecycled()) return;
+        Matrix m = new Matrix();
+        m.setScale(cw / (float) Math.max(1, src.getWidth()), ch / (float) Math.max(1, src.getHeight()));
+        base.applyMotionPost(m, cw, ch);
+        c.drawBitmap(src, m, fp);
+    }
+
     private static void buildNestedCompositeBackdrop(ViewGroup panel, Bitmap childrenBmp,
                                                      PanelDrawable pd, float density,
                                                      boolean sharpParent) {
         try {
-            RefractionBackdrop base = activeBackdrop;
+            RefractionBackdrop base = findNestedBackdropFor(panel);
+            if (base == null) base = activeBackdrop;
             android.util.DisplayMetrics dm = panel.getResources().getDisplayMetrics();
             int screenW = (base != null && base.screenW > 0) ? base.screenW : dm.widthPixels;
             int screenH = (base != null && base.screenH > 0) ? base.screenH : dm.heightPixels;
             if (screenW <= 0 || screenH <= 0) return;
 
             final int style = activeGlassStyle;
-            boolean sharpHomeOutside = pd != null && pd.overSharpBackdrop && base != null && base.overHome;
-            int cw = (sharpHomeOutside || sharpParent) ? 640 : 480;
-            int ch = (sharpHomeOutside || sharpParent) ? 360 : 270;
+            boolean baseIsNested = isNestedBackdrop(base);
+            boolean sharpHomeOutside = !baseIsNested && pd != null && pd.overSharpBackdrop && base != null && base.overHome;
+            int cw = (sharpHomeOutside || sharpParent || baseIsNested) ? 640 : 480;
+            int ch = (sharpHomeOutside || sharpParent || baseIsNested) ? 360 : 270;
             Bitmap compSharp = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(compSharp);
             Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             if (base != null && !base.blur.isRecycled()) {
-                if (sharpHomeOutside && !base.sharp.isRecycled()) {
-                    c.drawBitmap(base.sharp, null, new Rect(0, 0, cw, ch), fp);
+                if ((sharpHomeOutside || baseIsNested) && !base.sharp.isRecycled()) {
+                    drawBackdropBitmapWithMotion(c, base, true, cw, ch, fp);
                 } else {
-                    c.drawBitmap(base.blur, null, new Rect(0, 0, cw, ch), fp);
+                    drawBackdropBitmapWithMotion(c, base, false, cw, ch, fp);
                     int outsideTint = style == STYLE_FROST ? 0x26DCE4F2
                             : (style == STYLE_OBSIDIAN ? 0x7A020306
                             : (style == STYLE_LIQUID_CLEAR ? 0x44080E18 : 0x64060A12));
@@ -2958,12 +3380,13 @@ final class GlassKit {
                     loc[0] * sx, loc[1] * sy,
                     (loc[0] + panel.getWidth()) * sx, (loc[1] + panel.getHeight()) * sy);
             float rad = effectiveRadiusPx(pd != null ? pd.cornerRadiusPx : 24f * density) * sx;
-            if (sharpHomeOutside && glassFrostedFillEnabled && base != null && !base.blur.isRecycled()) {
+            if ((sharpHomeOutside || (baseIsNested && !nestedMenuBlurEnabled))
+                    && glassFrostedFillEnabled && base != null && !base.blur.isRecycled()) {
                 int save = c.save();
                 Path clip = new Path();
                 clip.addRoundRect(dst, rad, rad, Path.Direction.CW);
                 c.clipPath(clip);
-                c.drawBitmap(base.blur, null, new Rect(0, 0, cw, ch), fp);
+                drawBackdropBitmapWithMotion(c, base, false, cw, ch, fp);
                 c.restoreToCount(save);
             }
             int seed = effectivePanelSeed(pd != null ? pd.seedRgb : DEFAULT_SEED_RGB);
@@ -2987,9 +3410,17 @@ final class GlassKit {
 
             Bitmap compBlur = makeFastBlurred(compSharp, 240, 135);
             if (compBlur != null) {
-                nestedBackdrop = new RefractionBackdrop(
+                RefractionBackdrop built = new RefractionBackdrop(
                         compSharp, compBlur, screenW, screenH, ++backdropVersionCounter, true);
-                nestedSourcePanel = new WeakReference<>(panel);
+                synchronized (NESTED_STACK) {
+                    for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+                        ViewGroup s = NESTED_STACK.get(i).source.get();
+                        if (s == null || s == panel) NESTED_STACK.remove(i);
+                    }
+                    if (NESTED_STACK.size() >= 4) NESTED_STACK.remove(0);
+                    NESTED_STACK.add(new NestedLayer(panel, built));
+                    syncTopNestedPointersLocked();
+                }
             } else {
                 compSharp.recycle();
             }
@@ -2998,10 +3429,12 @@ final class GlassKit {
     }
 
     private static void clearNestedBackdropIfOwned(ViewGroup panel) {
-        WeakReference<ViewGroup> ref = nestedSourcePanel;
-        if (ref != null && ref.get() == panel) {
-            nestedSourcePanel = null;
-            nestedBackdrop = null;
+        synchronized (NESTED_STACK) {
+            for (int i = NESTED_STACK.size() - 1; i >= 0; i--) {
+                ViewGroup s = NESTED_STACK.get(i).source.get();
+                if (s == null || s == panel) NESTED_STACK.remove(i);
+            }
+            syncTopNestedPointersLocked();
         }
     }
 
@@ -3237,7 +3670,11 @@ final class GlassKit {
                 initialRevealDone = true;
                 if (!closing && backdropView != null) {
                     backdropView.animate().cancel();
-                    backdropView.animate().alpha(1f).setDuration(195L).setInterpolator(EASE_OUT_EXPO).start();
+                    if (animationsEnabled) {
+                        backdropView.animate().alpha(1f).setDuration(195L).setInterpolator(EASE_OUT_EXPO).start();
+                    } else {
+                        backdropView.setAlpha(1f);
+                    }
                 }
             }, false, overSharpHome);
         }
@@ -3265,6 +3702,8 @@ final class GlassKit {
             }
             LiveShmReader r = activeLiveShm;
             if (r != null && !r.closed) r.requestImmediatePoll();
+            WallpaperMotionSync ms = activeMotionSync;
+            if (ms != null && !ms.stopped) ms.resume();
             invalidateLiquidPanels(panelStage);
         }
 
@@ -3273,10 +3712,17 @@ final class GlassKit {
             if (closing) {
                 cancelPanelAnim(panelStage);
                 closeLiveShmForActivity(activity);
+                stopWallpaperMotionSyncForActivity(activity);
                 if (!activity.isFinishing()) {
                     activity.finish();
                     activity.overridePendingTransition(0, 0);
                 }
+            } else {
+                // Pause background SHM polling & Ken Burns ticks when user leaves via Home/app key without Back.
+                LiveShmReader r = activeLiveShm;
+                if (r != null && !r.closed && r.activityRef.get() == activity) r.pause();
+                WallpaperMotionSync ms = activeMotionSync;
+                if (ms != null && !ms.stopped && ms.actRef.get() == activity) ms.pause();
             }
         }
 
@@ -3298,6 +3744,7 @@ final class GlassKit {
             dismissModalInternal(panelStage, density, () -> {
                 if (!closing) return;
                 closeLiveShmForActivity(activity);
+                stopWallpaperMotionSyncForActivity(activity);
                 activity.finish();
                 activity.overridePendingTransition(0, 0);
             }, false, overSharpHome);
@@ -3540,12 +3987,42 @@ final class GlassKit {
 
     /** Wraps a Dialog's panel in a padded frosted-glass host with our living wobbly Fresnel focus ring. */
     static Dialog createFrostedDialog(Activity activity, View panel, int widthDp, Modal parentModal) {
+        return createFrostedDialog(activity, panel, widthDp, parentModal, null, null);
+    }
+
+    /**
+     * Layer-4 capable frosted dialog host: when {@code parentDialogBox} is provided, blurs that
+     * parent dialog panel (pushing it onto {@code NESTED_STACK} for 4-layer refraction) instead of
+     * double-blurring {@code parentModal}, while still propagating {@code parentModal.overSharpHome}.
+     */
+    static Dialog createFrostedDialog(Activity activity, View panel, int widthDp, Modal parentModal,
+                                      ViewGroup parentDialogBox, Dialog parentDialog) {
         float d = density(activity);
         int pad = insetPx(d);
         final boolean[] pushedBlur = {false};
         final boolean[] poppedBlur = {false};
         final boolean[] dismissing = {false};
         final Dialog[] dialogRef = new Dialog[1];
+        final Runnable pushParentBlur = () -> {
+            if (pushedBlur[0]) return;
+            pushedBlur[0] = true;
+            if (parentDialogBox != null) {
+                FocusRing parentRing = parentDialog != null ? DIALOG_RINGS.get(parentDialog) : null;
+                setPanelContentBlur(parentDialogBox, parentRing, d, true);
+            } else if (parentModal != null) {
+                parentModal.pushBlur();
+            }
+        };
+        final Runnable popParentBlur = () -> {
+            if (!pushedBlur[0] || poppedBlur[0]) return;
+            poppedBlur[0] = true;
+            if (parentDialogBox != null) {
+                FocusRing parentRing = parentDialog != null ? DIALOG_RINGS.get(parentDialog) : null;
+                setPanelContentBlur(parentDialogBox, parentRing, d, false);
+            } else if (parentModal != null) {
+                parentModal.popBlur();
+            }
+        };
         FrameLayout host = new FrameLayout(activity) {
             @Override
             public boolean dispatchKeyEvent(KeyEvent event) {
@@ -3554,10 +4031,7 @@ final class GlassKit {
                         Dialog dlg = dialogRef[0];
                         if (!dismissing[0] && dlg != null && dlg.isShowing()) {
                             dismissing[0] = true;
-                            if (parentModal != null && pushedBlur[0] && !poppedBlur[0]) {
-                                poppedBlur[0] = true;
-                                parentModal.popBlur();
-                            }
+                            popParentBlur.run();
                             dismissModal(this, d, () -> {
                                 if (dlg.isShowing()) dlg.dismiss();
                             });
@@ -3590,10 +4064,7 @@ final class GlassKit {
             Dialog dlg = dialogRef[0];
             if (!dismissing[0] && dlg != null && dlg.isShowing()) {
                 dismissing[0] = true;
-                if (parentModal != null && pushedBlur[0] && !poppedBlur[0]) {
-                    poppedBlur[0] = true;
-                    parentModal.popBlur();
-                }
+                popParentBlur.run();
                 dismissModal(host, d, () -> {
                     if (dlg.isShowing()) dlg.dismiss();
                 });
@@ -3618,17 +4089,13 @@ final class GlassKit {
         dialog.setOnDismissListener(dd -> {
             cancelPanelAnim(host);
             DIALOG_CLOSE_RUNNERS.remove(dialog);
-            if (parentModal != null && pushedBlur[0] && !poppedBlur[0]) {
-                poppedBlur[0] = true;
-                parentModal.popBlur();
-            }
+            popParentBlur.run();
             Runnable hook = DIALOG_DISMISS_HOOKS.remove(dialog);
             if (hook != null) hook.run();
         });
         revealModal(host, d, () -> {
-            if (!dismissing[0] && parentModal != null && !pushedBlur[0]) {
-                pushedBlur[0] = true;
-                parentModal.pushBlur();
+            if (!dismissing[0] && (parentDialogBox != null || parentModal != null)) {
+                pushParentBlur.run();
             }
         });
         return dialog;
@@ -3638,10 +4105,20 @@ final class GlassKit {
     static Dialog showListDialog(Activity activity, Modal parentModal, CharSequence titleText,
                                  CharSequence[] items, int checkedIndex, int accent,
                                  CharSequence neutralLabel, Runnable onNeutral, IntConsumer onPick) {
+        return showListDialog(activity, parentModal, null, null, titleText, items, checkedIndex,
+                accent, neutralLabel, onNeutral, onPick);
+    }
+
+    /** Layer-4 overload of {@link #showListDialog} that blurs {@code parentDialogBox} behind the picker. */
+    static Dialog showListDialog(Activity activity, Modal parentModal,
+                                 ViewGroup parentDialogBox, Dialog parentDialog,
+                                 CharSequence titleText,
+                                 CharSequence[] items, int checkedIndex, int accent,
+                                 CharSequence neutralLabel, Runnable onNeutral, IntConsumer onPick) {
         float d = density(activity);
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        applyPanelSurface(box, d, 24f, true, false);
+        applyPanelSurface(box, d, 24f, !hasActiveBackdropForSubmenu(), false);
         box.setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 16));
         box.setClipChildren(false);
         box.setClipToPadding(false);
@@ -3672,7 +4149,7 @@ final class GlassKit {
         int scrollH = items.length * dp(activity, 48) > maxScrollH ? maxScrollH : ViewGroup.LayoutParams.WRAP_CONTENT;
         box.addView(scroll, new LinearLayout.LayoutParams(-1, scrollH));
 
-        Dialog dialog = createFrostedDialog(activity, box, 460, parentModal);
+        Dialog dialog = createFrostedDialog(activity, box, 460, parentModal, parentDialogBox, parentDialog);
         for (int i = 0; i < items.length; i++) {
             final int idx = i;
             boolean checked = idx == checkedIndex;
@@ -3749,7 +4226,7 @@ final class GlassKit {
 
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        applyPanelSurface(box, d, 24f, true, false);
+        applyPanelSurface(box, d, 24f, !hasActiveBackdropForSubmenu(), false);
         box.setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 16));
         box.setClipChildren(false);
         box.setClipToPadding(false);
@@ -3882,11 +4359,12 @@ final class GlassKit {
         private final int[] scrLoc = new int[2];
         private final Matrix rootMatrix = new Matrix();
         private final float[] rootMatrixVals = new float[9];
+        private final int[] hostWinLoc = new int[2];
         private final Matrix tempMatrix = new Matrix();
         private final float[] matrixVals = new float[9];
         private RuntimeShader liquidShader;
         private boolean liquidShaderFailed;
-        private int boundBackdropVersion = -1;
+        private long boundBackdropKey = -1L;
         private float rimR, rimG, rimB;
         private int lastRimSeed = -1;
         private int liquidAlpha = 255;
@@ -3896,13 +4374,25 @@ final class GlassKit {
         private int lastEffSeed = -1;
         private int lastOpacity = -1;
         private boolean lastFrostedFill = true;
-        private final Paint basicBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private int cachedTintTopArgb;
+        private int cachedTintBotArgb;
+        private final Paint basicBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
         private final Matrix basicBlurMatrix = new Matrix();
+        private Bitmap localBlurBmp;
+        private BitmapShader localBlurShader;
+        private final Paint crystalSharpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        private final Matrix crystalSharpMatrix = new Matrix();
+        private Bitmap localSharpBmp;
+        private BitmapShader localSharpShader;
+        private int lastBlurFilterStyle = -1;
+        private int lastBlurFilterOpacity = -1;
+        private ColorFilter cachedBlurFilter;
         private final float[] transformOut = new float[4];
         private final RectF localCacheRect = new RectF();
         private RenderNode panelCacheNode;
         private boolean cacheNodeReady;
-        private int cacheW = -1, cacheH = -1, cacheRadKey = -1, cacheBgVer = -2;
+        private int cacheW = -1, cacheH = -1, cacheRadKey = -1;
+        private long cacheBgKey = -2L;
         private int cacheTx = Integer.MIN_VALUE, cacheTy = Integer.MIN_VALUE;
         private int cacheSx = -1, cacheSy = -1, cacheStateBits = -1, cacheSeed = -1;
         private int prevFrameTx = Integer.MIN_VALUE, prevFrameTy = Integer.MIN_VALUE;
@@ -3928,7 +4418,7 @@ final class GlassKit {
                     @Override public void onViewAttachedToWindow(View v) {
                         if (liquidShader == null && !liquidShaderFailed) {
                             liquidShader = acquireLiquidShader();
-                            boundBackdropVersion = -1;
+                            boundBackdropKey = -1L;
                             if (liquidShader == null) liquidShaderFailed = true;
                         }
                     }
@@ -3936,14 +4426,22 @@ final class GlassKit {
                         RuntimeShader s = liquidShader;
                         if (s != null) {
                             liquidShader = null;
-                            boundBackdropVersion = -1;
+                            boundBackdropKey = -1L;
                             liquidPaint.setShader(null);
                             recycleLiquidShader(s);
                         }
                         if (panelCacheNode != null) {
+                            panelCacheNode.setUseCompositingLayer(false, null);
                             panelCacheNode.discardDisplayList();
+                            panelCacheNode = null;
                             cacheNodeReady = false;
                         }
+                        localBlurBmp = null;
+                        localBlurShader = null;
+                        basicBlurPaint.setShader(null);
+                        localSharpBmp = null;
+                        localSharpShader = null;
+                        crystalSharpPaint.setShader(null);
                     }
                 });
             }
@@ -4003,6 +4501,8 @@ final class GlassKit {
             lastFrostedFill = frostedFill;
 
             int[] cols = panelGlassColorsForOpacity(style, effSeed, fillMode == 2, fillMode == 1, op, frostedFill);
+            cachedTintTopArgb = cols[0];
+            cachedTintBotArgb = cols[2];
             // Clean, uniform vertical glass gradient across all styles (no diagonal corner glare triangle).
             fillPaint.setShader(new LinearGradient(
                     r.left, r.top, r.left, r.bottom,
@@ -4050,10 +4550,8 @@ final class GlassKit {
 
         private RefractionBackdrop resolveBackdrop(View host) {
             if (host == null || !host.isAttachedToWindow()) return null;
-            RefractionBackdrop nested = nestedBackdrop;
-            ViewGroup nestedSrc = nestedSourcePanel != null ? nestedSourcePanel.get() : null;
-            RefractionBackdrop bg = (nested != null && !nested.sharp.isRecycled() && !nested.blur.isRecycled()
-                    && !isSameOrDescendant(host, nestedSrc)) ? nested : activeBackdrop;
+            RefractionBackdrop nested = findNestedBackdropFor(host);
+            RefractionBackdrop bg = nested != null ? nested : activeBackdrop;
             if (bg == null || bg.sharp.isRecycled() || bg.blur.isRecycled()) return null;
             return bg;
         }
@@ -4108,7 +4606,7 @@ final class GlassKit {
                 out[1] = ry;
                 out[2] = 1f;
                 out[3] = 1f;
-            } else {
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 rootMatrix.reset();
                 rootView.transformMatrixToGlobal(rootMatrix);
                 rootMatrix.getValues(rootMatrixVals);
@@ -4119,10 +4617,27 @@ final class GlassKit {
                 out[1] = (matrixVals[Matrix.MTRANS_Y] - rootMatrixVals[Matrix.MTRANS_Y]) + winOffY;
                 out[2] = Math.max(0.05f, Math.abs(matrixVals[Matrix.MSCALE_X]));
                 out[3] = Math.max(0.05f, Math.abs(matrixVals[Matrix.MSCALE_Y]));
+            } else {
+                // API 28 (Android 9) fallback: transformMatrixToGlobal was added in API 29.
+                host.getLocationOnScreen(hostWinLoc);
+                float sx = 1f;
+                float sy = 1f;
+                View cur = host;
+                while (cur != null) {
+                    sx *= cur.getScaleX();
+                    sy *= cur.getScaleY();
+                    ViewParent p = cur.getParent();
+                    cur = p instanceof View ? (View) p : null;
+                }
+                out[0] = hostWinLoc[0];
+                out[1] = hostWinLoc[1];
+                out[2] = Math.max(0.05f, Math.abs(sx));
+                out[3] = Math.max(0.05f, Math.abs(sy));
             }
         }
 
-        private boolean drawLiquidGlass(Canvas canvas, RectF r, float rad, boolean interiorBlurOnly) {
+        private boolean drawLiquidGlass(Canvas canvas, RectF r, float rad, boolean interiorBlurOnly,
+                                        boolean drewInteriorBlur, float interiorBlurRatio) {
             if (!liquidOpticsEnabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || liquidShaderFailed) return false;
             View host = hostRef != null ? hostRef.get() : null;
             RefractionBackdrop bg = resolveBackdrop(host);
@@ -4130,7 +4645,7 @@ final class GlassKit {
 
             if (liquidShader == null) {
                 liquidShader = acquireLiquidShader();
-                boundBackdropVersion = -1;
+                boundBackdropKey = -1L;
                 if (liquidShader == null) {
                     liquidShaderFailed = true;
                     return false;
@@ -4147,16 +4662,17 @@ final class GlassKit {
             rimPaint.setDither(true);
             float w = r.width();
             float h = r.height();
-            boolean optical = liquidOpticsEnabled && (bg.overHome || overSharpBackdrop);
+            boolean optical = liquidOpticsEnabled;
             float bezel = Math.min((optical ? 27.5f : 20.5f) * density, Math.min(w, h) * 0.27f);
             float refract = Math.min((optical ? 50f : 31f) * density, bezel * 1.95f);
             float chromatic = (optical ? 4.4f : 2.4f) * density;
 
             updateRimRgb();
-            if (boundBackdropVersion != bg.version) {
+            long bgKey = bg.shaderStateKey();
+            if (boundBackdropKey != bgKey) {
                 liquidShader.setInputShader("uSharp", bg.sharpShader);
                 liquidShader.setInputShader("uBlur", bg.blurShader);
-                boundBackdropVersion = bg.version;
+                boundBackdropKey = bgKey;
             }
             liquidShader.setFloatUniform("uPanelSize", w, h);
             liquidShader.setFloatUniform("uScreenOrigin", originX, originY);
@@ -4166,18 +4682,35 @@ final class GlassKit {
             liquidShader.setFloatUniform("uRefract", refract);
             liquidShader.setFloatUniform("uChromatic", chromatic);
             boolean crystalSurface = activeGlassStyle == STYLE_LIQUID_CLEAR;
-            boolean backdropIsBlurred = (bg == nestedBackdrop)
+            boolean backdropIsBlurred = isNestedBackdrop(bg)
                     ? nestedMenuBlurEnabled
                     : (!overSharpBackdrop && bg.overHome);
-            liquidShader.setFloatUniform("uEdgeClarity",
-                    interiorBlurOnly ? 0.0f
-                            : (optical ? (crystalSurface ? (backdropIsBlurred ? 0.62f : 0.86f) : 0.88f) : 0.0f));
+            float effectiveBlurAmt = drewInteriorBlur
+                    ? Math.max(0f, Math.min(1f, interiorBlurRatio))
+                    : (backdropIsBlurred ? 1.0f : 0.0f);
+            float effectiveInteriorDim = drewInteriorBlur
+                    ? interiorDimForStyle(activeGlassStyle, glassOpacity)
+                    : (backdropIsBlurred ? backdropVeilDimForStyle(activeGlassStyle) : (isLightGlass() ? 0.0f : 1.0f));
+            float edgeClarity = interiorBlurOnly ? 0.0f
+                    : (optical ? (crystalSurface ? 0.92f : 0.90f) : 0.16f);
+            liquidShader.setFloatUniform("uEdgeClarity", edgeClarity);
             liquidShader.setFloatUniform("uInteriorFill", interiorBlurOnly ? 1.0f : 0.0f);
             liquidShader.setFloatUniform("uLiquidMode", optical ? 1.0f : 0.0f);
             liquidShader.setFloatUniform("uCrystalSurface", crystalSurface ? 1.0f : 0.0f);
             liquidShader.setFloatUniform("uSurfaceLight", isLightGlass() ? 1.0f : 0.0f);
-            liquidShader.setFloatUniform("uInteriorDim", interiorDimForStyle(activeGlassStyle));
+            liquidShader.setFloatUniform("uInteriorDim", effectiveInteriorDim);
             liquidShader.setFloatUniform("uRimTint", rimR, rimG, rimB);
+            liquidShader.setFloatUniform("uTintTop",
+                    ((cachedTintTopArgb >> 16) & 0xFF) / 255f,
+                    ((cachedTintTopArgb >> 8) & 0xFF) / 255f,
+                    (cachedTintTopArgb & 0xFF) / 255f,
+                    ((cachedTintTopArgb >>> 24) & 0xFF) / 255f);
+            liquidShader.setFloatUniform("uTintBot",
+                    ((cachedTintBotArgb >> 16) & 0xFF) / 255f,
+                    ((cachedTintBotArgb >> 8) & 0xFF) / 255f,
+                    (cachedTintBotArgb & 0xFF) / 255f,
+                    ((cachedTintBotArgb >>> 24) & 0xFF) / 255f);
+            liquidShader.setFloatUniform("uFrostedInterior", effectiveBlurAmt);
             liquidShader.setFloatUniform("uWobble", 0.0f);
             liquidShader.setFloatUniform("uPhase", 0.0f);
 
@@ -4207,7 +4740,7 @@ final class GlassKit {
             int h = b.height();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()
                     && w > 0 && h > 0 && w <= 4096 && h <= 4096) {
-                int bgVer = resolvedBg != null ? resolvedBg.version : -1;
+                long bgKey = resolvedBg != null ? resolvedBg.shaderStateKey() : -1L;
                 int txKey = 0, tyKey = 0, sxKey = 1000, syKey = 1000;
                 if (host != null && resolvedBg != null) {
                     computeScreenTransform(host, resolvedBg, transformOut);
@@ -4224,7 +4757,7 @@ final class GlassKit {
                 prevFrameSy = syKey;
 
                 if (settled) {
-                    boolean isNestedOverSharp = resolvedBg != null && resolvedBg == nestedBackdrop && !nestedMenuBlurEnabled;
+                    boolean isNestedOverSharp = resolvedBg != null && isNestedBackdrop(resolvedBg) && !nestedMenuBlurEnabled;
                     int radKey = Math.round(rad * 4f);
                     int seedKey = effectivePanelSeed(this.seedRgb);
                     int stateBits = (activeGlassStyle & 0xF)
@@ -4240,7 +4773,7 @@ final class GlassKit {
                             | ((liquidAlpha & 0xFF) << 20);
                     boolean hit = cacheNodeReady && panelCacheNode != null
                             && panelCacheNode.hasDisplayList()
-                            && w == cacheW && h == cacheH && radKey == cacheRadKey && bgVer == cacheBgVer
+                            && w == cacheW && h == cacheH && radKey == cacheRadKey && bgKey == cacheBgKey
                             && txKey == cacheTx && tyKey == cacheTy && sxKey == cacheSx && syKey == cacheSy
                             && stateBits == cacheStateBits && seedKey == cacheSeed;
                     if (!hit) {
@@ -4256,7 +4789,7 @@ final class GlassKit {
                         cacheW = w;
                         cacheH = h;
                         cacheRadKey = radKey;
-                        cacheBgVer = bgVer;
+                        cacheBgKey = bgKey;
                         cacheTx = txKey;
                         cacheTy = tyKey;
                         cacheSx = sxKey;
@@ -4279,44 +4812,86 @@ final class GlassKit {
             drawDirect(canvas, rect, rad, host, resolvedBg);
         }
 
+        private ColorFilter blurFilterForStyle(int style, int opacity) {
+            if (style == lastBlurFilterStyle && opacity == lastBlurFilterOpacity) return cachedBlurFilter;
+            lastBlurFilterStyle = style;
+            lastBlurFilterOpacity = opacity;
+            cachedBlurFilter = createBackdropFilter(style, opacity);
+            return cachedBlurFilter;
+        }
+
         private void drawDirect(Canvas canvas, RectF drawRect, float rad, View host, RefractionBackdrop resolvedBg) {
             // Unified with Launcher: respect glassFrostedFillEnabled, global glassOpacity (30..100%),
-            // liquidOpticsEnabled (zero-AGSL 0.1ms blur blit in basic mode), and sharpCornersEnabled!
+            // liquidOpticsEnabled, and sharpCornersEnabled! Dedicated per-panel BitmapShader draws the
+            // interior (~1.5 ms vs ~22 ms AGSL) while full AGSL prism optics shade the curved bezel rim below.
             boolean frostedFill = glassFrostedFillEnabled;
-            boolean isNestedOverSharp = resolvedBg != null && resolvedBg == nestedBackdrop && !nestedMenuBlurEnabled;
-            boolean needInteriorBlur = frostedFill && (overSharpBackdrop || isNestedOverSharp);
+            boolean isNestedOverSharp = resolvedBg != null && isNestedBackdrop(resolvedBg) && !nestedMenuBlurEnabled;
+            boolean overExternalApp = resolvedBg != null && !resolvedBg.overHome;
+            boolean needInteriorBlur = frostedFill;
             boolean drewInteriorBlur = false;
-            if (needInteriorBlur) {
-                drewInteriorBlur = drawLiquidGlass(canvas, drawRect, rad, true);
-                if (!drewInteriorBlur && host != null && resolvedBg != null && !resolvedBg.blur.isRecycled()) {
-                    computeScreenTransform(host, resolvedBg, transformOut);
-                    float sx = resolvedBg.screenW / (float) Math.max(1, resolvedBg.blur.getWidth());
-                    float sy = resolvedBg.screenH / (float) Math.max(1, resolvedBg.blur.getHeight());
-                    basicBlurMatrix.reset();
-                    basicBlurMatrix.setScale(sx / Math.max(0.05f, transformOut[2]), sy / Math.max(0.05f, transformOut[3]));
-                    basicBlurMatrix.postTranslate(-transformOut[0] / Math.max(0.05f, transformOut[2]),
-                            -transformOut[1] / Math.max(0.05f, transformOut[3]));
-                    resolvedBg.blurShader.setLocalMatrix(basicBlurMatrix);
-                    basicBlurPaint.setShader(resolvedBg.blurShader);
-                    int bAlpha = Math.round(backdropAlphaForOpacity(glassOpacity) * (liquidAlpha / 255f));
-                    basicBlurPaint.setAlpha(Math.max(0, Math.min(255, bAlpha)));
-                    canvas.drawRoundRect(drawRect, rad, rad, basicBlurPaint);
-                    basicBlurMatrix.reset();
-                    basicBlurMatrix.setScale(sx, sy);
-                    resolvedBg.blurShader.setLocalMatrix(basicBlurMatrix);
-                    drewInteriorBlur = true;
+            float interiorBlurRatio = 0f;
+            if (needInteriorBlur && host != null && resolvedBg != null && !resolvedBg.blur.isRecycled()) {
+                if (localBlurBmp != resolvedBg.blur || localBlurShader == null) {
+                    localBlurBmp = resolvedBg.blur;
+                    localBlurShader = new BitmapShader(resolvedBg.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        localBlurShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                    }
+                    basicBlurPaint.setShader(localBlurShader);
                 }
+                computeScreenTransform(host, resolvedBg, transformOut);
+                float sx = resolvedBg.screenW / (float) Math.max(1, resolvedBg.blur.getWidth());
+                float sy = resolvedBg.screenH / (float) Math.max(1, resolvedBg.blur.getHeight());
+                float invSx = 1f / Math.max(0.05f, transformOut[2]);
+                float invSy = 1f / Math.max(0.05f, transformOut[3]);
+                basicBlurMatrix.reset();
+                basicBlurMatrix.setScale(sx, sy);
+                resolvedBg.applyMotionPost(basicBlurMatrix, resolvedBg.screenW, resolvedBg.screenH);
+                basicBlurMatrix.postTranslate(-transformOut[0], -transformOut[1]);
+                basicBlurMatrix.postScale(invSx, invSy);
+                localBlurShader.setLocalMatrix(basicBlurMatrix);
+                basicBlurPaint.setColorFilter(liquidOpticsEnabled ? blurFilterForStyle(activeGlassStyle, glassOpacity) : null);
+                basicBlurPaint.setAlpha(Math.max(0, Math.min(255, liquidAlpha)));
+                canvas.drawRoundRect(drawRect, rad, rad, basicBlurPaint);
+                boolean nestedOrExternal = isNestedBackdrop(resolvedBg) || overExternalApp;
+                int sharpCrystalAlpha = liquidOpticsEnabled
+                        ? panelInteriorSharpAlpha(activeGlassStyle, glassOpacity, nestedOrExternal) : 0;
+                if (sharpCrystalAlpha > 0 && !resolvedBg.sharp.isRecycled()) {
+                    if (localSharpBmp != resolvedBg.sharp || localSharpShader == null) {
+                        localSharpBmp = resolvedBg.sharp;
+                        localSharpShader = new BitmapShader(resolvedBg.sharp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            localSharpShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                        }
+                        crystalSharpPaint.setShader(localSharpShader);
+                    }
+                    float ssx = resolvedBg.screenW / (float) Math.max(1, resolvedBg.sharp.getWidth());
+                    float ssy = resolvedBg.screenH / (float) Math.max(1, resolvedBg.sharp.getHeight());
+                    crystalSharpMatrix.reset();
+                    crystalSharpMatrix.setScale(ssx, ssy);
+                    resolvedBg.applyMotionPost(crystalSharpMatrix, resolvedBg.screenW, resolvedBg.screenH);
+                    crystalSharpMatrix.postTranslate(-transformOut[0], -transformOut[1]);
+                    crystalSharpMatrix.postScale(invSx, invSy);
+                    localSharpShader.setLocalMatrix(crystalSharpMatrix);
+                    crystalSharpPaint.setColorFilter(blurFilterForStyle(activeGlassStyle, glassOpacity));
+                    crystalSharpPaint.setAlpha(Math.max(0, Math.min(255, Math.round(sharpCrystalAlpha * (liquidAlpha / 255f)))));
+                    canvas.drawRoundRect(drawRect, rad, rad, crystalSharpPaint);
+                    interiorBlurRatio = 1.0f - (sharpCrystalAlpha / 255f);
+                } else {
+                    interiorBlurRatio = 1.0f;
+                }
+                drewInteriorBlur = true;
             }
 
             // Layer 1: Unified Material 3 Expressive translucent/solid glass body (clean uniform vertical gradient).
-            int fillMode = (smoked || !frostedFill || (!liquidOpticsEnabled && !drewInteriorBlur)
+            int fillMode = (smoked || (!liquidOpticsEnabled && !drewInteriorBlur)
                     || (needInteriorBlur && !drewInteriorBlur))
-                    ? 2 : ((richInteriorTint || isNestedOverSharp) ? 1 : 0);
+                    ? 2 : ((richInteriorTint || isNestedOverSharp || (!frostedFill && overSharpBackdrop)) ? 1 : 0);
             ensureShaders(drawRect, fillMode);
             canvas.drawRoundRect(drawRect, rad, rad, fillPaint);
 
             // Layer 2: Real-time Liquid Glass rim refraction + chromatic dispersion + Fresnel specular!
-            if (drawLiquidGlass(canvas, drawRect, rad, false)) return;
+            if (drawLiquidGlass(canvas, drawRect, rad, false, drewInteriorBlur, interiorBlurRatio)) return;
 
             float halfOuter = outerShadowBorder.getStrokeWidth() * 0.5f;
             insetRect.set(drawRect.left + halfOuter, drawRect.top + halfOuter, drawRect.right - halfOuter, drawRect.bottom - halfOuter);
@@ -4424,6 +4999,7 @@ final class GlassKit {
 
         private void onFocusChanged(View oldF, View newF) {
             if (newF != null && newF != glass && isDescendantOf(newF, scope)) {
+                noteAddonInteraction();
                 moveTo(newF, true);
             } else if (newF == null || !isDescendantOf(newF, scope)) {
                 hide();
@@ -4432,6 +5008,7 @@ final class GlassKit {
 
         private void onScrollChanged() {
             if (shown && currentTarget != null && currentTarget.isAttachedToWindow()) {
+                noteAddonInteraction();
                 snapForScroll(currentTarget);
             }
         }
@@ -5259,8 +5836,7 @@ final class GlassKit {
 
     private static int[] solidOrClearSurfaceColors(int style, int seedRgb, int opacityPercent) {
         int[] base = panelGlassColors(style, seedRgb, true, false);
-        int clamped = Math.max(30, Math.min(100, opacityPercent));
-        float t = (clamped - 30f) / 70f;
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
         int minTop, maxTop, spread;
         switch (style) {
             case STYLE_LIQUID_CLEAR: minTop = 0x16; maxTop = 0x4E; spread = 0x0A; break;
@@ -5271,9 +5847,19 @@ final class GlassKit {
             case STYLE_OBSIDIAN:
             default:                 minTop = 0x60; maxTop = 0xF0; spread = 0x0C; break;
         }
-        int topA = Math.round(minTop + t * (maxTop - minTop));
-        int midA = topA + (spread / 2);
-        int botA = topA + spread;
+        int topA;
+        int effSpread;
+        if (clamped <= 30) {
+            float k = clamped / 30f;
+            topA = Math.round(minTop * k);
+            effSpread = Math.round(spread * k);
+        } else {
+            float t = (clamped - 30f) / 70f;
+            topA = Math.round(minTop + t * (maxTop - minTop));
+            effSpread = spread;
+        }
+        int midA = topA + (effSpread / 2);
+        int botA = topA + effSpread;
         return new int[]{
                 (Math.min(255, topA) << 24) | (base[0] & 0x00FFFFFF),
                 (Math.min(255, midA) << 24) | (base[1] & 0x00FFFFFF),
@@ -5281,31 +5867,128 @@ final class GlassKit {
         };
     }
 
+    private static int[] modalTranslucentSurfaceColors(int style, int seedRgb, int opacityPercent, boolean overSharpUi) {
+        int[] base = panelGlassColors(style, seedRgb, true, false);
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        int minTop, maxTop, spread;
+        switch (style) {
+            case STYLE_LIQUID_CLEAR: minTop = 0x16; maxTop = 0x74; spread = 0x0C; break;
+            case STYLE_CLEAR:        minTop = 0x24; maxTop = 0x8A; spread = 0x10; break;
+            case STYLE_TONAL:        minTop = 0x3C; maxTop = 0xC4; spread = 0x12; break;
+            case STYLE_CHROMATIC:    minTop = 0x44; maxTop = 0xCC; spread = 0x12; break;
+            case STYLE_FROST:        minTop = 0x52; maxTop = 0xE2; spread = 0x10; break;
+            case STYLE_OBSIDIAN:
+            default:                 minTop = 0x58; maxTop = 0xEC; spread = 0x0C; break;
+        }
+        int topA;
+        int effSpread;
+        int boost;
+        if (clamped <= 30) {
+            float k = clamped / 30f;
+            topA = Math.round(minTop * k);
+            effSpread = Math.round(spread * k);
+            boost = overSharpUi ? Math.round(0x16 * k) : 0;
+        } else {
+            float t = (clamped - 30f) / 70f;
+            topA = Math.round(minTop + t * (maxTop - minTop));
+            effSpread = spread;
+            boost = overSharpUi ? 0x16 : 0;
+        }
+        topA = Math.min(0xE8, topA + boost);
+        int midA = Math.min(0xEC, topA + (effSpread / 2));
+        int botA = Math.min(0xF0, topA + effSpread);
+        return new int[]{
+                (topA << 24) | (base[0] & 0x00FFFFFF),
+                (midA << 24) | (base[1] & 0x00FFFFFF),
+                (botA << 24) | (base[2] & 0x00FFFFFF)
+        };
+    }
+
     private static int[] panelGlassColorsForOpacity(int style, int seedRgb, boolean smoked,
                                                     boolean frostedOverSharp, int opacityPercent, boolean frostedFill) {
         if (!frostedFill) {
-            return solidOrClearSurfaceColors(style, seedRgb, opacityPercent);
+            return modalTranslucentSurfaceColors(style, seedRgb, opacityPercent, frostedOverSharp);
         }
         int[] base = panelGlassColors(style, seedRgb, smoked, frostedOverSharp);
-        int clamped = Math.max(30, Math.min(100, opacityPercent));
-        float scale = clamped <= 70
-                ? (0.45f + 0.50f * ((clamped - 30f) / 40f))
-                : (0.95f + 0.33f * ((clamped - 70f) / 30f));
-        int maxA = style == STYLE_LIQUID_CLEAR ? 0x4C
-                : (style == STYLE_CLEAR ? 0x78 : (clamped >= 100 ? 0xF0 : 0xE6));
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        if (style == STYLE_LIQUID_CLEAR || style == STYLE_CLEAR) {
+            int minA;
+            int maxA;
+            if (style == STYLE_LIQUID_CLEAR) {
+                minA = smoked ? 0x26 : 0x12;
+                maxA = smoked ? 0x94 : (frostedOverSharp ? 0x7A : 0x66);
+            } else {
+                minA = smoked ? 0x38 : 0x1C;
+                maxA = smoked ? 0xAC : (frostedOverSharp ? 0x92 : 0x7E);
+            }
+            int spread = style == STYLE_LIQUID_CLEAR ? 0x0E : 0x12;
+            int topA;
+            int effSpread;
+            if (clamped <= 30) {
+                float k = clamped / 30f;
+                topA = Math.round(minA * k);
+                effSpread = Math.round(spread * k);
+            } else {
+                float t = (clamped - 30f) / 70f;
+                float curve = t * t * 0.35f + t * 0.65f;
+                topA = Math.round(minA + curve * (maxA - minA));
+                effSpread = spread;
+            }
+            int midA = Math.min(0xE8, topA + effSpread / 2);
+            int botA = Math.min(0xEC, topA + effSpread);
+            return new int[]{
+                    (topA << 24) | (base[0] & 0x00FFFFFF),
+                    (midA << 24) | (base[1] & 0x00FFFFFF),
+                    (botA << 24) | (base[2] & 0x00FFFFFF)
+            };
+        }
+        float scale = clamped <= 30
+                ? (0.45f * (clamped / 30f))
+                : (clamped <= 70
+                    ? (0.45f + 0.50f * ((clamped - 30f) / 40f))
+                    : (0.95f + 0.33f * ((clamped - 70f) / 30f)));
+        int maxA = clamped >= 100 ? 0xF0 : 0xE6;
         int[] out = new int[base.length];
         for (int i = 0; i < base.length; i++) {
             int a = (base[i] >>> 24) & 0xFF;
-            int scaledA = Math.max(10, Math.min(maxA, Math.round(a * scale)));
+            int scaledA = clamped == 0 ? 0 : Math.max(1, Math.min(maxA, Math.round(a * scale)));
             out[i] = (scaledA << 24) | (base[i] & 0x00FFFFFF);
         }
         return out;
     }
 
     private static int backdropAlphaForOpacity(int opacityPercent) {
-        int clamped = Math.max(30, Math.min(100, opacityPercent));
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        if (clamped <= 30) {
+            return Math.max(0, Math.round(115f * (clamped / 30f)));
+        }
         float t = (clamped - 30f) / 70f;
         return Math.max(96, Math.min(255, Math.round(115f + 140f * t)));
+    }
+
+    private static int panelInteriorSharpAlpha(int style, int opacityPercent, boolean nestedOverSharp) {
+        int clamped = Math.max(0, Math.min(100, opacityPercent));
+        int alpha;
+        if (style == STYLE_LIQUID_CLEAR) {
+            if (clamped <= 30) {
+                alpha = Math.round(255f - 29f * (clamped / 30f));
+            } else {
+                float airy = 1f - ((clamped - 30f) / 70f);
+                alpha = Math.round(52f + 174f * airy);
+            }
+            if (nestedOverSharp) alpha = Math.round(alpha * (clamped == 0 ? 0.70f : 0.50f));
+        } else if (style == STYLE_CLEAR) {
+            if (clamped <= 30) {
+                alpha = Math.round(235f - 63f * (clamped / 30f));
+            } else {
+                float airy = 1f - ((clamped - 30f) / 70f);
+                alpha = Math.round(30f + 142f * airy);
+            }
+            if (nestedOverSharp) alpha = Math.round(alpha * (clamped == 0 ? 0.65f : 0.50f));
+        } else {
+            return 0;
+        }
+        return Math.max(0, Math.min(255, alpha));
     }
 
     private static int[] innerSurfaceColors(int style, int seedRgb, boolean focused) {

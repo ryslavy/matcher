@@ -144,6 +144,9 @@ final class FocusRingController {
     private void onGlobalFocusChanged(View oldF, View newF) {
         if (suppressed) return;
         if (newF != null && newF != glass && isDescendantOf(newF, scope)) {
+            if (shown && oldF != newF) {
+                ExpressiveGlass.noteModalInteraction();
+            }
             if (isIgnoredContainer(newF, scope)) {
                 hide();
                 return;
@@ -167,6 +170,7 @@ final class FocusRingController {
     private void onScrollChanged() {
         if (suppressed) return;
         if (shown && currentTarget != null && currentTarget.isAttachedToWindow()) {
+            ExpressiveGlass.noteModalInteraction();
             snapForScroll(currentTarget);
         }
     }
@@ -322,7 +326,7 @@ final class FocusRingController {
             if (reducedMotion || !enabled) {
                 Motion.reduce(s);
             } else {
-                s.setSpring(new SpringForce().setStiffness(310f).setDampingRatio(0.68f));
+                Motion.configureSpring(s, 310f, 0.68f);
             }
         }
         refreshStyle();

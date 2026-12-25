@@ -71,6 +71,14 @@ final class DockOverflowIndicatorView extends View {
     private int currentAccentColor = 0xFF38BDF8;
     private int targetAccentColor = 0xFF38BDF8;
     private boolean rtl;
+    private boolean reducedMotion;
+    @Nullable
+    private LinearGradient cachedThumbGrad;
+    private float cachedGradLeft = Float.NaN;
+    private float cachedGradRight = Float.NaN;
+    private int cachedGradLCol;
+    private int cachedGradMCol;
+    private int cachedGradRCol;
 
     @Nullable
     private ChevronClickListener chevronClickListener;
@@ -101,6 +109,10 @@ final class DockOverflowIndicatorView extends View {
         this.rtl = rtl;
     }
 
+    void setReducedMotion(boolean reduced) {
+        this.reducedMotion = reduced;
+    }
+
     void setChevronClickListener(@Nullable ChevronClickListener listener) {
         this.chevronClickListener = listener;
     }
@@ -112,8 +124,9 @@ final class DockOverflowIndicatorView extends View {
         if (next == targetAccentColor) return;
         targetAccentColor = next;
         if (colorAnim != null) colorAnim.cancel();
-        if (visibilityAlpha <= 0.01f) {
+        if (visibilityAlpha <= 0.01f || reducedMotion) {
             currentAccentColor = next;
+            if (visibilityAlpha > 0.01f) invalidate();
             return;
         }
         int start = currentAccentColor;
@@ -186,8 +199,13 @@ final class DockOverflowIndicatorView extends View {
     private void wakeAndPulse() {
         handler.removeCallbacks(hideAfterIdle);
         handler.postDelayed(hideAfterIdle, IDLE_HIDE_DELAY_MS);
-        animateVisibility(1f, SHOW_MS);
+        animateVisibility(1f, reducedMotion ? 0L : SHOW_MS);
         if (pulseAnim != null) pulseAnim.cancel();
+        if (reducedMotion) {
+            pulseEnergy = 0f;
+            invalidate();
+            return;
+        }
         pulseEnergy = 1f;
         pulseAnim = ValueAnimator.ofFloat(1f, 0f);
         pulseAnim.setDuration(280L);
@@ -201,13 +219,13 @@ final class DockOverflowIndicatorView extends View {
     }
 
     private void animateVisibility(float target, long durationMs) {
-        if (Math.abs(visibilityAlpha - target) < 0.01f) {
+        if (visAnim != null) visAnim.cancel();
+        if (reducedMotion || durationMs <= 0L || Math.abs(visibilityAlpha - target) < 0.01f) {
             visibilityAlpha = target;
             if (target == 0f) activeDirection = 0;
             invalidate();
             return;
         }
-        if (visAnim != null) visAnim.cancel();
         float start = visibilityAlpha;
         visAnim = ValueAnimator.ofFloat(start, target);
         visAnim.setDuration(durationMs);
@@ -361,9 +379,22 @@ final class DockOverflowIndicatorView extends View {
         if (activeDirection != 0) {
             int leftCol = activeDirection < 0 ? leadCol : trailCol;
             int rightCol = activeDirection > 0 ? leadCol : trailCol;
-            thumbPaint.setShader(new LinearGradient(tLeft, 0f, tRight, 0f,
-                    new int[]{leftCol, midCol, rightCol},
-                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+            if (cachedThumbGrad == null
+                    || Math.abs(cachedGradLeft - tLeft) > 0.5f
+                    || Math.abs(cachedGradRight - tRight) > 0.5f
+                    || cachedGradLCol != leftCol
+                    || cachedGradMCol != midCol
+                    || cachedGradRCol != rightCol) {
+                cachedThumbGrad = new LinearGradient(tLeft, 0f, tRight, 0f,
+                        new int[]{leftCol, midCol, rightCol},
+                        new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
+                cachedGradLeft = tLeft;
+                cachedGradRight = tRight;
+                cachedGradLCol = leftCol;
+                cachedGradMCol = midCol;
+                cachedGradRCol = rightCol;
+            }
+            thumbPaint.setShader(cachedThumbGrad);
         } else {
             thumbPaint.setShader(null);
             thumbPaint.setColor(midCol);

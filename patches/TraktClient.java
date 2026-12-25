@@ -45,8 +45,18 @@ final class TraktClient {
     }
 
     private static volatile boolean signingIn;
+    private static volatile Thread signInThread;
+    private static final java.util.concurrent.atomic.AtomicInteger signInGen = new java.util.concurrent.atomic.AtomicInteger();
 
     private TraktClient() { }
+
+    static void cancelDeviceSignIn() {
+        signInGen.incrementAndGet();
+        signingIn = false;
+        Thread t = signInThread;
+        signInThread = null;
+        if (t != null) t.interrupt();
+    }
 
     static boolean hasClientId(Context ctx) {
         return !FeaturePrefs.traktClientId(ctx).isEmpty();
@@ -75,12 +85,15 @@ final class TraktClient {
         if (signingIn) return;
         final String clientId = FeaturePrefs.traktClientId(ctx);
         if (clientId.isEmpty()) {
-            listener.onError("Nejprve zadejte Trakt Client ID přes QR nastavení.");
+            listener.onError("Enter Trakt Client ID via Phone QR Setup first.");
             return;
         }
         signingIn = true;
+        final int gen = signInGen.incrementAndGet();
+        final java.lang.ref.WeakReference<DeviceSignInListener> listenerRef =
+                new java.lang.ref.WeakReference<>(listener);
         final Context app = ctx.getApplicationContext();
-        new Thread(() -> {
+        Thread t = new Thread(() -> {
             try {
                 byte[] rnd = new byte[48];
                 new SecureRandom().nextBytes(rnd);
@@ -100,10 +113,13 @@ final class TraktClient {
                 String deviceCode = start.getString("device_code");
                 long intervalMs = Math.max(5L, start.optLong("interval", 5L)) * 1000L;
                 long expiresAt = System.currentTimeMillis() + start.optLong("expires_in", 600L) * 1000L;
-                listener.onCodeReady(verifyUrl, userCode);
+                DeviceSignInListener cb = listenerRef.get();
+                if (cb == null || gen != signInGen.get()) return;
+                cb.onCodeReady(verifyUrl, userCode);
 
-                while (System.currentTimeMillis() < expiresAt) {
+                while (System.currentTimeMillis() < expiresAt && gen == signInGen.get() && !Thread.currentThread().isInterrupted()) {
                     Thread.sleep(intervalMs);
+                    if (gen != signInGen.get() || listenerRef.get() == null) return;
                     JSONObject poll = new JSONObject()
                             .put("code", deviceCode)
                             .put("client_id", clientId)
@@ -113,7 +129,10 @@ final class TraktClient {
                         JSONObject tok = new JSONObject(r.body);
                         saveTokenResponse(app, tok);
                         String user = fetchUsername(clientId, tok.optString("access_token", ""));
-                        listener.onSuccess(user.isEmpty() ? "Trakt" : user);
+                        DeviceSignInListener okCb = listenerRef.get();
+                        if (okCb != null && gen == signInGen.get()) {
+                            okCb.onSuccess(user.isEmpty() ? "Trakt" : user);
+                        }
                         return;
                     }
                     if (r.code == 400) continue;
@@ -122,20 +141,33 @@ final class TraktClient {
                         continue;
                     }
                     if (r.code == 418) {
-                        listener.onError("Přihlášení bylo na Trakt odmítnuto.");
+                        DeviceSignInListener errCb = listenerRef.get();
+                        if (errCb != null && gen == signInGen.get()) errCb.onError("Trakt authorization denied.");
                         return;
                     }
                     if (r.code == 410) break;
                     throw new IOException("Trakt HTTP " + r.code);
                 }
-                listener.onError("Platnost kódu vypršela.");
+                DeviceSignInListener expCb = listenerRef.get();
+                if (expCb != null && gen == signInGen.get()) expCb.onError("Trakt code expired.");
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
             } catch (Exception e) {
                 Log.w(TAG, "Trakt sign-in error", e);
-                listener.onError("Chyba Trakt: " + e.getMessage());
+                DeviceSignInListener errCb = listenerRef.get();
+                if (errCb != null && gen == signInGen.get()) {
+                    errCb.onError("Trakt error: " + e.getMessage());
+                }
             } finally {
-                signingIn = false;
+                if (gen == signInGen.get()) {
+                    signingIn = false;
+                    signInThread = null;
+                }
             }
-        }, "trakt-signin").start();
+        }, "trakt-signin");
+        signInThread = t;
+        t.setDaemon(true);
+        t.start();
     }
 
     /** Loads watched IDs and watchlist TMDB keys off the main thread. Returns empty data if not signed in. */
@@ -215,10 +247,15 @@ final class TraktClient {
     private static void saveTokenResponse(Context ctx, JSONObject tok) {
         long createdSec = tok.optLong("created_at", System.currentTimeMillis() / 1000L);
         long expiresInSec = tok.optLong("expires_in", 86400L);
+        String newAccess = tok.isNull("access_token") ? "" : tok.optString("access_token", "");
+        String newRefresh = tok.isNull("refresh_token") ? "" : tok.optString("refresh_token", "");
+        if (newRefresh.isEmpty()) {
+            newRefresh = FeaturePrefs.traktRefreshToken(ctx);
+        }
         FeaturePrefs.saveTraktTokens(
                 ctx,
-                tok.optString("access_token", ""),
-                tok.optString("refresh_token", ""),
+                newAccess,
+                newRefresh,
                 (createdSec + expiresInSec) * 1000L);
     }
 

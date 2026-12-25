@@ -108,7 +108,11 @@ public class MainActivity extends Activity {
         f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
         f.addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
         f.addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
-        registerReceiver(changes, f);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(changes, f, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(changes, f);
+        }
         if (allowed() && adapter != null && a2dp == null && !proxyRequested) {
             proxyRequested = true;
             adapter.getProfileProxy(getApplicationContext(), new BluetoothProfile.ServiceListener() {

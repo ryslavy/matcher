@@ -180,16 +180,22 @@ public class ExpressiveGlassTest {
                     ((f[0] >>> 24) & 0xFF) > ((r[0] >>> 24) & 0xFF));
             assertEquals(3, ExpressiveGlass.dockGlassColors(s, warmSeed).length);
             assertEquals(3, ExpressiveGlass.folderPocketColors(s, warmSeed).length);
-            // Dock opacity (30%..100%) scales Liquid Glass tint monotonically across every style.
+            // Dock opacity (0%..100%) scales Liquid Glass tint monotonically across every style.
+            int a0 = (ExpressiveGlass.dockGlassColors(s, warmSeed, 0)[1] >>> 24) & 0xFF;
+            int a15 = (ExpressiveGlass.dockGlassColors(s, warmSeed, 15)[1] >>> 24) & 0xFF;
             int a30 = (ExpressiveGlass.dockGlassColors(s, warmSeed, 30)[1] >>> 24) & 0xFF;
             int a50 = (ExpressiveGlass.dockGlassColors(s, warmSeed, 50)[1] >>> 24) & 0xFF;
             int a70 = (ExpressiveGlass.dockGlassColors(s, warmSeed, 70)[1] >>> 24) & 0xFF;
             int a100 = (ExpressiveGlass.dockGlassColors(s, warmSeed, 100)[1] >>> 24) & 0xFF;
-            assertTrue("Dock tint alpha must grow monotonically 30<50<70<100 for style " + s,
-                    a30 < a50 && a50 < a70 && a70 < a100);
+            assertEquals("0% dock opacity yields pure zero-tint glass for style " + s, 0, a0);
+            assertTrue("Dock tint alpha must grow monotonically 0<15<30<50<70<100 for style " + s,
+                    a0 < a15 && a15 < a30 && a30 < a50 && a50 < a70 && a70 < a100);
         }
-        assertTrue("Dock blurred backdrop alpha grows monotonically 30<50<70<100",
-                ExpressiveGlass.dockBackdropAlpha(30) < ExpressiveGlass.dockBackdropAlpha(50)
+        assertEquals("0% dock backdrop alpha reaches 0", 0, ExpressiveGlass.dockBackdropAlpha(0));
+        assertTrue("Dock blurred backdrop alpha grows monotonically 0<15<30<50<70<100",
+                ExpressiveGlass.dockBackdropAlpha(0) < ExpressiveGlass.dockBackdropAlpha(15)
+                        && ExpressiveGlass.dockBackdropAlpha(15) < ExpressiveGlass.dockBackdropAlpha(30)
+                        && ExpressiveGlass.dockBackdropAlpha(30) < ExpressiveGlass.dockBackdropAlpha(50)
                         && ExpressiveGlass.dockBackdropAlpha(50) < ExpressiveGlass.dockBackdropAlpha(70)
                         && ExpressiveGlass.dockBackdropAlpha(70) < ExpressiveGlass.dockBackdropAlpha(100));
         int[] frostInner = ExpressiveGlass.innerSurfaceColors(ExpressiveGlass.STYLE_FROST, warmSeed, false);
@@ -479,15 +485,31 @@ public class ExpressiveGlassTest {
 
         int warmSeed = 0xD97228;
         for (int s = ExpressiveGlass.STYLE_TONAL; s <= ExpressiveGlass.STYLE_LIQUID_CLEAR; s++) {
+            int[] f0 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 0, true);
+            int[] f15 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 15, true);
             int[] f30 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 30, true);
             int[] f100 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 100, true);
-            assertTrue("Frosted panel alpha grows from 30% to 100% for style " + s,
-                    ((f100[1] >>> 24) & 0xFF) > ((f30[1] >>> 24) & 0xFF));
+            assertEquals("0% frosted panel tint alpha is zero for style " + s, 0, (f0[1] >>> 24) & 0xFF);
+            assertTrue("Frosted panel alpha grows 0 -> 15% -> 30% -> 100% for style " + s,
+                    ((f0[1] >>> 24) & 0xFF) < ((f15[1] >>> 24) & 0xFF)
+                            && ((f15[1] >>> 24) & 0xFF) < ((f30[1] >>> 24) & 0xFF)
+                            && ((f30[1] >>> 24) & 0xFF) < ((f100[1] >>> 24) & 0xFF));
+            int[] c0 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 0, false);
             int[] c30 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 30, false);
             int[] c100 = ExpressiveGlass.panelGlassColorsForOpacity(s, warmSeed, false, false, 100, false);
-            assertTrue("Clean-fill panel alpha grows from 30% to 100% for style " + s,
-                    ((c100[1] >>> 24) & 0xFF) > ((c30[1] >>> 24) & 0xFF));
+            assertEquals("0% clean-fill panel tint alpha is zero for style " + s, 0, (c0[1] >>> 24) & 0xFF);
+            assertTrue("Clean-fill panel alpha grows 0 -> 30% -> 100% for style " + s,
+                    ((c0[1] >>> 24) & 0xFF) < ((c30[1] >>> 24) & 0xFF)
+                            && ((c30[1] >>> 24) & 0xFF) < ((c100[1] >>> 24) & 0xFF));
         }
+        assertEquals("0% Obsidian relaxes interiorDim to neutral 1.0",
+                1.0f, ExpressiveGlass.interiorDimForStyle(ExpressiveGlass.STYLE_OBSIDIAN, 0), 0.001f);
+        assertEquals("30% Obsidian preserves full interiorDim 0.42",
+                0.42f, ExpressiveGlass.interiorDimForStyle(ExpressiveGlass.STYLE_OBSIDIAN, 30), 0.001f);
+        assertEquals("0% Frost relaxes white lift scale to 0.0",
+                0.0f, ExpressiveGlass.interiorDimForStyle(ExpressiveGlass.STYLE_FROST, 0), 0.001f);
+        assertEquals("30% Frost preserves full white lift scale 1.0",
+                1.0f, ExpressiveGlass.interiorDimForStyle(ExpressiveGlass.STYLE_FROST, 30), 0.001f);
     }
 
     @Test
@@ -536,5 +558,108 @@ public class ExpressiveGlassTest {
         assertEquals(s0Blur + plane, s1Sharp);
         assertEquals(s1Sharp + plane, s1Blur);
         assertEquals(total, s1Blur + plane);
+    }
+
+    @Test
+    public void liquidGlass2OpaqueLensShaderEliminatesGhostingAndFusesTint() {
+        String agsl = ExpressiveGlass.LIQUID_GLASS_PANEL_AGSL;
+        assertTrue("Shader declares vertical gradient uTintTop", agsl.contains("uniform float4 uTintTop;"));
+        assertTrue("Shader declares vertical gradient uTintBot", agsl.contains("uniform float4 uTintBot;"));
+        assertTrue("Shader declares uFrostedInterior uniform", agsl.contains("uniform float uFrostedInterior;"));
+        assertTrue("Shader uses opaque lens replacement replaceW over curved zone to prevent uncurved bleed",
+                agsl.contains("float replaceW = 1.0 - smoothstep(0.78, 1.0, t);"));
+        assertTrue("Shader converges lens refraction tLens to 0 before replaceW feathers out",
+                agsl.contains("float tLens = clamp(t / 0.78, 0.0, 1.0);"));
+        assertTrue("Shader uses continuous lens-curve bevel thinning prismW without picture-frame step",
+                agsl.contains("float prismW =") && agsl.contains("float thinFactor =") && agsl.contains("half effTintA ="));
+        assertTrue("Shader does not artificially darken bright sky in bezel via hlTone",
+                !agsl.contains("hlTone"));
+        assertTrue("Shader avoids descending smoothstep edges (undefined on Mali-G310)",
+                !agsl.contains("smoothstep(1.0, 0.0"));
+        assertTrue("Shader clamps premul RGB <= outA", agsl.contains("half3(outA))"));
+    }
+
+    @Test
+    public void effectiveModalMotionHzRespectsOpticsAndLiveRefractionModes() {
+        boolean prevOptics = ExpressiveGlass.isHomeLiquidOpticsEnabled();
+        boolean prevLive = ExpressiveGlass.isLiveMotionRefractionEnabled();
+        int prevModal = ExpressiveGlass.refractModalHz();
+        int prevBasic = ExpressiveGlass.refractBasicHz();
+        try {
+            ExpressiveGlass.setRefractModalHz(30);
+            ExpressiveGlass.setRefractBasicHz(12);
+
+            ExpressiveGlass.setHomeLiquidOpticsEnabled(true);
+            ExpressiveGlass.setLiveMotionRefractionEnabled(true);
+            assertEquals(30, ExpressiveGlass.effectiveModalMotionHz());
+
+            ExpressiveGlass.setLiveMotionRefractionEnabled(false);
+            assertEquals(2, ExpressiveGlass.effectiveModalMotionHz());
+
+            ExpressiveGlass.setHomeLiquidOpticsEnabled(false);
+            ExpressiveGlass.setLiveMotionRefractionEnabled(true);
+            assertEquals(6, ExpressiveGlass.effectiveModalMotionHz());
+        } finally {
+            ExpressiveGlass.setHomeLiquidOpticsEnabled(prevOptics);
+            ExpressiveGlass.setLiveMotionRefractionEnabled(prevLive);
+            ExpressiveGlass.setRefractModalHz(prevModal);
+            ExpressiveGlass.setRefractBasicHz(prevBasic);
+        }
+    }
+
+    @Test
+    public void panelInteriorSharpAlphaPreservesCrystalClarityAndNestedReadability() {
+        int lc0 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_LIQUID_CLEAR, 0, false);
+        int lc30 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_LIQUID_CLEAR, 30, false);
+        int lc100 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_LIQUID_CLEAR, 100, false);
+        int lcNested100 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_LIQUID_CLEAR, 100, true);
+        int clear100 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_CLEAR, 100, false);
+        int tonal100 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_TONAL, 100, false);
+        int frost100 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_FROST, 100, false);
+        int obsidian100 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_OBSIDIAN, 100, false);
+
+        int lc70 = ExpressiveGlass.panelInteriorSharpAlpha(ExpressiveGlass.STYLE_LIQUID_CLEAR, 70, false);
+        assertEquals("0% Liquid Clear reaches 100% crystal sharp interior", 255, lc0);
+        assertTrue("Liquid Clear sweeps smoothly from 0% (255) -> 30% (>=210) -> 70% -> 100% (>=45)",
+                lc0 > lc30 && lc30 >= 210 && lc70 > lc100 && lc100 >= 45);
+        assertTrue("Nested Layer-3 / external app tones down sharp pass for crisp text readability",
+                lcNested100 > 0 && lcNested100 < lc100);
+        assertTrue("Clear adds gentler crystal clarity than Liquid Clear", clear100 > 0 && clear100 < lc100);
+        int[] lcClean30 = ExpressiveGlass.panelGlassColorsForOpacity(
+                ExpressiveGlass.STYLE_LIQUID_CLEAR, 0xD97228, false, true, 30, false);
+        int[] lcClean100 = ExpressiveGlass.panelGlassColorsForOpacity(
+                ExpressiveGlass.STYLE_LIQUID_CLEAR, 0xD97228, false, true, 100, false);
+        assertTrue("Liquid Clear with frosted fill OFF responds cleanly to opacity slider (30% airy -> 100% legible)",
+                ((lcClean30[0] >>> 24) & 0xFF) <= 0x38 && ((lcClean100[0] >>> 24) & 0xFF) >= 0x70);
+        assertEquals("Tonal stays pure frosted", 0, tonal100);
+        assertEquals("Frost stays pure frosted", 0, frost100);
+        assertEquals("Obsidian stays pure frosted", 0, obsidian100);
+    }
+
+    @Test
+    public void wantsCrispBackdropStaysTrueAcrossAllStylesAndBlurModes() {
+        boolean prevBlur = ExpressiveGlass.isHomeBackdropBlurEnabled();
+        int prevStyle = ExpressiveGlass.glassStyle();
+        try {
+            int[] styles = {
+                    ExpressiveGlass.STYLE_TONAL,
+                    ExpressiveGlass.STYLE_OBSIDIAN,
+                    ExpressiveGlass.STYLE_FROST,
+                    ExpressiveGlass.STYLE_CLEAR,
+                    ExpressiveGlass.STYLE_CHROMATIC,
+                    ExpressiveGlass.STYLE_LIQUID_CLEAR
+            };
+            for (boolean blur : new boolean[]{false, true}) {
+                ExpressiveGlass.setHomeBackdropBlurEnabled(blur);
+                for (int style : styles) {
+                    ExpressiveGlass.setGlassStyle(style);
+                    assertTrue("uSharp must stay crisp for Dock/Pills/Media Player optics across all styles",
+                            ExpressiveGlass.wantsCrispBackdrop());
+                }
+            }
+        } finally {
+            ExpressiveGlass.setHomeBackdropBlurEnabled(prevBlur);
+            ExpressiveGlass.setGlassStyle(prevStyle);
+        }
     }
 }

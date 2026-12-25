@@ -115,7 +115,7 @@ public final class LiquidClockView extends TextClock {
     private GlassMaps maps;
     private String requestedKey = "";
     private int generation;
-    private int boundBackdropVersion = -1;
+    private long boundBackdropKey = -1L;
     private int boundMapsHash = -1;
     private int lastSeed = -1;
     private float rimR = 1f, rimG = 1f, rimB = 1f;
@@ -159,7 +159,7 @@ public final class LiquidClockView extends TextClock {
             generation++;
             glassPaint.setShader(null);
             boundMapsHash = -1;
-            boundBackdropVersion = -1;
+            boundBackdropKey = -1L;
             GlassMaps old = maps;
             maps = null;
             if (old != null) postDelayed(old::recycle, 120L);
@@ -200,12 +200,10 @@ public final class LiquidClockView extends TextClock {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         generation++;
-        GlassMaps old = maps;
         maps = null;
         boundMapsHash = -1;
-        boundBackdropVersion = -1;
+        boundBackdropKey = -1L;
         glassPaint.setShader(null);
-        if (old != null) old.recycle();
     }
 
     @Nullable
@@ -214,7 +212,7 @@ public final class LiquidClockView extends TextClock {
         if (bg != null && !bg.sharp.isRecycled()) return bg;
         ExpressiveGlass.RefractionBackdrop wp = ExpressiveGlass.homeWallpaperRefraction();
         if (wp != null && !wp.sharp.isRecycled()) return wp;
-        return ExpressiveGlass.homeLiveRefraction();
+        return null;
     }
 
     private void ensureMapsAsync(String text) {
@@ -303,9 +301,10 @@ public final class LiquidClockView extends TextClock {
             lastSeed = seed;
         }
 
-        if (boundBackdropVersion != bg.version) {
+        long bgKey = bg.shaderStateKey();
+        if (boundBackdropKey != bgKey) {
             textShader.setInputShader("uBg", bg.sharpShader);
-            boundBackdropVersion = bg.version;
+            boundBackdropKey = bgKey;
         }
         int mapsHash = System.identityHashCode(g);
         if (boundMapsHash != mapsHash) {

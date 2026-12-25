@@ -98,7 +98,11 @@ public class DimService extends Service {
         f.addAction(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         f.addAction(Intent.ACTION_SCREEN_ON);
-        registerReceiver(clockReceiver, f);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(clockReceiver, f, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(clockReceiver, f);
+        }
     }
 
     @Override

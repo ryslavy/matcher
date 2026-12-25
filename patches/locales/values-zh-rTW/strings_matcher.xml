@@ -226,7 +226,7 @@
     <!-- 應用程式內遙控器按鍵學習與重新對應 -->
     <string name="rm_title">遙控器按鍵</string>
     <string name="rm_subtitle_ready">將任何遙控器按鍵對應至短按、連按兩下或長按動作</string>
-    <string name="rm_subtitle_need_a11y">請在電視設定開啟 無障礙設定 → 主畫面按鈕，以全域重新對應按鍵</string>
+    <string name="rm_subtitle_need_a11y">請在電視設定開啟 無障礙設定 → 主畫面鍵，以全域重新對應按鍵</string>
     <string name="rm_open_a11y">開啟電視無障礙設定</string>
     <string name="rm_open_a11y_sub">全域重新對應遙控器按鍵的必要權限</string>
     <string name="rm_learn_btn">學習遙控器按鍵</string>
@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">原生</string>
     <string name="fs_refract_hz_home_label">更新率 — 底部列與膠囊按鈕</string>
     <string name="fs_refract_hz_modals_label">更新率 — 視窗、選單與外掛</string>
+    <string name="fs_refract_hz_behind_label">更新率 — 選單後的底部列</string>
+    <string name="fs_refract_paused">已暫停</string>
     <string name="fs_refract_hz_basic_label">更新率 — 基礎模式（無光學）</string>
     <string name="fs_refract_reset">重設預設值</string>
     <string name="fs_default_screensaver">預設螢幕保護程式 (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">系統螢幕保護程式</string>
     <string name="fs_screensaver_mode_matcher">永遠使用 Matcher</string>
     <string name="fs_screensaver_selected_ok">已將螢幕保護程式設為 %1$s</string>
-    <string name="wallpaper_local_video">本機 / USB 影片</string>
+    <string name="wallpaper_local_video">本機與 USB 影片</string>
     <string name="wallpaper_local_video_next">下一個本機影片</string>
     <string name="fs_local_videos">本機與 USB 影片</string>
     <string name="fs_local_videos_browse">瀏覽</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">相片已儲存至本機相片 (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">此相片已經儲存</string>
     <string name="wallpaper_picsum_save_error">無法儲存相片</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">桌布動態縮放</string>
+    <string name="fs_media_delete_title">刪除檔案？</string>
+    <string name="fs_media_delete_body">從儲存空間永久刪除「%1$s」？</string>
+    <string name="fs_media_delete_btn">刪除</string>
+    <string name="fs_media_deleted_toast">已刪除檔案</string>
+    <string name="fs_media_delete_failed">無法刪除檔案（唯讀儲存空間）</string>
 </resources>

@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">Opprinnelig</string>
     <string name="fs_refract_hz_home_label">Oppdatering — Dock og knapper</string>
     <string name="fs_refract_hz_modals_label">Oppdatering — Vinduer og tillegg</string>
+    <string name="fs_refract_hz_behind_label">Oppdatering — Dock bak menyer</string>
+    <string name="fs_refract_paused">Satt på pause</string>
     <string name="fs_refract_hz_basic_label">Oppdatering — Grunnmodus (uten optikk)</string>
     <string name="fs_refract_reset">Tilbakestill</string>
     <string name="fs_default_screensaver">Standard skjermsparer (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">System-skjermsparer</string>
     <string name="fs_screensaver_mode_matcher">Alltid Matcher</string>
     <string name="fs_screensaver_selected_ok">Skjermsparer: %1$s</string>
-    <string name="wallpaper_local_video">Lokale / USB-videoer</string>
+    <string name="wallpaper_local_video">Lokale og USB-videoer</string>
     <string name="wallpaper_local_video_next">Neste lokale video</string>
     <string name="fs_local_videos">Lokale og USB-videoer</string>
     <string name="fs_local_videos_browse">Bla gjennom</string>
@@ -441,9 +443,9 @@
     <string name="library_sorted_newest">Sortert etter nyest installert</string>
     <string name="library_sorted_oldest">Sortert etter eldst installert</string>
     <string name="recents_grid_hint">Hold inne OK på en app for å lukke eller åpne info</string>
-    <string name="wallpaper_local_photo">Lokale &amp; USB-bilder</string>
+    <string name="wallpaper_local_photo">Lokale og USB-bilder</string>
     <string name="wallpaper_local_photo_next">Neste bilde</string>
-    <string name="fs_local_photos">Lokale &amp; USB-bilder</string>
+    <string name="fs_local_photos">Lokale og USB-bilder</string>
     <string name="fs_local_photos_desc">Bruk bilder fra TV-lagring, QR-opplasting eller USB-pinne som fast eller rullerende bakgrunn.</string>
     <string name="fs_local_photos_grant">Gi lagringstilgang for lokale &amp; USB-bilder</string>
     <string name="fs_local_photos_interval">Bytteintervall: %1$s</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">Bilde lagret i Lokale bilder (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Dette bildet er allerede lagret</string>
     <string name="wallpaper_picsum_save_error">Kunne ikke lagre bildet</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Bakgrunnsbevegelse</string>
+    <string name="fs_media_delete_title">Slette fil?</string>
+    <string name="fs_media_delete_body">Vil du slette «%1$s» permanent fra lagringen?</string>
+    <string name="fs_media_delete_btn">Slett</string>
+    <string name="fs_media_deleted_toast">Fil slettet</string>
+    <string name="fs_media_delete_failed">Kan ikke slette filen (skrivebeskyttet lagring)</string>
 </resources>

@@ -112,6 +112,12 @@ public class QuickActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         GlassKit.installQuickBarBackdropFromIntent(this, intent);
+        if (stepDotBgs != null) {
+            float r = GlassKit.effectiveRadiusPx(3f * density);
+            for (GradientDrawable bg : stepDotBgs) {
+                if (bg != null) bg.setCornerRadius(r);
+            }
+        }
         GlassKit.invalidateLiquidPanels(panel);
         show();
         resetIfClosing();

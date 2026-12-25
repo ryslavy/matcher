@@ -336,6 +336,8 @@
     <string name="fs_refract_res_native">Natywna</string>
     <string name="fs_refract_hz_home_label">Odświeżanie — Dock i przyciski</string>
     <string name="fs_refract_hz_modals_label">Odświeżanie — Okna i dodatki</string>
+    <string name="fs_refract_hz_behind_label">Odświeżanie — Dock za otwartymi oknami</string>
+    <string name="fs_refract_paused">Wstrzymano</string>
     <string name="fs_refract_hz_basic_label">Odświeżanie — Tryb podstawowy (bez optyki)</string>
     <string name="fs_refract_reset">Przywróć domyślne</string>
     <string name="fs_default_screensaver">Domyślny wygaszacz ekranu (Android TV)</string>
@@ -423,7 +425,7 @@
     <string name="fs_screensaver_mode_system">Wygaszacz systemowy</string>
     <string name="fs_screensaver_mode_matcher">Zawsze Matcher</string>
     <string name="fs_screensaver_selected_ok">Wygaszacz ustawiony na %1$s</string>
-    <string name="wallpaper_local_video">Wideo lokalne / USB</string>
+    <string name="wallpaper_local_video">Wideo lokalne i USB</string>
     <string name="wallpaper_local_video_next">Następne wideo lokalne</string>
     <string name="fs_local_videos">Wideo lokalne i USB</string>
     <string name="fs_local_videos_browse">Przeglądaj</string>
@@ -462,4 +464,12 @@
     <string name="wallpaper_picsum_saved_toast">Zdjęcie zapisano w Zdjęciach lokalnych (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">To zdjęcie jest już zapisane</string>
     <string name="wallpaper_picsum_save_error">Nie udało się zapisać zdjęcia</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Ruch tapety</string>
+    <string name="fs_media_delete_title">Usunąć plik?</string>
+    <string name="fs_media_delete_body">Trwale usunąć „%1$s” z pamięci?</string>
+    <string name="fs_media_delete_btn">Usuń</string>
+    <string name="fs_media_deleted_toast">Plik usunięty</string>
+    <string name="fs_media_delete_failed">Nie można usunąć pliku (pamięć tylko do odczytu)</string>
 </resources>

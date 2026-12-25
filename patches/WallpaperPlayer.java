@@ -38,6 +38,8 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
+
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -102,16 +104,26 @@ final class WallpaperPlayer {
     private File displayedFile;
     private long displayedStamp = -1L;
     private boolean sharpCrispMode;
+    private volatile int sharpTargetW;
+    private volatile int sharpTargetH;
+    private int sharpQualityGen;
     private boolean imageAttached;
     private Runnable onWallpaperChanged;
     private Runnable onWallpaperSettled;
     private Runnable onLiveVideoFrame;
+    @Nullable
+    private java.util.function.BooleanSupplier hasOpenModalOrAddon;
+    @Nullable
+    private java.util.function.BooleanSupplier hasLargeModalOrAddon;
     private int crossfadeGen;
     private boolean active;
     private boolean homeStopped;
     private boolean aerialSuspended;
     private boolean closed;
     private boolean loading;
+    private boolean reducedMotion;
+    private final WallpaperMotion wallpaperMotion = new WallpaperMotion();
+    private long lastMotionRefractMs;
 
     // Live Apple TV Aerial video wallpaper state (user-configurable resolution up to Native & 60 Hz)
     private volatile int aerialSampleW = ExpressiveGlass.aerialSampleWidth();
@@ -139,6 +151,10 @@ final class WallpaperPlayer {
     private MediaPlayer aerialPlayer;
     private String currentAerialUrl;
     private boolean aerialVideoActive;
+    private boolean aerialPrepared;
+    private boolean aerialPausedForModal;
+    private boolean aerialPauseAfterFirstFrame;
+    private final Runnable aerialPlaybackSyncTask = this::syncAerialPlaybackPause;
     private volatile boolean aerialFrameDirty = true;
     private boolean aerialForce1080pFallback;
     private int aerialRetryCount;
@@ -236,8 +252,38 @@ final class WallpaperPlayer {
         this.appContext = context.getApplicationContext();
         this.root = root;
         this.imageHost = imageHost != null ? imageHost : root;
+        wallpaperMotion.setYieldCheck(() -> (hasLargeModalOrAddon != null && hasLargeModalOrAddon.getAsBoolean())
+                || ((hasOpenModalOrAddon != null && hasOpenModalOrAddon.getAsBoolean())
+                    && ExpressiveGlass.isModalInteractionActive()));
+        wallpaperMotion.setOnTransformListener((scale, tx, ty) -> {
+            if (closed || isLiveVideoWallpaper()) return;
+            boolean largePaused = hasLargeModalOrAddon != null && hasLargeModalOrAddon.getAsBoolean();
+            boolean modalOpen = hasOpenModalOrAddon != null && hasOpenModalOrAddon.getAsBoolean();
+            long behindInterval = (!modalOpen || ExpressiveGlass.isHomeBackdropBlurEnabled())
+                    ? Long.MAX_VALUE
+                    : ExpressiveGlass.refractBehindIntervalMs();
+            long rawIntervalMs = ExpressiveGlass.isHomeLiquidOpticsEnabled()
+                    ? ExpressiveGlass.aerialSampleIntervalMs(modalOpen)
+                    : ExpressiveGlass.aerialBasicSampleIntervalMs(modalOpen);
+            long minIntervalMs = modalOpen
+                    ? Math.min(rawIntervalMs, behindInterval)
+                    : rawIntervalMs;
+            // On Home: full 60 FPS wallpaper glide; behind compact popups: honor the faster of modal or behind-modal Hz
+            // without clamping paused/low-Hz settings back up to 15 FPS.
+            wallpaperMotion.setMinFrameIntervalMs(modalOpen ? minIntervalMs : 0L);
+            boolean identity = Math.abs(scale - 1f) < 1e-4f && Math.abs(tx) < 0.05f && Math.abs(ty) < 0.05f;
+            if (!identity && (largePaused || (modalOpen && ExpressiveGlass.isModalInteractionActive()))) return;
+            long now = SystemClock.uptimeMillis();
+            if (!identity && minIntervalMs > 0L && (now - lastMotionRefractMs) < minIntervalMs) return;
+            lastMotionRefractMs = now;
+            if (ExpressiveGlass.applyHomeWallpaperMotionTransform(scale, tx, ty) && onLiveVideoFrame != null) {
+                onLiveVideoFrame.run();
+            }
+        });
         backgroundColor = config.backgroundColor;
         boolean safeMode = CrashWatchdog.isSafeModeActive(appContext);
+        reducedMotion = config.reducedMotion || !config.animations;
+        liquidClockEnabled = FeaturePrefs.isLiquidClockEnabled(appContext);
         wallpaperEnabled = !safeMode && config.wallpaperEnabled;
         picsumWallpaper = !safeMode && config.picsumWallpaper;
         aerialWallpaper = !safeMode && config.aerialWallpaper;
@@ -277,6 +323,8 @@ final class WallpaperPlayer {
         int initTier = ExpressiveGlass.refractResolutionTier();
         aerialSampleW = ExpressiveGlass.aerialSampleWidthForTier(initTier, width, height);
         aerialSampleH = ExpressiveGlass.aerialSampleHeightForTier(initTier, width, height);
+        sharpTargetW = aerialSampleW;
+        sharpTargetH = aerialSampleH;
         aerialBlurW = ExpressiveGlass.aerialBlurWidthForSample(aerialSampleW);
         aerialBlurH = ExpressiveGlass.aerialBlurHeightForSample(aerialSampleH);
         aerialBlurRadius = ExpressiveGlass.aerialBlurRadiusForTier(initTier);
@@ -330,6 +378,7 @@ final class WallpaperPlayer {
         if (closed) return;
         int newBg = config.backgroundColor;
         boolean safeMode = CrashWatchdog.isSafeModeActive(appContext);
+        reducedMotion = config.reducedMotion;
         boolean newEnabled = !safeMode && config.wallpaperEnabled;
         boolean newPicsum = !safeMode && config.picsumWallpaper;
         boolean newAerial = !safeMode && config.aerialWallpaper;
@@ -388,11 +437,13 @@ final class WallpaperPlayer {
         if (caption != null && names.isEmpty()) caption.setAlpha(0f);
 
         if (!wallpaperEnabled) {
+            wallpaperMotion.stopImmediate();
             teardownAerialLive();
             clearWallpaperLive();
             return;
         }
         if (isLiveVideoWallpaper()) {
+            wallpaperMotion.stopImmediate();
             // Clear static bitmap & stale blurred/sharp backdrop so Dock & Top Pills never stay stuck
             // showing the previous wallpaper when switching to live Aerial / Local video!
             boolean switchedToVideo = !wasLiveVideo || videoModeSwitched || current != null || blurredCurrent == null;
@@ -834,6 +885,46 @@ final class WallpaperPlayer {
             }
         }
         update();
+        refreshWallpaperMotion();
+    }
+
+    /** Copies active Home wallpaper motion transform onto an auxiliary view (e.g. blurred backdrop veil). */
+    void applyMotionTransformTo(@Nullable View dst) {
+        if (dst == null) return;
+        int w = dst.getWidth(), h = dst.getHeight();
+        dst.setPivotX((w > 0 ? w : width) * 0.5f);
+        dst.setPivotY((h > 0 ? h : height) * 0.5f);
+        float s = (!isLiveVideoWallpaper() && wallpaperMotion.isRunning()) ? wallpaperMotion.currentScale() : 1f;
+        float tx = (!isLiveVideoWallpaper() && wallpaperMotion.isRunning()) ? wallpaperMotion.currentTx() : 0f;
+        float ty = (!isLiveVideoWallpaper() && wallpaperMotion.isRunning()) ? wallpaperMotion.currentTy() : 0f;
+        dst.setScaleX(s);
+        dst.setScaleY(s);
+        dst.setTranslationX(tx);
+        dst.setTranslationY(ty);
+    }
+
+    /** Starts, pauses, or resets slow Ken Burns motion for static Home wallpapers (never for videos). */
+    void refreshWallpaperMotion() {
+        if (closed || !wallpaperEnabled || isLiveVideoWallpaper() || current == null) {
+            wallpaperMotion.stopImmediate();
+            return;
+        }
+        if (homeStopped || aerialSuspended) {
+            wallpaperMotion.pause();
+            return;
+        }
+        boolean want = WallpaperMotion.shouldAnimate(
+                FeaturePrefs.isWallpaperMotionEnabled(appContext),
+                wallpaperEnabled,
+                isLiveVideoWallpaper(),
+                reducedMotion,
+                true);
+        if (want) {
+            wallpaperMotion.attach(image);
+            wallpaperMotion.start();
+        } else {
+            wallpaperMotion.stopAndReset();
+        }
     }
 
     void stop() {
@@ -847,6 +938,7 @@ final class WallpaperPlayer {
         homeStopped = true;
         active = false;
         addonShmMirrorActive = false;
+        wallpaperMotion.pause();
         if (isLiveVideoWallpaper() && wallpaperEnabled && !closed) {
             captureAerialFreezeFrame();
             aerialVideoActive = false;
@@ -867,6 +959,7 @@ final class WallpaperPlayer {
         if (aerialSuspended == suspended) return;
         aerialSuspended = suspended;
         if (suspended) {
+            wallpaperMotion.pause();
             addonShmMirrorActive = false;
             if (isLiveVideoWallpaper() && wallpaperEnabled && !closed) {
                 captureAerialFreezeFrame();
@@ -889,6 +982,7 @@ final class WallpaperPlayer {
                 startNextAerial();
             }
         }
+        if (!suspended) refreshWallpaperMotion();
     }
 
     /** Advances immediately to the next live video clip (Aerial or Local/USB) with a smooth crossfade. */
@@ -927,6 +1021,19 @@ final class WallpaperPlayer {
 
     boolean isAerialActive() {
         return isLiveVideoWallpaper() && wallpaperEnabled && !closed && !homeStopped && !aerialSuspended;
+    }
+
+    boolean isStaticMotionActive() {
+        return !closed && !homeStopped && !aerialSuspended && wallpaperEnabled
+                && !isLiveVideoWallpaper() && current != null && wallpaperMotion.isRunning();
+    }
+
+    long motionStartUptimeMs() {
+        return wallpaperMotion.startUptimeMs();
+    }
+
+    double motionPhaseSeed() {
+        return wallpaperMotion.phaseSeed();
     }
 
     boolean isAerialVideoRendering() {
@@ -983,6 +1090,53 @@ final class WallpaperPlayer {
         }
     }
 
+    /**
+     * Applies live Refraction Quality slider changes (resolution tier 240x135..Native 1080p & Home/Modals/Basic Hz)
+     * to static photo wallpapers as well as moving Ken Burns wallpapers without visual flicker.
+     */
+    void refreshWallpaperQualityIfChanged() {
+        lastMotionRefractMs = 0L;
+        int tier = ExpressiveGlass.refractResolutionTier();
+        int nextW = ExpressiveGlass.aerialSampleWidthForTier(tier, width, height);
+        int nextH = ExpressiveGlass.aerialSampleHeightForTier(tier, width, height);
+        boolean resChanged = nextW != sharpTargetW || nextH != sharpTargetH;
+        sharpTargetW = nextW;
+        sharpTargetH = nextH;
+        if (!resChanged || closed || isLiveVideoWallpaper() || current == null) return;
+        final boolean crisp = sharpCrispMode;
+        final int gen = ++sharpQualityGen;
+        if (localPhotoWallpaper && !displayedPhotoUri.isEmpty()) {
+            final String targetUri = displayedPhotoUri;
+            decoder.execute(() -> {
+                if (closed || gen != sharpQualityGen) return;
+                DecodedWallpaper decoded = decodePhotoUri(targetUri, crisp, nextW, nextH);
+                root.post(() -> {
+                    if (closed || gen != sharpQualityGen || !targetUri.equals(displayedPhotoUri)) {
+                        if (decoded != null) decoded.recycle();
+                        return;
+                    }
+                    if (decoded == null) return;
+                    show(decoded);
+                });
+            });
+            return;
+        }
+        if (displayedFile == null) return;
+        final File target = displayedFile;
+        decoder.execute(() -> {
+            if (closed || gen != sharpQualityGen) return;
+            DecodedWallpaper decoded = decode(target, crisp, nextW, nextH);
+            root.post(() -> {
+                if (closed || gen != sharpQualityGen || !target.equals(displayedFile)) {
+                    if (decoded != null) decoded.recycle();
+                    return;
+                }
+                if (decoded == null) return;
+                show(decoded);
+            });
+        });
+    }
+
     /** Immediately triggers a fresh Aerial sample once a modal enter/exit animation settles. */
     void requestImmediateAerialSample() {
         lastAerialSampleMs = 0L;
@@ -1022,41 +1176,62 @@ final class WallpaperPlayer {
             uiCanvas.restoreToCount(saveCount);
             aerialUiOverlayBmp = nextUiBmp;
 
-            Bitmap rawS = sharpCurrent;
-            Bitmap rawB = blurredCurrent;
+            final Bitmap rawS = sharpCurrent;
+            final Bitmap rawB = blurredCurrent;
             if (rawS != null && rawB != null && !rawS.isRecycled() && !rawB.isRecycled()
                     && rawS.getWidth() == sampleW && rawS.getHeight() == sampleH) {
-                synchronized (aerialCompLock) {
-                    ensureAerialCompBuffers(sampleW, sampleH, blurW, blurH);
-                    if (aerialCompSharpBufs != null && aerialCompSharpCanvases != null && aerialCompBlurBufs != null
-                            && aerialCompBlurPxScratch != null && aerialCompTmpScratch != null) {
-                        int cSlot = aerialCompSlot;
-                        aerialCompSlot ^= 1;
-                        Bitmap compSharp = aerialCompSharpBufs[cSlot];
-                        Canvas compCanvas = aerialCompSharpCanvases[cSlot];
-                        Bitmap compBlur = aerialCompBlurBufs[cSlot];
-                        compCanvas.drawBitmap(rawS, 0f, 0f, aerialOpaquePaint);
-                        compCanvas.drawBitmap(nextUiBmp, 0f, 0f, null);
-                        if (blurW == sampleW && blurH == sampleH) {
-                            compSharp.getPixels(aerialCompBlurPxScratch, 0, blurW, 0, 0, blurW, blurH);
-                        } else if (aerialCompBlurStageBmp != null && aerialCompBlurStageCanvas != null) {
-                            aerialCompBlurRect.set(0, 0, blurW, blurH);
-                            aerialCompBlurStageCanvas.drawBitmap(compSharp, null, aerialCompBlurRect, aerialFastDownscalePaint);
-                            aerialCompBlurStageBmp.getPixels(aerialCompBlurPxScratch, 0, blurW, 0, 0, blurW, blurH);
-                        } else {
-                            return;
-                        }
-                        if (ExpressiveGlass.blurPixelsInto(aerialCompBlurPxScratch, compBlur, aerialCompTmpScratch,
-                                blurW, blurH, blurR, 2)) {
-                            compSharpCurrent = compSharp;
-                            compBlurCurrent = compBlur;
-                            ExpressiveGlass.setHomeAerialLiveBackdrop(rawS, rawB, compSharp, compBlur, width, height);
-                            if (addonShmMirrorActive) {
-                                writeFrameToLiveShm(compSharp, compBlur, ExpressiveGlass.dynamicSeedRgb(), width, height);
+                final int sw = width;
+                final int sh = height;
+                ExpressiveGlass.runOnRefractThread(() -> {
+                    if (closed || !isLiveVideoWallpaper() || !aerialVideoActive
+                            || rawS.isRecycled() || rawB.isRecycled() || nextUiBmp.isRecycled()) {
+                        return;
+                    }
+                    Bitmap builtCompSharp = null;
+                    Bitmap builtCompBlur = null;
+                    synchronized (aerialCompLock) {
+                        ensureAerialCompBuffers(sampleW, sampleH, blurW, blurH);
+                        if (aerialCompSharpBufs != null && aerialCompSharpCanvases != null && aerialCompBlurBufs != null
+                                && aerialCompBlurPxScratch != null && aerialCompTmpScratch != null) {
+                            int cSlot = aerialCompSlot;
+                            aerialCompSlot ^= 1;
+                            Bitmap compSharp = aerialCompSharpBufs[cSlot];
+                            Canvas compCanvas = aerialCompSharpCanvases[cSlot];
+                            Bitmap compBlur = aerialCompBlurBufs[cSlot];
+                            compCanvas.drawBitmap(rawS, 0f, 0f, aerialOpaquePaint);
+                            compCanvas.drawBitmap(nextUiBmp, 0f, 0f, null);
+                            boolean gotPx = false;
+                            if (blurW == sampleW && blurH == sampleH) {
+                                compSharp.getPixels(aerialCompBlurPxScratch, 0, blurW, 0, 0, blurW, blurH);
+                                gotPx = true;
+                            } else if (aerialCompBlurStageBmp != null && aerialCompBlurStageCanvas != null) {
+                                aerialCompBlurRect.set(0, 0, blurW, blurH);
+                                aerialCompBlurStageCanvas.drawBitmap(compSharp, null, aerialCompBlurRect, aerialFastDownscalePaint);
+                                aerialCompBlurStageBmp.getPixels(aerialCompBlurPxScratch, 0, blurW, 0, 0, blurW, blurH);
+                                gotPx = true;
+                            }
+                            if (gotPx && ExpressiveGlass.blurPixelsInto(aerialCompBlurPxScratch, compBlur, aerialCompTmpScratch,
+                                    blurW, blurH, blurR, 2)) {
+                                compSharpCurrent = compSharp;
+                                compBlurCurrent = compBlur;
+                                builtCompSharp = compSharp;
+                                builtCompBlur = compBlur;
+                                if (addonShmMirrorActive) {
+                                    writeFrameToLiveShm(compSharp, compBlur, ExpressiveGlass.dynamicSeedRgb(), sw, sh);
+                                }
                             }
                         }
                     }
-                }
+                    if (builtCompSharp != null && builtCompBlur != null) {
+                        final Bitmap fSharp = builtCompSharp;
+                        final Bitmap fBlur = builtCompBlur;
+                        mainHandler.post(() -> {
+                            if (closed || !isLiveVideoWallpaper() || !aerialVideoActive || aerialUiOverlayBmp == null) return;
+                            ExpressiveGlass.setHomeAerialLiveBackdrop(rawS, rawB, fSharp, fBlur, sw, sh);
+                            if (onLiveVideoFrame != null) onLiveVideoFrame.run();
+                        });
+                    }
+                });
             }
         } catch (RuntimeException | OutOfMemoryError ignored) {
         }
@@ -1065,6 +1240,8 @@ final class WallpaperPlayer {
     /** Clears the Home UI foreground overlay once all Layer-2 modals & add-ons over Home have closed. */
     void clearHomeUiOverlay() {
         aerialUiOverlayBmp = null;
+        wallpaperMotion.setMinFrameIntervalMs(0L);
+        syncAerialPlaybackPause();
         if (!closed && isLiveVideoWallpaper() && wallpaperEnabled && !homeStopped && !aerialSuspended) {
             Bitmap rawS = sharpCurrent;
             Bitmap rawB = blurredCurrent;
@@ -1278,6 +1455,89 @@ final class WallpaperPlayer {
         onLiveVideoFrame = listener;
     }
 
+    void setHasOpenModalOrAddon(@Nullable java.util.function.BooleanSupplier supplier) {
+        hasOpenModalOrAddon = supplier;
+    }
+
+    void setHasLargeModalOrAddon(@Nullable java.util.function.BooleanSupplier supplier) {
+        hasLargeModalOrAddon = supplier;
+    }
+
+    /**
+     * Pure-JVM gate mirroring {@link WallpaperMotion}: pauses live video wallpapers behind large menus
+     * &amp; full add-ons, and pauses behind compact popups (e.g. Media Mini-Player) while the wobbly focus
+     * ring is actively gliding — resuming cleanly from the exact same frame when settled or closed.
+     */
+    static boolean shouldPauseAerialPlayback(boolean hasLargeModalOrAddon,
+                                             boolean hasCompactModal,
+                                             boolean modalInteractionActive) {
+        return hasLargeModalOrAddon || (hasCompactModal && modalInteractionActive);
+    }
+
+    private boolean wantsAerialPausedForUi() {
+        boolean large = hasLargeModalOrAddon != null && hasLargeModalOrAddon.getAsBoolean();
+        boolean anyModal = (hasOpenModalOrAddon != null && hasOpenModalOrAddon.getAsBoolean())
+                || aerialUiOverlayBmp != null || addonShmMirrorActive;
+        boolean compact = anyModal && !large;
+        return shouldPauseAerialPlayback(large, compact, ExpressiveGlass.isModalInteractionActive());
+    }
+
+    /** Called when D-pad/wobbly-focus motion occurs inside any modal or add-on (thread-safe). */
+    void onModalInteractionNoted() {
+        if (closed || !isLiveVideoWallpaper() || !aerialVideoActive || homeStopped || aerialSuspended) return;
+        Runnable syncAndArmResume = () -> {
+            if (closed) return;
+            syncAerialPlaybackPause();
+            if (aerialPausedForModal && (hasLargeModalOrAddon == null || !hasLargeModalOrAddon.getAsBoolean())) {
+                mainHandler.removeCallbacks(aerialPlaybackSyncTask);
+                mainHandler.postDelayed(aerialPlaybackSyncTask, 470L);
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            syncAndArmResume.run();
+        } else {
+            mainHandler.post(syncAndArmResume);
+        }
+    }
+
+    /**
+     * Synchronizes Home Aerial / Local Video {@link MediaPlayer} pause/resume state with open menus,
+     * add-ons, and wobbly focus-ring bursts so the video freezes in exact lockstep with Liquid Glass
+     * and resumes seamlessly from the exact same frame without seeking or dropping frames.
+     */
+    void syncAerialPlaybackPause() {
+        if (closed || !isLiveVideoWallpaper() || homeStopped || aerialSuspended) return;
+        MediaPlayer mp = aerialPlayer;
+        if (mp == null || !aerialPrepared || !aerialVideoActive) return;
+        boolean wantPause = wantsAerialPausedForUi();
+        if (wantPause) {
+            if (!aerialPausedForModal) {
+                try {
+                    if (mp.isPlaying()) mp.pause();
+                    aerialPausedForModal = true;
+                } catch (IllegalStateException ignored) {
+                }
+                // Snapshot this exact paused frame into Liquid Glass so the refracted bezel matches 1:1.
+                aerialFrameDirty = true;
+                lastAerialSampleMs = 0L;
+                sampleAerialFrameForGlass(true);
+            }
+            if (hasLargeModalOrAddon == null || !hasLargeModalOrAddon.getAsBoolean()) {
+                mainHandler.removeCallbacks(aerialPlaybackSyncTask);
+                mainHandler.postDelayed(aerialPlaybackSyncTask, 470L);
+            }
+        } else if (aerialPausedForModal) {
+            aerialPausedForModal = false;
+            mainHandler.removeCallbacks(aerialPlaybackSyncTask);
+            try {
+                if (!mp.isPlaying()) mp.start();
+            } catch (IllegalStateException ignored) {
+            }
+            lastAerialSampleMs = 0L;
+            sampleAerialFrameForGlass(false);
+        }
+    }
+
     /** Drops the wallpaper texture when Home is hidden and Android asks the process to free memory. */
     void releaseForMemoryPressure() {
         if (aerialPlayer != null || aerialSharpBufs != null || aerialFreezeBitmap != null || liveShm != null) {
@@ -1315,12 +1575,28 @@ final class WallpaperPlayer {
                 WallpaperMood.timeOfDay(now.getHour() * 60 + now.getMinute(), sun[0], sun[1]));
     }
 
+    private ImageView activeFadeOverlay;
+
     void close() {
+        close(true);
+    }
+
+    void close(boolean releaseSharedStatic) {
         active = false;
         homeStopped = true;
         closed = true;
+        wallpaperMotion.stopImmediate();
         mainHandler.removeCallbacksAndMessages(null);
-        teardownAerialLive();
+        ImageView fade = activeFadeOverlay;
+        activeFadeOverlay = null;
+        if (fade != null) {
+            fade.animate().cancel();
+            fade.setImageDrawable(null);
+            if (fade.getParent() instanceof ViewGroup) {
+                ((ViewGroup) fade.getParent()).removeView(fade);
+            }
+        }
+        teardownAerialLive(releaseSharedStatic);
         decoder.shutdownNow();
     }
 
@@ -1430,13 +1706,19 @@ final class WallpaperPlayer {
     }
 
     private void teardownAerialLive() {
+        teardownAerialLive(true);
+    }
+
+    private void teardownAerialLive(boolean releaseSharedStatic) {
         mainHandler.removeCallbacks(aerialRetryTask);
         aerialVideoActive = false;
         aerialSkipTransition = false;
         aerialUiOverlayBmp = null;
         stopAerialPlayerAsync(true, null);
         releaseLiveShm();
-        ExpressiveGlass.clearHomeAerialLiveBackdrop();
+        if (releaseSharedStatic) {
+            ExpressiveGlass.clearHomeAerialLiveBackdrop();
+        }
         clearAerialFreezeFrame();
         if (aerialFreezeView != null) {
             imageHost.removeView(aerialFreezeView);
@@ -1549,13 +1831,26 @@ final class WallpaperPlayer {
     }
 
     private void releaseAerialSampleBuffers() {
+        final Bitmap[] sharpToFree = aerialSharpBufs;
+        final Bitmap[] blurToFree = aerialBlurBufs;
+        final Bitmap stageToFree = aerialBlurStageBmp;
+        final Bitmap[] uiToFree = aerialUiBufs;
         aerialSharpBufs = null;
         aerialBlurBufs = null;
         aerialBlurStageBmp = null;
         aerialBlurStageCanvas = null;
         aerialBlurPxScratch = null;
         aerialTmpScratch = null;
+        aerialUiOverlayBmp = null;
+        aerialUiBufs = null;
+        aerialUiCanvases = null;
+        final Bitmap[] compSharpToFree;
+        final Bitmap[] compBlurToFree;
+        final Bitmap compStageToFree;
         synchronized (aerialCompLock) {
+            compSharpToFree = aerialCompSharpBufs;
+            compBlurToFree = aerialCompBlurBufs;
+            compStageToFree = aerialCompBlurStageBmp;
             aerialCompSharpBufs = null;
             aerialCompSharpCanvases = null;
             aerialCompBlurBufs = null;
@@ -1566,9 +1861,26 @@ final class WallpaperPlayer {
             compSharpCurrent = null;
             compBlurCurrent = null;
         }
-        aerialUiOverlayBmp = null;
-        aerialUiBufs = null;
-        aerialUiCanvases = null;
+        // Barrier on refractExec guarantees any in-flight sampleAerialFrameForGlass finishes before recycling.
+        if (sharpToFree != null || blurToFree != null || stageToFree != null || uiToFree != null
+                || compSharpToFree != null || compBlurToFree != null || compStageToFree != null) {
+            ExpressiveGlass.runOnRefractThread(() -> {
+                recycleAll(sharpToFree);
+                recycleAll(blurToFree);
+                if (stageToFree != null && !stageToFree.isRecycled()) stageToFree.recycle();
+                recycleAll(uiToFree);
+                recycleAll(compSharpToFree);
+                recycleAll(compBlurToFree);
+                if (compStageToFree != null && !compStageToFree.isRecycled()) compStageToFree.recycle();
+            });
+        }
+    }
+
+    private static void recycleAll(@Nullable Bitmap[] arr) {
+        if (arr == null) return;
+        for (Bitmap b : arr) {
+            if (b != null && !b.isRecycled()) b.recycle();
+        }
     }
 
     private boolean isNightNowForAerial() {
@@ -1583,6 +1895,24 @@ final class WallpaperPlayer {
         return minute < 7 * 60 || minute >= 19 * 60;
     }
 
+    private volatile boolean liquidClockEnabled;
+    private int aerialStartGen;
+
+    void refreshLiquidClockEnabled() {
+        liquidClockEnabled = FeaturePrefs.isLiquidClockEnabled(appContext);
+    }
+
+    /** Shared serialized hardware video decoder release queue (Home WallpaperPlayer + Screensaver ClockScene). */
+    static void submitVideoRelease(Runnable releaseTask) {
+        AERIAL_RELEASE_EXECUTOR.execute(releaseTask);
+    }
+
+    /** Runs {@code onMain} on the UI thread strictly after every queued HW MediaPlayer release has completed. */
+    static void runAfterVideoReleaseOnMain(Runnable onMain) {
+        final Handler main = new Handler(Looper.getMainLooper());
+        AERIAL_RELEASE_EXECUTOR.execute(() -> main.post(onMain));
+    }
+
     private void startNextAerial() {
         startNextAerial(false);
     }
@@ -1591,46 +1921,63 @@ final class WallpaperPlayer {
         if (closed || !isLiveVideoWallpaper() || !wallpaperEnabled || homeStopped || aerialSuspended || aerialSurface == null) {
             return;
         }
+        final int startGen = ++aerialStartGen;
         stopAerialPlayerAsync(false, null);
         lastAerialSampleMs = 0L;
         aerialFrameDirty = true;
 
         final boolean isLocal = localVideoWallpaper;
-        final boolean is4kClip;
-        final boolean loopSingle;
-        final String dataSourceUri;
         if (isLocal) {
-            int[] countOut = new int[1];
-            int[] totalOut = new int[1];
-            LocalVideoCatalog.VideoEntry entry = LocalVideoCatalog.pickNext(
-                    appContext, currentAerialUrl, random, countOut, totalOut, manualSkip);
-            localVideoPlaylistCount = countOut[0];
-            localVideoTotalCount = totalOut[0];
-            if (manualSkip) {
-                lastLocalVideoSource = FeaturePrefs.localVideoSource(appContext);
-            }
-            if (entry == null) {
-                currentAerialUrl = null;
-                aerialVideoActive = false;
-                aerialSkipTransition = false;
-                clearAerialFreezeFrame();
-                ExpressiveGlass.clearHomeAerialLiveBackdrop();
-                root.setBackgroundColor(backgroundColor);
+            final String prevUrl = currentAerialUrl;
+            decoder.execute(() -> {
+                int[] countOut = new int[1];
+                int[] totalOut = new int[1];
+                LocalVideoCatalog.VideoEntry entry = LocalVideoCatalog.pickNext(
+                        appContext, prevUrl, random, countOut, totalOut, manualSkip);
+                runAfterVideoReleaseOnMain(() -> {
+                    if (closed || startGen != aerialStartGen || !isLiveVideoWallpaper()
+                            || !wallpaperEnabled || homeStopped || aerialSuspended || aerialSurface == null) {
+                        return;
+                    }
+                    localVideoPlaylistCount = countOut[0];
+                    localVideoTotalCount = totalOut[0];
+                    if (manualSkip) {
+                        lastLocalVideoSource = FeaturePrefs.localVideoSource(appContext);
+                    }
+                    if (entry == null) {
+                        currentAerialUrl = null;
+                        aerialVideoActive = false;
+                        aerialSkipTransition = false;
+                        clearAerialFreezeFrame();
+                        ExpressiveGlass.clearHomeAerialLiveBackdrop();
+                        root.setBackgroundColor(backgroundColor);
+                        return;
+                    }
+                    currentAerialUrl = entry.uri;
+                    launchAerialMediaPlayer(startGen, true, false, countOut[0] <= 1, entry.uri);
+                });
+            });
+            return;
+        }
+        AerialCatalog.Clip clip = AerialCatalog.pick(
+                appContext, isNightNowForAerial(), currentAerialUrl, random, aerialForce1080pFallback);
+        currentAerialUrl = clip.url;
+        runAfterVideoReleaseOnMain(() -> {
+            if (closed || startGen != aerialStartGen || !isLiveVideoWallpaper()
+                    || !wallpaperEnabled || homeStopped || aerialSuspended || aerialSurface == null) {
                 return;
             }
-            dataSourceUri = entry.uri;
-            currentAerialUrl = dataSourceUri;
-            is4kClip = false;
-            loopSingle = countOut[0] <= 1;
-        } else {
-            AerialCatalog.Clip clip = AerialCatalog.pick(
-                    appContext, isNightNowForAerial(), currentAerialUrl, random, aerialForce1080pFallback);
-            dataSourceUri = clip.url;
-            currentAerialUrl = dataSourceUri;
-            is4kClip = clip.is4k;
-            loopSingle = false;
-        }
+            launchAerialMediaPlayer(startGen, false, clip.is4k, false, clip.url);
+        });
+    }
 
+    private void launchAerialMediaPlayer(int startGen, boolean isLocal, boolean is4kClip,
+                                         boolean loopSingle, String dataSourceUri) {
+        if (closed || startGen != aerialStartGen || aerialSurface == null) return;
+        aerialPrepared = false;
+        aerialPausedForModal = false;
+        aerialPauseAfterFirstFrame = false;
+        mainHandler.removeCallbacks(aerialPlaybackSyncTask);
         MediaPlayer mp = new MediaPlayer();
         aerialPlayer = mp;
         try {
@@ -1647,6 +1994,8 @@ final class WallpaperPlayer {
             });
             mp.setOnPreparedListener(player -> {
                 if (closed || homeStopped || aerialSuspended || player != aerialPlayer) return;
+                aerialPrepared = true;
+                aerialPauseAfterFirstFrame = wantsAerialPausedForUi();
                 player.setVolume(0f, 0f);
                 applyAerialCenterCrop(player.getVideoWidth(), player.getVideoHeight());
                 player.start();
@@ -1673,8 +2022,14 @@ final class WallpaperPlayer {
                         aerialScrimView.animate().alpha(1f).setDuration(fadeDur)
                                 .setInterpolator(Motion.easeOutExpo()).start();
                     }
+                    aerialFrameDirty = true;
                     lastAerialSampleMs = 0L;
-                    sampleAerialFrameForGlass();
+                    sampleAerialFrameForGlass(true);
+                    if (aerialPauseAfterFirstFrame || wantsAerialPausedForUi()) {
+                        aerialPauseAfterFirstFrame = false;
+                        mainHandler.removeCallbacks(aerialPlaybackSyncTask);
+                        mainHandler.postDelayed(aerialPlaybackSyncTask, 80L);
+                    }
                 }
                 return false;
             });
@@ -1712,6 +2067,10 @@ final class WallpaperPlayer {
     private void stopAerialPlayerAsync(boolean alsoReleaseSurface, SurfaceTexture textureToRelease) {
         final MediaPlayer mp = aerialPlayer;
         aerialPlayer = null;
+        aerialPrepared = false;
+        aerialPausedForModal = false;
+        aerialPauseAfterFirstFrame = false;
+        mainHandler.removeCallbacks(aerialPlaybackSyncTask);
         final Surface surfaceToRelease = alsoReleaseSurface ? aerialSurface : null;
         if (alsoReleaseSurface) aerialSurface = null;
         if (mp == null && surfaceToRelease == null && textureToRelease == null) return;
@@ -1771,6 +2130,10 @@ final class WallpaperPlayer {
      * (video composited live with Home icons & dock + cross-process SharedMemory stream).
      */
     private void sampleAerialFrameForGlass() {
+        sampleAerialFrameForGlass(false);
+    }
+
+    private void sampleAerialFrameForGlass(boolean forceSnapshot) {
         if (closed || !isLiveVideoWallpaper() || !aerialVideoActive || homeStopped || aerialSuspended
                 || aerialVideoView == null || !aerialVideoView.isAvailable()) {
             return;
@@ -1781,21 +2144,41 @@ final class WallpaperPlayer {
         boolean opticsOn = ExpressiveGlass.isHomeLiquidOpticsEnabled();
         boolean needBasicGlass = ExpressiveGlass.isHomeBackdropBlurEnabled()
                 || ExpressiveGlass.isGlassFrostedFillEnabled()
-                || FeaturePrefs.isLiquidClockEnabled(appContext);
+                || liquidClockEnabled;
         if (!opticsOn && !addonShmMirrorActive && !needBasicGlass) {
             return;
         }
-        // Pause CPU readback & software blur during ~220-330 ms modal glide animations for locked 60 FPS motion refraction.
-        if (ExpressiveGlass.isModalMotionActive()) return;
-        long now = SystemClock.uptimeMillis();
+        // When video playback is paused behind an open menu/add-on or during wobbly focus motion, skip
+        // redundant readbacks once the exact paused frame has already been snapshotted into Liquid Glass.
+        if (!forceSnapshot && aerialPausedForModal && !aerialFrameDirty) return;
+        // Pause CPU readback & software blur during modal glides OR active D-pad/scroll bursts in modals/add-ons
+        // so Mali-G310 stays 100% dedicated to 60 FPS focus-ring motion without GPU queue contention.
         boolean hasModalOrAddon = aerialUiOverlayBmp != null || addonShmMirrorActive;
-        long sampleIntervalMs = (aerialFrameDirty || blurredCurrent == null)
+        if (!forceSnapshot && ExpressiveGlass.isModalMotionActive()) return;
+        if (!forceSnapshot && hasModalOrAddon && ExpressiveGlass.isModalInteractionActive()) return;
+        long now = SystemClock.uptimeMillis();
+        long sampleIntervalMs = (forceSnapshot || aerialFrameDirty || blurredCurrent == null)
                 ? 0L
-                : ((opticsOn || addonShmMirrorActive)
+                : (opticsOn
                         ? ExpressiveGlass.aerialSampleIntervalMs(hasModalOrAddon)
                         : ExpressiveGlass.aerialBasicSampleIntervalMs(hasModalOrAddon));
+        if (hasModalOrAddon && sampleIntervalMs > 0L && !ExpressiveGlass.isHomeBackdropBlurEnabled()) {
+            long behindInterval = ExpressiveGlass.refractBehindIntervalMs();
+            if (behindInterval < sampleIntervalMs) sampleIntervalMs = behindInterval;
+        }
+        // When a separate-process glass add-on is open over live Aerial video, cap cross-process SHM + Home
+        // readback to <= 12 Hz (83 ms) so two independent HWUI GL contexts never saturate Mali-G310's queue.
+        if (!forceSnapshot && addonShmMirrorActive && !aerialFrameDirty && blurredCurrent != null && sampleIntervalMs < 83L) {
+            sampleIntervalMs = 83L;
+        }
         if (now - lastAerialSampleMs < sampleIntervalMs) return;
-        if (!aerialSampleBusy.compareAndSet(false, true)) return;
+        if (!aerialSampleBusy.compareAndSet(false, true)) {
+            if (forceSnapshot) {
+                aerialFrameDirty = true;
+                mainHandler.postDelayed(() -> sampleAerialFrameForGlass(true), 25L);
+            }
+            return;
+        }
         lastAerialSampleMs = now;
         final int sampleW = aerialSampleW;
         final int sampleH = aerialSampleH;
@@ -2119,14 +2502,27 @@ final class WallpaperPlayer {
         sharpCurrent = pair.sharp;
         ExpressiveGlass.setDynamicSeedRgb(pair.seedRgb);
         ExpressiveGlass.setHomeWallpaperBackdrop(pair.sharp, pair.blurred, width, height);
+        if (wallpaperMotion.isRunning()) {
+            ExpressiveGlass.applyHomeWallpaperMotionTransform(
+                    wallpaperMotion.currentScale(), wallpaperMotion.currentTx(), wallpaperMotion.currentTy());
+        }
         final int gen = ++crossfadeGen;
         image.animate().cancel();
         if (crossfade && old != null && !old.isRecycled()) {
+            ImageView prevFade = activeFadeOverlay;
+            if (prevFade != null) {
+                prevFade.animate().cancel();
+                prevFade.setImageDrawable(null);
+                imageHost.removeView(prevFade);
+                activeFadeOverlay = null;
+            }
             // Brief overlay holds the old bitmap while the new wallpaper fades in cleanly over 280 ms (zero black flash).
             final ImageView fadeOverlay = new ImageView(appContext);
+            activeFadeOverlay = fadeOverlay;
             fadeOverlay.setScaleType(ImageView.ScaleType.CENTER_CROP);
             fadeOverlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             fadeOverlay.setImageBitmap(old);
+            WallpaperMotion.copyTransform(image, fadeOverlay);
             int idx = imageHost.indexOfChild(image);
             imageHost.addView(fadeOverlay, idx >= 0 ? idx + 1 : 0, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -2135,9 +2531,9 @@ final class WallpaperPlayer {
             image.setAlpha(1f);
             fadeOverlay.animate().alpha(0f).setDuration(280L).setInterpolator(Motion.easeOutExpo())
                     .withEndAction(() -> {
+                        if (activeFadeOverlay == fadeOverlay) activeFadeOverlay = null;
                         fadeOverlay.setImageDrawable(null);
                         imageHost.removeView(fadeOverlay);
-                        if (old != pair.main && !old.isRecycled()) old.recycle();
                         if (!closed && gen == crossfadeGen && onWallpaperSettled != null) {
                             image.post(() -> {
                                 if (!closed && gen == crossfadeGen && onWallpaperSettled != null) {
@@ -2173,10 +2569,15 @@ final class WallpaperPlayer {
             }
             if (old != null && old != pair.main) image.postDelayed(old::recycle, 500);
         }
+        refreshWallpaperMotion();
         if (onWallpaperChanged != null) onWallpaperChanged.run();
     }
 
     private DecodedWallpaper decodePhotoUri(String uriOrPath, boolean crispSharp) {
+        return decodePhotoUri(uriOrPath, crispSharp, sharpTargetW, sharpTargetH);
+    }
+
+    private DecodedWallpaper decodePhotoUri(String uriOrPath, boolean crispSharp, int targetSharpW, int targetSharpH) {
         try {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
@@ -2200,17 +2601,35 @@ final class WallpaperPlayer {
             options.inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB);
             options.inMutable = true;
             Bitmap decoded;
+            int exifOrientation = android.media.ExifInterface.ORIENTATION_NORMAL;
+            try (java.io.InputStream exifIn = LocalPhotoCatalog.openStream(appContext, uriOrPath)) {
+                if (exifIn != null) {
+                    exifOrientation = new android.media.ExifInterface(exifIn)
+                            .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
+                                    android.media.ExifInterface.ORIENTATION_NORMAL);
+                }
+            } catch (Exception ignored) {
+            }
             try (java.io.InputStream dataIn = LocalPhotoCatalog.openStream(appContext, uriOrPath)) {
                 if (dataIn == null) return null;
                 decoded = BitmapFactory.decodeStream(dataIn, null, options);
             }
             if (decoded == null) return null;
+            decoded = ClockScene.applyExifOrientation(decoded, exifOrientation);
+            if (decoded == null) return null;
+            if (!decoded.isMutable()) {
+                Bitmap mut = decoded.copy(decoded.getConfig() != null ? decoded.getConfig() : Bitmap.Config.ARGB_8888, true);
+                if (mut != null) {
+                    decoded.recycle();
+                    decoded = mut;
+                }
+            }
             Canvas canvas = new Canvas(decoded);
             if (dimColor != 0) canvas.drawColor(dimColor);
             int[] seedOut = {ExpressiveGlass.DEFAULT_SEED_RGB};
             Bitmap blurred = makeBlurred(decoded, this.width, this.height, seedOut);
             paintReadabilityScrims(canvas, decoded.getWidth(), decoded.getHeight());
-            Bitmap sharp = makeSharpScaled(decoded, this.width, this.height, crispSharp);
+            Bitmap sharp = makeSharpScaled(decoded, this.width, this.height, crispSharp, targetSharpW, targetSharpH);
             Bitmap gpu = decoded.copy(Bitmap.Config.HARDWARE, false);
             if (gpu == null) return new DecodedWallpaper(decoded, blurred, sharp, seedOut[0]);
             decoded.recycle();
@@ -2221,6 +2640,10 @@ final class WallpaperPlayer {
     }
 
     private DecodedWallpaper decode(File file, boolean crispSharp) {
+        return decode(file, crispSharp, sharpTargetW, sharpTargetH);
+    }
+
+    private DecodedWallpaper decode(File file, boolean crispSharp, int targetSharpW, int targetSharpH) {
         try {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
@@ -2242,15 +2665,31 @@ final class WallpaperPlayer {
             // and the GPU converts the full-screen picture on every frame.
             options.inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB);
             options.inMutable = true;
+            int exifOrientation = android.media.ExifInterface.ORIENTATION_NORMAL;
+            try {
+                exifOrientation = new android.media.ExifInterface(file.getPath())
+                        .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
+                                android.media.ExifInterface.ORIENTATION_NORMAL);
+            } catch (Exception ignored) {
+            }
             Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
             if (decoded == null) return null;
+            decoded = ClockScene.applyExifOrientation(decoded, exifOrientation);
+            if (decoded == null) return null;
+            if (!decoded.isMutable()) {
+                Bitmap mut = decoded.copy(decoded.getConfig() != null ? decoded.getConfig() : Bitmap.Config.ARGB_8888, true);
+                if (mut != null) {
+                    decoded.recycle();
+                    decoded = mut;
+                }
+            }
             Canvas canvas = new Canvas(decoded);
             if (dimColor != 0) canvas.drawColor(dimColor);
             // Extract vibrant frosted-glass backdrop & dynamic Material You seed BEFORE painting edge scrims.
             int[] seedOut = {ExpressiveGlass.DEFAULT_SEED_RGB};
             Bitmap blurred = makeBlurred(decoded, this.width, this.height, seedOut);
             paintReadabilityScrims(canvas, decoded.getWidth(), decoded.getHeight());
-            Bitmap sharp = makeSharpScaled(decoded, this.width, this.height, crispSharp);
+            Bitmap sharp = makeSharpScaled(decoded, this.width, this.height, crispSharp, targetSharpW, targetSharpH);
             // One copy in GPU memory instead of a software bitmap plus its texture; the decode stays off the UI
             // thread for rotations, and Home's return no longer uploads 4-8 MB to the GPU.
             Bitmap gpu = decoded.copy(Bitmap.Config.HARDWARE, false);
@@ -2262,7 +2701,7 @@ final class WallpaperPlayer {
         }
     }
 
-    private static Bitmap makeSharpScaled(Bitmap src, int screenW, int screenH, boolean crisp) {
+    private static Bitmap makeSharpScaled(Bitmap src, int screenW, int screenH, boolean crisp, int targetW, int targetH) {
         try {
             int sw = src.getWidth(), sh = src.getHeight();
             Rect crop;
@@ -2277,22 +2716,22 @@ final class WallpaperPlayer {
             } else {
                 crop = new Rect(0, 0, sw, sh);
             }
-            // When sharp-Home mode is active (crisp == true), keep 960x540 uSharp 100% untouched so Dock,
-            // top-right circular pills, and Liquid Clock refract crystal-sharp wallpaper details along their
-            // curved Liquid Glass 2.0 bezels (matching the Screensaver Now Playing card). Otherwise apply
-            // a soft 2-pass prefilter matching full-screen blurred Home mode.
-            int lw = ExpressiveGlass.HOME_WALLPAPER_SHARP_W;
-            int lh = ExpressiveGlass.HOME_WALLPAPER_SHARP_H;
+            // Follows the user's Live Refraction Quality resolution tier (240x135 up to Native 1920x1080).
+            // When sharp-Home mode is active (crisp == true), keep uSharp untouched for crystal prism bezels;
+            // otherwise apply a proportional soft 2-pass prefilter matching blurred-Home mode.
+            int lw = Math.max(64, targetW > 0 ? targetW : ExpressiveGlass.HOME_WALLPAPER_SHARP_W);
+            int lh = Math.max(36, targetH > 0 ? targetH : ExpressiveGlass.HOME_WALLPAPER_SHARP_H);
             Bitmap out = Bitmap.createBitmap(lw, lh, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(out);
             c.drawBitmap(src, crop, new Rect(0, 0, lw, lh), new Paint(Paint.FILTER_BITMAP_FLAG));
             if (!crisp) {
+                int r = Math.max(1, Math.round(5f * lw / 960f));
                 int[] px = new int[lw * lh];
                 int[] tmp = new int[lw * lh];
                 out.getPixels(px, 0, lw, 0, 0, lw, lh);
                 for (int pass = 0; pass < 2; pass++) {
-                    boxBlurHorizontal(px, tmp, lw, lh, 5);
-                    boxBlurVertical(tmp, px, lw, lh, 5);
+                    boxBlurHorizontal(px, tmp, lw, lh, r);
+                    boxBlurVertical(tmp, px, lw, lh, r);
                 }
                 out.setPixels(px, 0, lw, 0, 0, lw, lh);
             }

@@ -270,13 +270,23 @@ final class VinylDiscDrawable extends Drawable {
         c.restoreToCount(save);
 
         // Outer vinyl bevel rim (subtle luminous glass sheen on frosted dark pill).
-        rimPaint.setColor(focused ? 0x99FFFFFF : (spinning ? 0x85FFFFFF : 0x55FFFFFF));
+        int baseRim = focused ? 0x99 : (spinning ? 0x85 : 0x55);
+        rimPaint.setColor((((baseRim * drawableAlpha) / 255) << 24) | 0x00FFFFFF);
         c.drawCircle(cx, cy, r, rimPaint);
     }
 
+    private int drawableAlpha = 255;
+
     @Override
     public void setAlpha(int alpha) {
-        discPaint.setAlpha(alpha);
+        drawableAlpha = Math.max(0, Math.min(255, alpha));
+        discPaint.setAlpha(drawableAlpha);
+        sheenPaint.setAlpha(drawableAlpha);
+        groovePaint.setAlpha((0x2C * drawableAlpha) / 255);
+        labelPaint.setAlpha(drawableAlpha);
+        labelRingPaint.setAlpha((0x44 * drawableAlpha) / 255);
+        holePaint.setAlpha(drawableAlpha);
+        holeRimPaint.setAlpha((0x66 * drawableAlpha) / 255);
         invalidateSelf();
     }
 

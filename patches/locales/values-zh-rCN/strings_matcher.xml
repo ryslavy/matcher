@@ -226,7 +226,7 @@
     <!-- 应用内遥控器按键学习与重映射 -->
     <string name="rm_title">遥控器按键</string>
     <string name="rm_subtitle_ready">将任意遥控器按键映射为短按、双击或长按操作</string>
-    <string name="rm_subtitle_need_a11y">请在电视设置中开启 无障碍 → 主页按钮，以全局重映射按键</string>
+    <string name="rm_subtitle_need_a11y">请在电视设置中开启 无障碍 → 主页键，以全局重映射按键</string>
     <string name="rm_open_a11y">打开电视无障碍设置</string>
     <string name="rm_open_a11y_sub">全局重映射遥控器按键所需权限</string>
     <string name="rm_learn_btn">学习遥控器按键</string>
@@ -334,6 +334,8 @@
     <string name="fs_refract_res_native">原生</string>
     <string name="fs_refract_hz_home_label">刷新率 — 底部栏与胶囊按钮</string>
     <string name="fs_refract_hz_modals_label">刷新率 — 窗口、菜单与插件</string>
+    <string name="fs_refract_hz_behind_label">刷新率 — 菜单后的底部栏</string>
+    <string name="fs_refract_paused">已暂停</string>
     <string name="fs_refract_hz_basic_label">刷新率 — 基础模式（无光学）</string>
     <string name="fs_refract_reset">恢复默认</string>
     <string name="fs_default_screensaver">默认屏幕保护程序 (Android TV)</string>
@@ -421,7 +423,7 @@
     <string name="fs_screensaver_mode_system">系统屏保</string>
     <string name="fs_screensaver_mode_matcher">始终使用 Matcher</string>
     <string name="fs_screensaver_selected_ok">已将屏保设为 %1$s</string>
-    <string name="wallpaper_local_video">本地 / USB 视频</string>
+    <string name="wallpaper_local_video">本地与 USB 视频</string>
     <string name="wallpaper_local_video_next">下一个本地视频</string>
     <string name="fs_local_videos">本地与 USB 视频</string>
     <string name="fs_local_videos_browse">浏览</string>
@@ -460,4 +462,12 @@
     <string name="wallpaper_picsum_saved_toast">照片已保存到本地照片 (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">此照片已保存</string>
     <string name="wallpaper_picsum_save_error">无法保存照片</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">壁纸动态缩放</string>
+    <string name="fs_media_delete_title">删除文件？</string>
+    <string name="fs_media_delete_body">从存储中永久删除“%1$s”？</string>
+    <string name="fs_media_delete_btn">删除</string>
+    <string name="fs_media_deleted_toast">文件已删除</string>
+    <string name="fs_media_delete_failed">无法删除文件（存储为只读）</string>
 </resources>

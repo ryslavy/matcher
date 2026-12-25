@@ -56,6 +56,7 @@
         <!-- The timer picker: the app's own tile and, on the cleanyourtv launcher, its module card. -->
         <activity
             android:name=".TimerActivity"
+            android:launchMode="singleTask"
             android:exported="true"
             android:theme="@style/Theme.GlassOverlay">
             <intent-filter>

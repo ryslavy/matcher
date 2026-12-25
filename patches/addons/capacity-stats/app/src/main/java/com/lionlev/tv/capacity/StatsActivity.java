@@ -223,6 +223,12 @@ public final class StatsActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        if (modal != null) modal.onNewIntent(intent);
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         if (modal != null) modal.onResume();
@@ -286,7 +292,7 @@ public final class StatsActivity extends Activity {
         } catch (java.io.IOException ignored) { }
 
         java.io.File data = Environment.getDataDirectory();
-        long free = data.getFreeSpace();
+        long free = data.getUsableSpace();
         long total = data.getTotalSpace();
         String storage = getString(R.string.storage, number(StatsCapacity.storage(free, total)));
         float storageRatio = total > 0 ? Math.max(0L, total - free) / (float) total : -1f;

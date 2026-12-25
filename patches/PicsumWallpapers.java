@@ -99,25 +99,41 @@ final class PicsumWallpapers {
         return IN_FLIGHT.get();
     }
 
+    private static final java.util.List<Consumer<File>> PENDING_CALLBACKS = new java.util.ArrayList<>();
+
     /**
      * Fetches a fresh 1920x1080 photo from Picsum off the UI thread and delivers the updated cache
-     * file (or {@code null} on failure) on the main thread. Concurrent calls coalesce cleanly.
+     * file (or {@code null} on failure) on the main thread. Concurrent calls coalesce cleanly onto the
+     * in-flight download so every waiter receives the freshly fetched photo.
      */
     static void fetchFreshAsync(Context ctx, @Nullable Consumer<File> onDone) {
         final Context app = ctx.getApplicationContext();
-        if (!IN_FLIGHT.compareAndSet(false, true)) {
-            if (onDone != null) mainHandler().post(() -> onDone.accept(hasCached(app) ? currentFile(app) : null));
-            return;
+        synchronized (PENDING_CALLBACKS) {
+            if (onDone != null) PENDING_CALLBACKS.add(onDone);
+            if (!IN_FLIGHT.compareAndSet(false, true)) {
+                return;
+            }
         }
         WORKER.execute(() -> {
             File result = null;
             try {
                 result = fetchFreshBlocking(app);
             } finally {
-                IN_FLIGHT.set(false);
+                java.util.List<Consumer<File>> waiters;
+                synchronized (PENDING_CALLBACKS) {
+                    waiters = new java.util.ArrayList<>(PENDING_CALLBACKS);
+                    PENDING_CALLBACKS.clear();
+                    IN_FLIGHT.set(false);
+                }
+                final File finalFile = result;
+                if (!waiters.isEmpty()) {
+                    mainHandler().post(() -> {
+                        for (Consumer<File> cb : waiters) {
+                            cb.accept(finalFile);
+                        }
+                    });
+                }
             }
-            final File finalFile = result;
-            if (onDone != null) mainHandler().post(() -> onDone.accept(finalFile));
         });
     }
 

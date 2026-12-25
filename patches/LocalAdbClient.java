@@ -339,9 +339,15 @@ final class LocalAdbClient implements Closeable {
                 // Safe rollback in exact reverse order: stock launcher FIRST, SetupWraith SECOND.
                 if (!stockPkg.isEmpty()) {
                     adb.shell("pm enable --user 0 " + stockPkg);
-                    adb.shell("cmd package set-home-activity --user 0 $(cmd package resolve-activity --brief "
-                            + "-a android.intent.action.MAIN -c android.intent.category.HOME " + stockPkg
-                            + " | tail -n 1)");
+                    String rbComp = parseResolvedComponent(adb.shell(
+                            "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME "
+                                    + stockPkg));
+                    if (rbComp.isEmpty() && STOCK_LAUNCHER_PKG.equals(stockPkg)) {
+                        rbComp = STOCK_LAUNCHER_ACT;
+                    }
+                    if (!rbComp.isEmpty() && SAFE_COMPONENT.matcher(rbComp).matches()) {
+                        adb.shell("cmd package set-home-activity --user 0 " + rbComp);
+                    }
                 }
                 if (disabledSetupWraith) {
                     adb.shell("pm enable --user 0 " + SETUPWRAITH_PKG);
@@ -368,13 +374,13 @@ final class LocalAdbClient implements Closeable {
                 + addonCmds
                 + "appops write-settings 2>/dev/null; "
                 + "cmd notification allow_listener " + myPkg + "/.GuardRevival 2>/dev/null; true");
-        String prev = adb.shell("settings get secure enabled_accessibility_services").trim();
+        String prev = sanitizeAccessibilityList(adb.shell("settings get secure enabled_accessibility_services"));
         String merged = mergeAccessibilityService(prev, myService);
         boolean hasSleep = installedAddons != null && installedAddons.contains(ADDON_SLEEP_TIMER_PKG);
         if (hasSleep) {
             merged = mergeAccessibilityService(merged, ADDON_SLEEP_SERVICE);
         }
-        adb.shell("settings put secure enabled_accessibility_services ''");
+        adb.shell("settings put secure enabled_accessibility_services ''; settings put secure accessibility_enabled 0");
         SystemClock.sleep(800);
         adb.shell("settings put secure enabled_accessibility_services '" + merged
                 + "'; settings put secure accessibility_enabled 1; sync");
@@ -408,7 +414,7 @@ final class LocalAdbClient implements Closeable {
         // Order matters on Android 14 Google TV: enable stock launcher BEFORE setupwraith!
         String saved = FeaturePrefs.lastStockLauncher(ctx);
         String stockPkg = (!saved.isEmpty() && SAFE_PACKAGE.matcher(saved).matches()) ? saved : STOCK_LAUNCHER_PKG;
-        adb.shell("pm enable --user 0 " + stockPkg);
+        String enableOut = adb.shell("pm enable --user 0 " + stockPkg);
         String resolved = adb.shell(
                 "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME "
                         + stockPkg).trim();
@@ -416,9 +422,15 @@ final class LocalAdbClient implements Closeable {
         if (component.isEmpty() && STOCK_LAUNCHER_PKG.equals(stockPkg)) {
             component = STOCK_LAUNCHER_ACT;
         }
-        if (!component.isEmpty()) {
-            adb.shell("cmd package set-home-activity --user 0 " + component);
+        boolean stockEnabledOk = enableOut != null
+                && !enableOut.toLowerCase(java.util.Locale.US).contains("exception")
+                && !enableOut.toLowerCase(java.util.Locale.US).contains("error")
+                && (!component.isEmpty() && SAFE_COMPONENT.matcher(component).matches());
+        if (!stockEnabledOk) {
+            throw new IOException("Refusing to re-enable setupwraith because stock launcher could not be enabled: "
+                    + (enableOut != null ? enableOut.trim() : ""));
         }
+        adb.shell("cmd package set-home-activity --user 0 " + component);
         adb.shell("pm enable --user 0 " + SETUPWRAITH_PKG);
         adb.shell("sync");
     }
@@ -696,13 +708,33 @@ final class LocalAdbClient implements Closeable {
         return slash > 0 ? last.substring(0, slash) : last;
     }
 
+    static String sanitizeAccessibilityList(@Nullable String raw) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty() || "null".equals(trimmed)) return "";
+        StringBuilder clean = new StringBuilder();
+        for (String entry : trimmed.split(":")) {
+            String e = entry.trim();
+            if (e.isEmpty() || !SAFE_COMPONENT.matcher(e).matches()) continue;
+            if (clean.length() > 0) clean.append(':');
+            clean.append(e);
+        }
+        return clean.toString();
+    }
+
     static String mergeAccessibilityService(@Nullable String existing, String component) {
-        String raw = existing == null ? "" : existing.trim();
-        if (raw.isEmpty() || "null".equals(raw)) return component;
+        String raw = sanitizeAccessibilityList(existing);
+        if (raw.isEmpty()) return component;
+        int slash = component.indexOf('/');
+        String pkgPrefix = slash > 0 ? component.substring(0, slash + 1) : "";
         String simpleClass = component.contains(".") ? component.substring(component.lastIndexOf('.') + 1) : component;
         for (String entry : raw.split(":")) {
             String e = entry.trim();
-            if (e.equals(component) || (!simpleClass.isEmpty() && e.endsWith("." + simpleClass))) {
+            if (e.equals(component)) {
+                return raw;
+            }
+            if (!pkgPrefix.isEmpty() && e.startsWith(pkgPrefix)
+                    && !simpleClass.isEmpty() && e.endsWith("." + simpleClass)) {
                 return raw;
             }
         }

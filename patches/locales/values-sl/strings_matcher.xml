@@ -336,6 +336,8 @@
     <string name="fs_refract_res_native">Izvorna</string>
     <string name="fs_refract_hz_home_label">Osveževanje — Dock in pilule</string>
     <string name="fs_refract_hz_modals_label">Osveževanje — Okna in dodatki</string>
+    <string name="fs_refract_hz_behind_label">Osveževanje — Dock za odprtimi okni</string>
+    <string name="fs_refract_paused">Začasno ustavljeno</string>
     <string name="fs_refract_hz_basic_label">Osveževanje — Osnovni način (brez optike)</string>
     <string name="fs_refract_reset">Ponastavi privzeto</string>
     <string name="fs_default_screensaver">Privzeti ohranjevalnik zaslona (Android TV)</string>
@@ -423,7 +425,7 @@
     <string name="fs_screensaver_mode_system">Sistemski ohranjevalnik</string>
     <string name="fs_screensaver_mode_matcher">Vedno Matcher</string>
     <string name="fs_screensaver_selected_ok">Ohranjevalnik: %1$s</string>
-    <string name="wallpaper_local_video">Lokalni / USB videi</string>
+    <string name="wallpaper_local_video">Lokalni in USB videi</string>
     <string name="wallpaper_local_video_next">Naslednji lokalni video</string>
     <string name="fs_local_videos">Lokalni in USB videi</string>
     <string name="fs_local_videos_browse">Brskaj</string>
@@ -462,4 +464,12 @@
     <string name="wallpaper_picsum_saved_toast">Fotografija shranjena v Lokalne fotografije (%1$s)</string>
     <string name="wallpaper_picsum_already_saved">Ta fotografija je že shranjena</string>
     <string name="wallpaper_picsum_save_error">Fotografije ni bilo mogoče shraniti</string>
+
+    <!-- v1.3.6: Wallpaper motion & local/USB media delete -->
+    <string name="fs_wallpaper_motion">Gibanje ozadja</string>
+    <string name="fs_media_delete_title">Izbrisati datoteko?</string>
+    <string name="fs_media_delete_body">Trajno izbrisati »%1$s« iz shrambe?</string>
+    <string name="fs_media_delete_btn">Izbriši</string>
+    <string name="fs_media_deleted_toast">Datoteka izbrisana</string>
+    <string name="fs_media_delete_failed">Datoteke ni mogoče izbrisati (shramba samo za branje)</string>
 </resources>

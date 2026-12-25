@@ -243,6 +243,9 @@ public final class QuickSettingsActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            UiFont.install(getLayoutInflater(), this);
+        }
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
@@ -270,7 +273,7 @@ public final class QuickSettingsActivity extends Activity {
         if (OverlayActivity.isLive()) {
             OverlayActivity.finishForHandoff();
         }
-        if (!overHome && !hasLiveBackdrop) {
+        if (!overHome && !hasLiveBackdrop && ExpressiveGlass.isHomeBackdropBlurEnabled()) {
             ExpressiveGlass.applyWindowBlur(getWindow(), density, ExpressiveGlass.SHADE_BLUR_RADIUS_DP, 0.36f);
         } else {
             // AGSL blur veil owns 100% of darkening with smooth alpha animation — zero double-dim or Frame-0 snap.
@@ -449,9 +452,8 @@ public final class QuickSettingsActivity extends Activity {
         if (showInputs) {
             ImageView btnInputsCc = makeMiniMediaBtn(R.drawable.ic_input);
             btnInputsCc.setContentDescription(getString(R.string.inputs));
-            btnInputsCc.setOnClickListener(v -> launchAndClose(new Intent(this, MainActivity.class)
-                    .setAction(MainActivity.ACTION_VIEW_INPUTS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)));
+            btnInputsCc.setOnClickListener(v -> launchAndClose(
+                    MainActivity.buildHomeTaskIntent(this).setAction(MainActivity.ACTION_VIEW_INPUTS)));
             headerShortcuts.add(btnInputsCc);
         }
         if (showWifi) {
@@ -607,14 +609,22 @@ public final class QuickSettingsActivity extends Activity {
         boolean ethernet = false;
         try {
             ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-            Network active = cm != null ? cm.getActiveNetwork() : null;
-            NetworkCapabilities caps = (cm != null && active != null) ? cm.getNetworkCapabilities(active) : null;
-            if (caps != null) {
-                ethernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
-                online = ethernet
-                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
-                validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            if (cm != null) {
+                // Scan all non-VPN networks so an active VPN never misreports Wi-Fi/Ethernet as red Offline.
+                for (Network net : cm.getAllNetworks()) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                    if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
+                    boolean isEth = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+                    boolean isPhys = isEth
+                            || caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                            || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+                    if (!isPhys) continue;
+                    online = true;
+                    if (isEth) ethernet = true;
+                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                        validated = true;
+                    }
+                }
             }
         } catch (RuntimeException ignored) {
         }
@@ -1011,6 +1021,29 @@ public final class QuickSettingsActivity extends Activity {
         for (HomeAssistantClient.Control c : all) {
             if (c.isOffered()) visible.add(c);
         }
+        // In-place refresh when entity list is unchanged so 30s background polls never steal D-pad focus.
+        if (visible.size() == haControls.size() && visible.size() == haTiles.size() && !visible.isEmpty()) {
+            boolean sameOrder = true;
+            for (int i = 0; i < visible.size(); i++) {
+                if (!visible.get(i).entityId.equals(haControls.get(i).entityId)) {
+                    sameOrder = false;
+                    break;
+                }
+            }
+            if (sameOrder) {
+                for (int i = 0; i < visible.size(); i++) {
+                    HomeAssistantClient.Control ctl = visible.get(i);
+                    TileViews tv = haTiles.get(i);
+                    tv.title.setText(ctl.name);
+                    tv.sub.setText(formatHaState(ctl));
+                    tv.setActive(ctl.isActive());
+                    tv.root.setAlpha(ctl.isUnavailable() ? 0.50f : 1f);
+                }
+                haControls.clear();
+                haControls.addAll(visible);
+                return;
+            }
+        }
         haControls.clear();
         haControls.addAll(visible);
         haTiles.clear();
@@ -1314,7 +1347,15 @@ public final class QuickSettingsActivity extends Activity {
             boolean showSave = mode == WallpaperPlayer.SKIP_PICSUM && PicsumWallpapers.hasCached(this);
             savePicsumRow.setVisibility(showSave ? View.VISIBLE : View.GONE);
             if (showSave) {
-                updateSavePicsumRowBadge(PicsumWallpapers.isCurrentPhotoAlreadySaved(this));
+                final Context appCtx = getApplicationContext();
+                AmbientWeather.runAsync(() -> {
+                    boolean alreadySaved = PicsumWallpapers.isCurrentPhotoAlreadySaved(appCtx);
+                    MAIN.post(() -> {
+                        if (!closing && !isFinishing() && !isDestroyed()) {
+                            updateSavePicsumRowBadge(alreadySaved);
+                        }
+                    });
+                });
             }
         }
     }
@@ -1974,6 +2015,10 @@ public final class QuickSettingsActivity extends Activity {
             if (!handingOff) MainActivity.setControlCenterOpen(false);
         } else if (!handingOff) {
             MainActivity.setControlCenterOpen(false);
+        }
+        if (settingsDrawerAnim != null) {
+            settingsDrawerAnim.cancel();
+            settingsDrawerAnim = null;
         }
         if (panelStage != null) Motion.cancelPanelAnim(panelStage);
         if (panel != null) Motion.cancelPanelAnim(panel);

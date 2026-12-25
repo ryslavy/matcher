@@ -384,7 +384,12 @@ public class GlassView extends View {
         }
         int bw = Math.max(2, (w + 1) / 2);
         int bh = Math.max(2, (h + 1) / 2);
-        Bitmap bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+        Bitmap bmp;
+        try {
+            bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+        } catch (OutOfMemoryError oom) {
+            return null;
+        }
         Canvas c = new Canvas(bmp);
         c.scale(bw / (float) w, bh / (float) h);
 
@@ -600,14 +605,16 @@ public class GlassView extends View {
         // 1. Pre-baked 2-stage Gaussian bloom + lift shadow (single GPU texture blit, 0 BlurMaskFilter, 0 stencil).
         if (!flat || halo) {
             Bitmap glowBmp = getOrBuildGlowBitmap(w, h, rect, effRadius);
-            if (moving) {
-                float kx = (glowR - glowL) / rect.width();
-                float ky = (glowB - glowT) / rect.height();
-                workRect.set(glowL - inset * kx, glowT - inset * ky, glowR + inset * kx, glowB + inset * ky);
-            } else {
-                workRect.set(0f, 0f, w, h);
+            if (glowBmp != null) {
+                if (moving) {
+                    float kx = (glowR - glowL) / rect.width();
+                    float ky = (glowB - glowT) / rect.height();
+                    workRect.set(glowL - inset * kx, glowT - inset * ky, glowR + inset * kx, glowB + inset * ky);
+                } else {
+                    workRect.set(0f, 0f, w, h);
+                }
+                canvas.drawBitmap(glowBmp, null, workRect, glowBmpPaint);
             }
-            canvas.drawBitmap(glowBmp, null, workRect, glowBmpPaint);
         }
 
         // 2. Fleeting translucent refraction shimmer ONLY while morphing in flight (dissolves smoothly to 0%).

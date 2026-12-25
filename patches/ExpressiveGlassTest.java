@@ -662,4 +662,46 @@ public class ExpressiveGlassTest {
             ExpressiveGlass.setGlassStyle(prevStyle);
         }
     }
+
+    @Test
+    public void folderBannerRefreshDetectsStyleSeedAndSharpChanges() {
+        assertTrue("Style change must refresh folder banners immediately",
+                AppAdapter.shouldRefreshFolderBanners(
+                        ExpressiveGlass.STYLE_CHROMATIC, 0xD97228, false,
+                        ExpressiveGlass.STYLE_TONAL, 0xD97228, false,
+                        true, 0L, 1500L));
+        assertTrue("Sharp-corners toggle must refresh folder banners immediately",
+                AppAdapter.shouldRefreshFolderBanners(
+                        ExpressiveGlass.STYLE_CHROMATIC, 0xD97228, true,
+                        ExpressiveGlass.STYLE_CHROMATIC, 0xD97228, false,
+                        true, 0L, 1500L));
+        assertTrue("Static wallpaper seed change refreshes immediately without throttle",
+                AppAdapter.shouldRefreshFolderBanners(
+                        ExpressiveGlass.STYLE_CHROMATIC, 0x228844, false,
+                        ExpressiveGlass.STYLE_CHROMATIC, 0x2563EB, false,
+                        false, 0L, 1500L));
+        assertTrue("Live video seed drift inside throttle window waits",
+                !AppAdapter.shouldRefreshFolderBanners(
+                        ExpressiveGlass.STYLE_CHROMATIC, 0xD97228, false,
+                        ExpressiveGlass.STYLE_CHROMATIC, 0x2563EB, false,
+                        true, 400L, 1500L));
+        assertTrue("Live video large seed drift after throttle window refreshes",
+                AppAdapter.shouldRefreshFolderBanners(
+                        ExpressiveGlass.STYLE_CHROMATIC, 0xD97228, false,
+                        ExpressiveGlass.STYLE_CHROMATIC, 0x2563EB, false,
+                        true, 1600L, 1500L));
+        assertTrue("Tiny video seed jitter does not churn folder bitmaps",
+                !AppAdapter.shouldRefreshFolderBanners(
+                        ExpressiveGlass.STYLE_CHROMATIC, 0x2866EC, false,
+                        ExpressiveGlass.STYLE_CHROMATIC, 0x2563EB, false,
+                        true, 2000L, 1500L));
+    }
+
+    @Test
+    public void focusRingStaysUnifiedLuminousAcrossAllGlassStyles() {
+        assertTrue("Focus ring must stay unified luminous even on Frost White",
+                !GlassView.resolveFocusRingLightSurface(true));
+        assertTrue("Focus ring stays luminous on dark glass styles",
+                !GlassView.resolveFocusRingLightSurface(false));
+    }
 }

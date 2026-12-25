@@ -880,6 +880,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     }
                     backdropBlurVeil.invalidate();
                     backdropBlurVeilHost.invalidate();
+                    // Drop the pre-modal Home PixelCopy snapshot so Control Center / Settings panels
+                    // immediately refract the freshly loaded wallpaper behind the blurred veil.
+                    ExpressiveGlass.clearHomeLiveBackdrop();
                 } else {
                     // Wallpaper switched to "None" (or bitmap unavailable): collapse the empty veil and
                     // apply GPU RenderEffect directly onto root so Home stays blurred cleanly behind modals.
@@ -901,14 +904,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             applyHomeTypography();
             if (dockDecoration != null) dockDecoration.invalidateBackdrop();
+            if (adapter != null) adapter.refreshFolderBanners();
             if (grid != null) grid.invalidate();
             invalidateTopButtons();
             View clk = findViewById(R.id.clock);
             if (clk instanceof LiquidClockView) clk.invalidate();
             // Immediately refresh every open Home overlay/popup (Media Mini-Player, Folders, Menus,
-            // Recents, Library, Control Center, Settings + nested dialogs) so none stay pinned to old art.
+            // Recents, Library, Control Center, Settings + nested dialogs) so none stay pinned to old art or Material You tint.
             if (hasOpenHomeFloatingUi()) {
-                refreshLiveLiquidPanels();
+                refreshLiveLiquidPanels(true);
             }
         });
         wallpaperPlayer.setOnWallpaperSettled(() -> {
@@ -965,6 +969,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             if (redrawHomeChrome) {
                 if (dockDecoration != null) dockDecoration.invalidateBackdrop();
+                if (adapter != null) adapter.refreshFolderBannersIfSeedDrifted(1500L);
                 if (grid != null) grid.invalidate();
                 invalidateTopButtons();
                 View clk = findViewById(R.id.clock);
@@ -1769,6 +1774,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             applyDockAmbientGlowLive(wantGlowMode);
         }
         refreshAutoGlassStyleIfNeeded();
+        if (adapter != null) adapter.refreshFolderBannersIfStale();
         if (wallpaperPlayer != null) wallpaperPlayer.refreshSharpnessIfNeeded(ExpressiveGlass.wantsCrispBackdrop());
         applyHomeTypography();
         if (!OverlayActivity.isLive() && !OverlayActivity.isLaunchInFlight()) overlayOpen = false;
@@ -3564,6 +3570,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     static void refreshLiveLiquidPanels() {
+        refreshLiveLiquidPanels(false);
+    }
+
+    static void refreshLiveLiquidPanels(boolean seedChangedImmediately) {
         MainActivity inst = currentInstance;
         if (inst != null && !inst.isDestroyed()) {
             if (inst.openPopup != null && inst.openPopup.getContentView() != null) {
@@ -3583,8 +3593,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         OverlayActivity.refreshBackdropIfOpen();
-        QuickSettingsActivity.refreshBackdropIfOpen();
-        LauncherSettingsActivity.refreshBackdropIfOpen();
+        QuickSettingsActivity.refreshBackdropIfOpen(seedChangedImmediately);
+        LauncherSettingsActivity.refreshBackdropIfOpen(seedChangedImmediately);
     }
 
     static void suspendHomeAerialForScreensaver(boolean suspended) {

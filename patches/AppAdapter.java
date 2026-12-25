@@ -272,6 +272,16 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private int docked, emptySlots;
     private boolean rtlAppGrid;
     @Nullable
+    /** Payload token for in-place folder banner swaps (zero ViewHolder replacement or focus flicker). */
+    private static final Object PAYLOAD_FOLDER_BANNER = new Object();
+
+    @Nullable
+    private RecyclerView attachedGrid;
+    private int lastFolderBannerStyle = Integer.MIN_VALUE;
+    private int lastFolderBannerSeed = Integer.MIN_VALUE;
+    private boolean lastFolderBannerSharp;
+    private long lastFolderBannerRefreshMs;
+
     private DockCarouselHolder activeDockCarousel;
     /** Never shown as tiles (res/values/config.xml, hidden_apps). */
     private final Set<String> hidden;
@@ -593,25 +603,95 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return out;
     }
 
+    /** Pure-JVM helper: true when style, sharp corners, or dynamic Material You seed drifted enough to redraw folder pockets. */
+    static boolean shouldRefreshFolderBanners(int curStyle, int curSeed, boolean curSharp,
+                                              int prevStyle, int prevSeed, boolean prevSharp,
+                                              boolean allowDriftThrottle, long elapsedMs, long minIntervalMs) {
+        if (curStyle != prevStyle || curSharp != prevSharp) return true;
+        if (curSeed == prevSeed) return false;
+        if (!allowDriftThrottle) return true;
+        if (elapsedMs < minIntervalMs) return false;
+        int dr = Math.abs(((curSeed >> 16) & 0xFF) - ((prevSeed >> 16) & 0xFF));
+        int dg = Math.abs(((curSeed >> 8) & 0xFF) - ((prevSeed >> 8) & 0xFF));
+        int db = Math.abs((curSeed & 0xFF) - (prevSeed & 0xFF));
+        return (dr + dg + db) >= 24;
+    }
+
+    /** Refreshes folder banners immediately if style, wallpaper seed, or corner mode changed while Home was paused. */
+    void refreshFolderBannersIfStale() {
+        int curStyle = ExpressiveGlass.glassStyle();
+        int curSeed = ExpressiveGlass.dynamicSeedRgb();
+        boolean curSharp = ExpressiveGlass.isSharpCornersEnabled();
+        if (shouldRefreshFolderBanners(curStyle, curSeed, curSharp,
+                lastFolderBannerStyle, lastFolderBannerSeed, lastFolderBannerSharp, false, 0L, 0L)) {
+            refreshFolderBanners();
+        }
+    }
+
+    /** Throttled refresh for live video wallpapers whose dominant Material You color shifts across scenes. */
+    void refreshFolderBannersIfSeedDrifted(long minIntervalMs) {
+        int curStyle = ExpressiveGlass.glassStyle();
+        int curSeed = ExpressiveGlass.dynamicSeedRgb();
+        boolean curSharp = ExpressiveGlass.isSharpCornersEnabled();
+        long now = android.os.SystemClock.uptimeMillis();
+        if (shouldRefreshFolderBanners(curStyle, curSeed, curSharp,
+                lastFolderBannerStyle, lastFolderBannerSeed, lastFolderBannerSharp,
+                true, now - lastFolderBannerRefreshMs, minIntervalMs)) {
+            refreshFolderBanners();
+        }
+    }
+
     /** Regenerates frosted folder pocket previews in-place when Glass Material style or wallpaper seed changes. */
     void refreshFolderBanners() {
+        lastFolderBannerStyle = ExpressiveGlass.glassStyle();
+        lastFolderBannerSeed = ExpressiveGlass.dynamicSeedRgb();
+        lastFolderBannerSharp = ExpressiveGlass.isSharpCornersEnabled();
+        lastFolderBannerRefreshMs = android.os.SystemClock.uptimeMillis();
+        boolean overflow = isOverflowDockActive();
+        boolean touchedOverflowDock = false;
         for (int i = 0, n = items.size(); i < n; i++) {
             Entry e = items.get(i);
             if (e.kind == Entry.FOLDER) {
                 Drawable preview = folderBanner(e.folderMembers);
                 items.set(i, new Entry(Entry.FOLDER, e.label, e.component, preview, null, null,
                         e.ambient, e.ambientSecondary, e.folderId, e.folderMembers));
-                if (isOverflowDockActive() && i < docked) {
-                    if (activeDockCarousel != null) activeDockCarousel.innerAdapter.notifyItemChanged(i);
+                if (overflow && i < docked) {
+                    touchedOverflowDock = true;
+                    if (activeDockCarousel != null) {
+                        RecyclerView.ViewHolder vh = activeDockCarousel.dockRv.findViewHolderForAdapterPosition(i);
+                        if (vh instanceof Holder) {
+                            ((Holder) vh).banner.setImageDrawable(preview);
+                            ((Holder) vh).card.invalidate();
+                        }
+                        activeDockCarousel.innerAdapter.notifyItemChanged(i, PAYLOAD_FOLDER_BANNER);
+                    }
                 } else {
-                    notifyItemChanged(logicalToOuter(i));
+                    int outer = logicalToOuter(i);
+                    if (attachedGrid != null) {
+                        RecyclerView.ViewHolder vh = attachedGrid.findViewHolderForAdapterPosition(outer);
+                        if (vh instanceof Holder) {
+                            ((Holder) vh).banner.setImageDrawable(preview);
+                            ((Holder) vh).card.invalidate();
+                        }
+                    }
+                    notifyItemChanged(outer, PAYLOAD_FOLDER_BANNER);
                 }
+            }
+        }
+        if (touchedOverflowDock) {
+            if (activeDockCarousel != null) {
+                activeDockCarousel.dockRv.invalidate();
+            } else {
+                notifyItemChanged(0);
             }
         }
     }
 
     /** Android 17 frosted-glass folder pocket with adaptive balanced member previews and subtle recessed shadows. */
     private Drawable folderBanner(List<Entry> members) {
+        lastFolderBannerStyle = ExpressiveGlass.glassStyle();
+        lastFolderBannerSeed = ExpressiveGlass.dynamicSeedRgb();
+        lastFolderBannerSharp = ExpressiveGlass.isSharpCornersEnabled();
         int w = 360, h = 202;
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
@@ -866,6 +946,35 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         h.card.setRotationX(0f);
         h.card.setRotationY(0f);
         if (h.sheen != null) h.sheen.reset();
+    }
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        attachedGrid = recyclerView;
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        if (attachedGrid == recyclerView) attachedGrid = null;
+        super.onDetachedFromRecyclerView(recyclerView);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int outerPos, @NonNull List<Object> payloads) {
+        if (!payloads.isEmpty() && payloads.contains(PAYLOAD_FOLDER_BANNER) && holder instanceof Holder) {
+            int pos = outerToLogical(outerPos);
+            if (pos >= 0 && pos < items.size()) {
+                Entry e = items.get(pos);
+                if (e.kind == Entry.FOLDER && e.banner != null) {
+                    Holder h = (Holder) holder;
+                    h.banner.setImageDrawable(e.banner);
+                    h.card.invalidate();
+                    return;
+                }
+            }
+        }
+        super.onBindViewHolder(holder, outerPos, payloads);
     }
 
     @Override
@@ -1695,6 +1804,20 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 @Override
                 public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
                     return owner.createTileHolder(parent, innerW, parentH, true, true);
+                }
+
+                @Override
+                public void onBindViewHolder(@NonNull Holder holder, int position, @NonNull List<Object> payloads) {
+                    if (!payloads.isEmpty() && payloads.contains(PAYLOAD_FOLDER_BANNER)
+                            && position >= 0 && position < owner.docked && position < owner.items.size()) {
+                        Entry e = owner.items.get(position);
+                        if (e.kind == Entry.FOLDER && e.banner != null) {
+                            holder.banner.setImageDrawable(e.banner);
+                            holder.card.invalidate();
+                            return;
+                        }
+                    }
+                    super.onBindViewHolder(holder, position, payloads);
                 }
 
                 @Override

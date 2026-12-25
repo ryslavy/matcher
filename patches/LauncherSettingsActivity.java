@@ -64,9 +64,14 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     static void refreshBackdropIfOpen() {
+        refreshBackdropIfOpen(false);
+    }
+
+    static void refreshBackdropIfOpen(boolean seedChangedImmediately) {
         LauncherSettingsActivity a = active();
         if (a != null && !a.isFinishing() && !a.isDestroyed()) {
             if (a.overHome) {
+                a.refreshThemeIfSeedChanged(!seedChangedImmediately);
                 ExpressiveGlass.invalidateLiquidPanels(a.backdrop);
                 if (a.subDialog != null && a.subDialog.isShowing() && a.subDialog.getWindow() != null) {
                     ExpressiveGlass.invalidateLiquidPanels(a.subDialog.getWindow().getDecorView());
@@ -690,8 +695,25 @@ public final class LauncherSettingsActivity extends Activity {
         sysPill.setText(sp);
     }
 
+    private int lastThemeSeed = Integer.MIN_VALUE;
+    private long lastThemeSeedRefreshMs;
+
+    private void refreshThemeIfSeedChanged(boolean throttleDrift) {
+        int curSeed = ExpressiveGlass.dynamicSeedRgb();
+        int curStyle = ExpressiveGlass.glassStyle();
+        boolean curSharp = ExpressiveGlass.isSharpCornersEnabled();
+        long now = android.os.SystemClock.uptimeMillis();
+        if (!AppAdapter.shouldRefreshFolderBanners(curStyle, curSeed, curSharp,
+                curStyle, lastThemeSeed, curSharp, throttleDrift, now - lastThemeSeedRefreshMs, 1500L)) {
+            return;
+        }
+        applyGlassThemeLive();
+    }
+
     private void applyGlassThemeLive() {
         if (panel == null) return;
+        lastThemeSeed = ExpressiveGlass.dynamicSeedRgb();
+        lastThemeSeedRefreshMs = android.os.SystemClock.uptimeMillis();
         for (TextView tv : tabPills) {
             if (tv != null) tv.setBackground(ExpressiveGlass.makeAdaptiveChoiceBg(density, 14f, TAB_ACCENT));
         }

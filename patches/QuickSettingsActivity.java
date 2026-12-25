@@ -94,9 +94,14 @@ public final class QuickSettingsActivity extends Activity {
     }
 
     static void refreshBackdropIfOpen() {
+        refreshBackdropIfOpen(false);
+    }
+
+    static void refreshBackdropIfOpen(boolean seedChangedImmediately) {
         QuickSettingsActivity a = active();
         if (a != null && !a.isFinishing() && !a.isDestroyed()) {
             if (a.overHome) {
+                a.refreshAdaptiveSurfacesIfSeedChanged(!seedChangedImmediately);
                 ExpressiveGlass.invalidateLiquidPanels(a.rootLayout);
             } else {
                 a.applyCapturedBackdrop();
@@ -232,6 +237,11 @@ public final class QuickSettingsActivity extends Activity {
         }
     };
 
+    private final List<View> headerShortcutViews = new ArrayList<>();
+    private final List<View> bottomPillViews = new ArrayList<>();
+    private int lastSurfaceSeed = Integer.MIN_VALUE;
+    private long lastSurfaceSeedRefreshMs;
+
     private boolean closing;
     private boolean initialLayoutSettled;
     private boolean mediaTrackerActive;
@@ -316,6 +326,8 @@ public final class QuickSettingsActivity extends Activity {
         scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
         ExpressiveGlass.applyAdaptiveContentTheme(panel);
+        lastSurfaceSeed = ExpressiveGlass.dynamicSeedRgb();
+        lastSurfaceSeedRefreshMs = SystemClock.uptimeMillis();
 
         int ringPad = FocusRingController.wrapInsetPx(density);
         panelStage = new FrameLayout(this);
@@ -510,6 +522,9 @@ public final class QuickSettingsActivity extends Activity {
         rightCol.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         rightCol.setClipChildren(false);
         rightCol.setClipToPadding(false);
+
+        headerShortcutViews.clear();
+        headerShortcutViews.addAll(headerShortcuts);
 
         int total = headerShortcuts.size();
         boolean twoRows = total >= 4 || (showAutoVpnBadge && total >= 3);
@@ -1124,6 +1139,10 @@ public final class QuickSettingsActivity extends Activity {
         }
         btnSettingsPill = btnSettings;
         LinearLayout btnPower = makeBottomPill(R.drawable.ic_cc_power, getString(R.string.cc_sleep_tv));
+        bottomPillViews.clear();
+        bottomPillViews.add(btnSaver);
+        bottomPillViews.add(btnSettings);
+        bottomPillViews.add(btnPower);
 
         btnSaver.setOnClickListener(v -> launchScreensaver());
         btnSettings.setOnClickListener(v -> {
@@ -2121,5 +2140,50 @@ public final class QuickSettingsActivity extends Activity {
         void applyReorderStyle(boolean reordering, boolean carried) {
             applyBackgroundIfChanged(lastActive, reordering, carried);
         }
+
+        void refreshThemeBackground(boolean carried) {
+            appliedBgState = -1;
+            applyBackgroundIfChanged(lastActive, reorderingTiles, carried);
+        }
+    }
+
+    /** Re-tints all Control Center tiles, pills, media strip, and drawer rows when the wallpaper Material You seed shifts live. */
+    private void refreshAdaptiveSurfacesIfSeedChanged(boolean throttleDrift) {
+        int curSeed = ExpressiveGlass.dynamicSeedRgb();
+        int curStyle = ExpressiveGlass.glassStyle();
+        boolean curSharp = ExpressiveGlass.isSharpCornersEnabled();
+        long now = SystemClock.uptimeMillis();
+        if (!AppAdapter.shouldRefreshFolderBanners(curStyle, curSeed, curSharp,
+                curStyle, lastSurfaceSeed, curSharp, throttleDrift, now - lastSurfaceSeedRefreshMs, 1500L)) {
+            return;
+        }
+        lastSurfaceSeed = curSeed;
+        lastSurfaceSeedRefreshMs = now;
+        if (mediaBox != null) {
+            mediaBox.setBackground(ExpressiveGlass.makeAdaptiveCardBg(density, 18f, false));
+        }
+        for (ImageView btn : new ImageView[]{mediaPrev, mediaPlayPause, mediaNext}) {
+            if (btn != null) btn.setBackground(makeTileBg(false, 0, 0, dp(18)));
+        }
+        for (View btn : headerShortcutViews) {
+            if (btn != null) btn.setBackground(makeTileBg(false, 0, 0, dp(18)));
+        }
+        for (int i = 0; i < tileOrder.size(); i++) {
+            TileViews tv = tilesById.get(tileOrder.get(i));
+            if (tv != null) tv.refreshThemeBackground(reorderingTiles && i == carriedTileIndex);
+        }
+        for (TileViews tv : haTiles) {
+            if (tv != null) tv.refreshThemeBackground(false);
+        }
+        for (View pill : bottomPillViews) {
+            if (pill != null) pill.setBackground(makeTileBg(false, 0, 0, dp(14)));
+        }
+        if (settingsDrawer != null) {
+            for (int i = 0, n = settingsDrawer.getChildCount(); i < n; i++) {
+                View row = settingsDrawer.getChildAt(i);
+                if (row != null) row.setBackground(ExpressiveGlass.makeAdaptiveRowBg(density, 16f, false));
+            }
+        }
+        if (focusRing != null) focusRing.refresh();
     }
 }

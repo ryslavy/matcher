@@ -5352,8 +5352,9 @@ final class GlassKit {
         }
 
         void setLightSurface(boolean light) {
-            if (lightSurface == light) return;
-            lightSurface = light;
+            // Keep the luminous Liquid Glass focus ring unified across all glass styles (incl. low-opacity Frost).
+            if (!lightSurface) return;
+            lightSurface = false;
             recomputeAccentColors(true);
         }
 

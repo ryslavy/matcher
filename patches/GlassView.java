@@ -194,13 +194,19 @@ public class GlassView extends View {
         setDualAccent(argb, 0);
     }
 
+    /** Pure-JVM policy helper: keep the luminous Liquid Glass focus ring unified across all glass styles. */
+    static boolean resolveFocusRingLightSurface(boolean requestedLight) {
+        return false;
+    }
+
     /**
-     * Switches between dark-glass luminous white/pastel Fresnel rim and light-surface (Frost White)
-     * deep obsidian-slate / jewel-toned Fresnel rim so selection stays razor-crisp on pearl white glass.
+     * Kept for caller compatibility; always uses the unified luminous Liquid Glass Fresnel focus ring
+     * across every glass style so focus stays crisp on Frost White even at low glass opacity (0-35%).
      */
     void setLightSurface(boolean light) {
-        if (lightSurface == light) return;
-        lightSurface = light;
+        boolean effective = resolveFocusRingLightSurface(light);
+        if (lightSurface == effective) return;
+        lightSurface = effective;
         recomputeAccentColors(true);
     }
 

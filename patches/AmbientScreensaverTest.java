@@ -183,4 +183,10 @@ public class AmbientScreensaverTest {
         assertEquals("/usb/Photos/a.jpg", filtered.get(0).uri);
         assertEquals("/usb/Photos/2026/b.jpg", filtered.get(1).uri);
     }
+
+    @Test
+    public void staticWallpaperBackdropKeepsSharpCrispForLiquidGlassRim() {
+        assertFalse("Screensaver static wallpaper must keep uSharp crisp (no in-place box blur) for mediaCard & clock optics",
+                ClockScene.PREFILTER_STATIC_WALLPAPER_SHARP);
+    }
 }

@@ -506,7 +506,6 @@ final class RecentsDialog {
                 ? new View[]{btnCloseOne, btnAppInfo, btnCloseAll}
                 : new View[]{btnCloseAll};
         for (int i = 0; i < pills.length; i++) {
-            final int idx = i;
             pills[i].setOnFocusChangeListener((v, focused) -> {
                 Motion.animateFocus(v, focused, 1.06f, 1.5f, density, reducedMotion || !animations);
                 if (focused) {
@@ -517,10 +516,10 @@ final class RecentsDialog {
             pills[i].setOnKeyListener((v, key, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
                 if (key == KeyEvent.KEYCODE_DPAD_DOWN) return true;
-                boolean backHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
-                boolean fwdHoriz = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
-                if (backHoriz && idx == 0) return true;
-                if (fwdHoriz && idx == pills.length - 1) return true;
+                if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    return FocusRingController.moveHorizontalFocusInRow(
+                            actionBar, v, key == KeyEvent.KEYCODE_DPAD_RIGHT);
+                }
                 if (key == KeyEvent.KEYCODE_DPAD_UP) {
                     focusCard(Math.max(0, Math.min(selectedPosition, items.size() - 1)));
                     return true;
@@ -529,17 +528,16 @@ final class RecentsDialog {
             });
         }
 
-        if (btnCloseOne != null) {
-            LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-2, dp(36));
-            p1.rightMargin = dp(10);
-            actionBar.addView(btnCloseOne, p1);
+        // Mirror footer buttons in RTL locales (launcher runs without android:supportsRtl) so the primary
+        // action aligns with the RTL carousel start on the right; physical X navigation works in both orders.
+        View[] orderedPills = (rtl && showPerApp)
+                ? new View[]{btnCloseAll, btnAppInfo, btnCloseOne}
+                : pills;
+        for (int i = 0; i < orderedPills.length; i++) {
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, dp(36));
+            if (i < orderedPills.length - 1) plp.rightMargin = dp(10);
+            actionBar.addView(orderedPills[i], plp);
         }
-        if (btnAppInfo != null) {
-            LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(-2, dp(36));
-            p2.rightMargin = dp(10);
-            actionBar.addView(btnAppInfo, p2);
-        }
-        actionBar.addView(btnCloseAll, new LinearLayout.LayoutParams(-2, dp(36)));
 
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, -2);
         barLp.topMargin = dp(2);

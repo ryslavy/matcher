@@ -68,4 +68,22 @@ public class MediaSessionsTest {
         assertEquals(180_000L, MediaSessionTracker.clampPosition(200_000L, 180_000L));
         assertEquals(45_000L, MediaSessionTracker.clampPosition(45_000L, 180_000L));
     }
+
+    @Test
+    public void miniPlayerSeekAndTransportFollowPhysicalDirection() {
+        // Seek track laid out LTR (default even in Hebrew without supportsRtl): Right seeks forward, Left seeks back.
+        assertTrue(MediaMiniPlayerDialog.isVisualSeekForward(false, android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+        assertFalse(MediaMiniPlayerDialog.isVisualSeekForward(false, android.view.KeyEvent.KEYCODE_DPAD_LEFT));
+        // If track is visually RTL: Left seeks forward, Right seeks back.
+        assertTrue(MediaMiniPlayerDialog.isVisualSeekForward(true, android.view.KeyEvent.KEYCODE_DPAD_LEFT));
+        assertFalse(MediaMiniPlayerDialog.isVisualSeekForward(true, android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+
+        // 4-button transport row [Prev, Play/Pause, Next, Open] walks both ends with zero edge trap.
+        float[] transportX = new float[]{80f, 150f, 220f, 290f};
+        boolean[] focusable = new boolean[]{true, true, true, true};
+        assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, transportX, focusable, true, false));
+        assertEquals(1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, transportX, focusable, true, true));
+        assertEquals(2, FocusRingController.findPhysicalHorizontalNeighborIndex(3, transportX, focusable, true, false));
+        assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(3, transportX, focusable, true, true));
+    }
 }

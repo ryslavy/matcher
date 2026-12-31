@@ -510,4 +510,105 @@ final class FocusRingController {
         }
         return false;
     }
+
+    /**
+     * Picks the nearest physical horizontal sibling index for {@code DPAD_LEFT} ({@code moveRight=false})
+     * or {@code DPAD_RIGHT} ({@code moveRight=true}) using actual rendered X centers, independent of
+     * logical array order or {@code android:supportsRtl}.
+     *
+     * <p>When {@code hasLayoutBounds} is false (before the first layout pass), falls back cleanly to
+     * child order ({@code currentIndex ± 1}) so focus is never trapped. Returns {@code -1} when
+     * {@code currentIndex} is already at the physical edge in that direction.
+     */
+    static int findPhysicalHorizontalNeighborIndex(
+            int currentIndex, float[] centerXs, boolean[] focusable, boolean hasLayoutBounds, boolean moveRight) {
+        if (centerXs == null || focusable == null || centerXs.length == 0
+                || centerXs.length != focusable.length
+                || currentIndex < 0 || currentIndex >= centerXs.length) {
+            return -1;
+        }
+        if (!hasLayoutBounds) {
+            int step = moveRight ? 1 : -1;
+            for (int i = currentIndex + step; i >= 0 && i < focusable.length; i += step) {
+                if (focusable[i]) return i;
+            }
+            return -1;
+        }
+        float curX = centerXs[currentIndex];
+        int bestIdx = -1;
+        float bestDist = Float.POSITIVE_INFINITY;
+        for (int i = 0; i < centerXs.length; i++) {
+            if (i == currentIndex || !focusable[i]) continue;
+            float dx = centerXs[i] - curX;
+            if (moveRight ? dx > 0.5f : dx < -0.5f) {
+                float dist = Math.abs(dx);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestIdx = i;
+                }
+            }
+        }
+        return bestIdx;
+    }
+
+    /**
+     * Moves horizontal D-pad focus within a horizontal {@link ViewGroup} row by physical rendered X
+     * coordinates so focus always follows what the user sees on screen and never traps in RTL locales
+     * regardless of {@code android:supportsRtl}. Always returns {@code true} to consume
+     * {@code DPAD_LEFT}/{@code DPAD_RIGHT} cleanly at the physical ends of the row.
+     */
+    static boolean moveHorizontalFocusInRow(@Nullable ViewGroup row, @Nullable View current, boolean moveRight) {
+        if (row == null || current == null) return true;
+        int n = row.getChildCount();
+        if (n <= 1) return true;
+        int currentIdx = -1;
+        float[] centerXs = new float[n];
+        boolean[] focusable = new boolean[n];
+        boolean hasLayoutBounds = true;
+        int visibleCount = 0;
+        for (int i = 0; i < n; i++) {
+            View c = row.getChildAt(i);
+            if (c == current) currentIdx = i;
+            boolean vis = c.getVisibility() == View.VISIBLE;
+            focusable[i] = vis && c.isFocusable() && c.isEnabled();
+            if (vis) {
+                visibleCount++;
+                if (c.getWidth() <= 0) hasLayoutBounds = false;
+                // getLeft()/getRight() are always physical parent X coordinates (0=left, width=right), even in RTL.
+                centerXs[i] = (c.getLeft() + c.getRight()) * 0.5f;
+            }
+        }
+        if (currentIdx < 0 || visibleCount <= 1) return true;
+        boolean effectiveMoveRight = (!hasLayoutBounds && row.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL)
+                ? !moveRight
+                : moveRight;
+        int targetIdx = findPhysicalHorizontalNeighborIndex(
+                currentIdx, centerXs, focusable, hasLayoutBounds, effectiveMoveRight);
+        if (targetIdx >= 0 && targetIdx < n) {
+            View target = row.getChildAt(targetIdx);
+            if (target != null) target.requestFocus();
+        }
+        return true;
+    }
+
+    /**
+     * Computes the target slot when moving an item inside a 2-column grid (e.g. Control Center tile
+     * reordering) using the actual rendered horizontal layout direction of the row.
+     */
+    static int twoColumnGridMoveTarget(int from, int count, int keyCode, boolean rowVisualRtl) {
+        if (from < 0 || from >= count) return from;
+        int col = from % 2;
+        int row = from / 2;
+        boolean backHoriz = rowVisualRtl
+                ? keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+                : keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT;
+        boolean fwdHoriz = rowVisualRtl
+                ? keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                : keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
+        if (backHoriz && col > 0) return from - 1;
+        if (fwdHoriz && col < 1 && from + 1 < count) return from + 1;
+        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && row > 0) return from - 2;
+        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && from + 2 < count) return from + 2;
+        return from;
+    }
 }

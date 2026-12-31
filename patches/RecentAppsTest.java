@@ -134,4 +134,57 @@ public class RecentAppsTest {
         org.junit.Assert.assertEquals("", LocalAdbClient.buildBatchForceStopShell(java.util.Collections.singletonList("com.android.tv.settings")));
         org.junit.Assert.assertEquals("", LocalAdbClient.buildBatchForceStopShell(java.util.Collections.emptyList()));
     }
+
+    @Test
+    public void physicalHorizontalNeighborNeverTrapsInLtrOrRtlFooters() {
+        boolean[] allFocusable = new boolean[]{true, true, true};
+
+        // Physically LTR row [Close app, App info, Close all] (e.g. English OR Hebrew without supportsRtl):
+        float[] ltrX = new float[]{120f, 300f, 480f};
+        org.junit.Assert.assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, ltrX, allFocusable, true, false));
+        org.junit.Assert.assertEquals(1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, ltrX, allFocusable, true, true));
+        org.junit.Assert.assertEquals(0, FocusRingController.findPhysicalHorizontalNeighborIndex(1, ltrX, allFocusable, true, false));
+        org.junit.Assert.assertEquals(2, FocusRingController.findPhysicalHorizontalNeighborIndex(1, ltrX, allFocusable, true, true));
+        org.junit.Assert.assertEquals(1, FocusRingController.findPhysicalHorizontalNeighborIndex(2, ltrX, allFocusable, true, false));
+        org.junit.Assert.assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(2, ltrX, allFocusable, true, true));
+
+        // Physically RTL row (e.g. Hebrew mirrored footer: Close app on right, App info middle, Close all left):
+        float[] rtlX = new float[]{480f, 300f, 120f};
+        org.junit.Assert.assertEquals(1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, rtlX, allFocusable, true, false));
+        org.junit.Assert.assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, rtlX, allFocusable, true, true));
+        org.junit.Assert.assertEquals(2, FocusRingController.findPhysicalHorizontalNeighborIndex(1, rtlX, allFocusable, true, false));
+        org.junit.Assert.assertEquals(0, FocusRingController.findPhysicalHorizontalNeighborIndex(1, rtlX, allFocusable, true, true));
+        org.junit.Assert.assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(2, rtlX, allFocusable, true, false));
+        org.junit.Assert.assertEquals(1, FocusRingController.findPhysicalHorizontalNeighborIndex(2, rtlX, allFocusable, true, true));
+
+        // Skips hidden/unfocusable middle sibling cleanly:
+        boolean[] middleHidden = new boolean[]{true, false, true};
+        org.junit.Assert.assertEquals(2, FocusRingController.findPhysicalHorizontalNeighborIndex(0, ltrX, middleHidden, true, true));
+        org.junit.Assert.assertEquals(0, FocusRingController.findPhysicalHorizontalNeighborIndex(2, ltrX, middleHidden, true, false));
+
+        // Single-button footer (grid mode) stays at -1 on both Left and Right:
+        org.junit.Assert.assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, new float[]{300f}, new boolean[]{true}, true, false));
+        org.junit.Assert.assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, new float[]{300f}, new boolean[]{true}, true, true));
+
+        // Pre-layout fallback (before first layout pass) walks child indices cleanly:
+        org.junit.Assert.assertEquals(1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, new float[]{0f, 0f, 0f}, allFocusable, false, true));
+        org.junit.Assert.assertEquals(-1, FocusRingController.findPhysicalHorizontalNeighborIndex(0, new float[]{0f, 0f, 0f}, allFocusable, false, false));
+        org.junit.Assert.assertEquals(2, FocusRingController.findPhysicalHorizontalNeighborIndex(0, new float[]{0f, 0f, 0f}, middleHidden, false, true));
+    }
+
+    @Test
+    public void controlCenterCarriedTileFollowsActualRowDirection() {
+        // Visually LTR 2-column row (including Hebrew without supportsRtl): Right moves 0->1, Left moves 1->0.
+        org.junit.Assert.assertEquals(1, FocusRingController.twoColumnGridMoveTarget(0, 6, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, false));
+        org.junit.Assert.assertEquals(0, FocusRingController.twoColumnGridMoveTarget(0, 6, android.view.KeyEvent.KEYCODE_DPAD_LEFT, false));
+        org.junit.Assert.assertEquals(0, FocusRingController.twoColumnGridMoveTarget(1, 6, android.view.KeyEvent.KEYCODE_DPAD_LEFT, false));
+        org.junit.Assert.assertEquals(1, FocusRingController.twoColumnGridMoveTarget(1, 6, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, false));
+        org.junit.Assert.assertEquals(2, FocusRingController.twoColumnGridMoveTarget(0, 6, android.view.KeyEvent.KEYCODE_DPAD_DOWN, false));
+        org.junit.Assert.assertEquals(0, FocusRingController.twoColumnGridMoveTarget(2, 6, android.view.KeyEvent.KEYCODE_DPAD_UP, false));
+
+        // Visually RTL 2-column row: Left moves 0->1, Right moves 1->0.
+        org.junit.Assert.assertEquals(1, FocusRingController.twoColumnGridMoveTarget(0, 6, android.view.KeyEvent.KEYCODE_DPAD_LEFT, true));
+        org.junit.Assert.assertEquals(0, FocusRingController.twoColumnGridMoveTarget(0, 6, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, true));
+        org.junit.Assert.assertEquals(0, FocusRingController.twoColumnGridMoveTarget(1, 6, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, true));
+    }
 }

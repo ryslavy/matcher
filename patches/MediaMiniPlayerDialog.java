@@ -385,7 +385,8 @@ final class MediaMiniPlayerDialog {
                                 .setDuration(reducedMotion ? Motion.REDUCED_MS : 100L).start();
                     }
                     long step = MediaSessionTracker.seekStepMs(currentDurationMs, event.getRepeatCount());
-                    boolean forward = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
+                    boolean trackRtl = progressTrack.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                    boolean forward = isVisualSeekForward(trackRtl, key);
                     scrubPosMs = MediaSessionTracker.clampPosition(scrubPosMs + (forward ? step : -step), currentDurationMs);
                     renderProgress(scrubPosMs, currentDurationMs);
                     main.removeCallbacks(commitSeekRunnable);
@@ -447,14 +448,13 @@ final class MediaMiniPlayerDialog {
 
         View[] controlViews = {btnPrev, btnPlayPause, btnNext, btnOpen};
         for (int i = 0; i < controlViews.length; i++) {
-            final int idx = i;
             controlViews[i].setOnKeyListener((v, key, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
                 if (key == KeyEvent.KEYCODE_DPAD_DOWN) return true;
-                boolean backKey = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
-                boolean fwdKey = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
-                if (backKey && idx == 0) return true;
-                if (fwdKey && idx == controlViews.length - 1) return true;
+                if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    return FocusRingController.moveHorizontalFocusInRow(
+                            controls, v, key == KeyEvent.KEYCODE_DPAD_RIGHT);
+                }
                 if (key == KeyEvent.KEYCODE_DPAD_UP) {
                     if (seekable && progressBlock.getVisibility() == View.VISIBLE) {
                         progressBlock.requestFocus();
@@ -720,10 +720,10 @@ final class MediaMiniPlayerDialog {
             chip.setOnKeyListener((v, key, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
                 if (key == KeyEvent.KEYCODE_DPAD_UP) return true;
-                boolean backKey = rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT;
-                boolean fwdKey = rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT;
-                if (backKey && idx == 0) return true;
-                if (fwdKey && idx == sessions.size() - 1) return true;
+                if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    return FocusRingController.moveHorizontalFocusInRow(
+                            sourcesRow, v, key == KeyEvent.KEYCODE_DPAD_RIGHT);
+                }
                 if (key == KeyEvent.KEYCODE_DPAD_DOWN) {
                     if (seekable && progressBlock.getVisibility() == View.VISIBLE) {
                         progressBlock.requestFocus();
@@ -1017,6 +1017,10 @@ final class MediaMiniPlayerDialog {
         Motion.attachPillFocus(btn, 1.12f, 2f, density, reducedMotion);
         FocusRingController.configure(btn, 1.12f, 2f, FocusRingController.RADIUS_CAPSULE, 0);
         return btn;
+    }
+
+    static boolean isVisualSeekForward(boolean trackLayoutRtl, int keyCode) {
+        return trackLayoutRtl ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
     }
 
     private void addControlWithGap(LinearLayout row, View btn, int sizePx, int endGapPx) {

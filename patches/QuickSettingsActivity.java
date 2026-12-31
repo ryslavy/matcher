@@ -944,15 +944,10 @@ public final class QuickSettingsActivity extends Activity {
     private void moveCarriedTile(int keyCode) {
         if (!reorderingTiles || carriedTileIndex < 0 || carriedTileIndex >= tileOrder.size()) return;
         int from = carriedTileIndex;
-        int col = from % 2;
-        int row = from / 2;
-        boolean backHoriz = rtl ? keyCode == KeyEvent.KEYCODE_DPAD_RIGHT : keyCode == KeyEvent.KEYCODE_DPAD_LEFT;
-        boolean fwdHoriz = rtl ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
-        int to = from;
-        if (backHoriz && col > 0) to = from - 1;
-        else if (fwdHoriz && col < 1 && from + 1 < tileOrder.size()) to = from + 1;
-        else if (keyCode == KeyEvent.KEYCODE_DPAD_UP && row > 0) to = from - 2;
-        else if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && from + 2 < tileOrder.size()) to = from + 2;
+        TileViews curTile = tilesById.get(tileOrder.get(from));
+        boolean rowVisualRtl = curTile != null && curTile.root.getParent() instanceof View
+                && ((View) curTile.root.getParent()).getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int to = FocusRingController.twoColumnGridMoveTarget(from, tileOrder.size(), keyCode, rowVisualRtl);
         if (to == from) return;
 
         String movedId = tileOrder.remove(from);

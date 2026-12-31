@@ -339,15 +339,19 @@ public final class LauncherSettingsActivity extends Activity {
         glassOpacityRight = findViewById(R.id.glassOpacityRight);
         glassOpacityValue = findViewById(R.id.glassOpacityValue);
         if (glassOpacitySlider != null) {
-            final boolean rtlOpacity = getResources().getBoolean(R.bool.rtl_menu_bar);
             glassOpacitySlider.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-                boolean decKey = rtlOpacity ? keyCode == KeyEvent.KEYCODE_DPAD_RIGHT : keyCode == KeyEvent.KEYCODE_DPAD_LEFT;
-                boolean incKey = rtlOpacity ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+                boolean trackRtl = glassOpacityTrack != null
+                        && glassOpacityTrack.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                boolean decKey = trackRtl ? keyCode == KeyEvent.KEYCODE_DPAD_RIGHT : keyCode == KeyEvent.KEYCODE_DPAD_LEFT;
+                boolean incKey = trackRtl ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+                int returnToSidebarKey = isSidebarPhysicallyOnRight()
+                        ? KeyEvent.KEYCODE_DPAD_RIGHT
+                        : KeyEvent.KEYCODE_DPAD_LEFT;
                 if (decKey) {
                     if (dockOpacity <= 0) {
-                        // Already at 0%: let focus return cleanly to the left sidebar tab.
-                        return false;
+                        // Already at 0%: let focus return cleanly to the sidebar when pressing toward it.
+                        return keyCode != returnToSidebarKey;
                     }
                     int next = dockOpacity % GLASS_OPACITY_STEP == 0
                             ? Math.max(0, dockOpacity - GLASS_OPACITY_STEP)
@@ -357,13 +361,14 @@ public final class LauncherSettingsActivity extends Activity {
                     return true;
                 }
                 if (incKey) {
-                    if (dockOpacity < 100) {
-                        int next = dockOpacity % GLASS_OPACITY_STEP == 0
-                                ? Math.min(100, dockOpacity + GLASS_OPACITY_STEP)
-                                : Math.min(100, ((dockOpacity / GLASS_OPACITY_STEP) + 1) * GLASS_OPACITY_STEP);
-                        UiClickSound.playMove(this);
-                        setGlassOpacityValue(next);
+                    if (dockOpacity >= 100) {
+                        return keyCode != returnToSidebarKey;
                     }
+                    int next = dockOpacity % GLASS_OPACITY_STEP == 0
+                            ? Math.min(100, dockOpacity + GLASS_OPACITY_STEP)
+                            : Math.min(100, ((dockOpacity / GLASS_OPACITY_STEP) + 1) * GLASS_OPACITY_STEP);
+                    UiClickSound.playMove(this);
+                    setGlassOpacityValue(next);
                     return true;
                 }
                 return false;
@@ -486,8 +491,6 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
 
-        final boolean rtlSidebar = getResources().getBoolean(R.bool.rtl_menu_bar);
-        final int enterContentKey = rtlSidebar ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
         int[] tabIds = {R.id.tabAppearance, R.id.tabWallpaper, R.id.tabContent, R.id.tabControls, R.id.tabSystem};
         int[] containerIds = {
                 R.id.tabAppearanceContainer, R.id.tabWallpaperContainer,
@@ -510,6 +513,9 @@ public final class LauncherSettingsActivity extends Activity {
                 selectTab(tabIndex, true);
             });
             tabPills[i].setOnKeyListener((v, keyCode, event) -> {
+                int enterContentKey = isSidebarPhysicallyOnRight()
+                        ? KeyEvent.KEYCODE_DPAD_LEFT
+                        : KeyEvent.KEYCODE_DPAD_RIGHT;
                 if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == enterContentKey) {
                     focusFirstInTab(tabIndex);
                     return true;
@@ -598,14 +604,17 @@ public final class LauncherSettingsActivity extends Activity {
         if (focusRing != null) focusRing.refresh();
     }
 
-    /** Routes DPAD_LEFT (or DPAD_RIGHT in RTL) from the edge control of every row in the right pane back to the active sidebar tab. */
+    private boolean isSidebarPhysicallyOnRight() {
+        return panel != null && panel.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+    }
+
+    /** Routes horizontal exit from the edge control of every row in the content pane back to the active sidebar tab. */
     private void wireLeftEdgeReturnToSidebar(int tabIndex) {
         LinearLayout container = tabContainers[tabIndex];
         TextView pill = tabPills[tabIndex];
         if (container == null || pill == null) return;
         int pillId = pill.getId();
-        boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
-        wireEdgeReturnRecursive(container, pillId, rtl);
+        wireEdgeReturnRecursive(container, pillId, isSidebarPhysicallyOnRight());
     }
 
     private void wireEdgeReturnRecursive(ViewGroup group, int sidebarPillId, boolean rtl) {
